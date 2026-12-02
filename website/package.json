@@ -45,7 +45,7 @@
     "typescript": "^7.0.2"
   },
   "resolutions": {
-    "**/@expo/devcert/glob": "^14.0.2",
+    "**/@expo/devcert/glob": "^14.0.7",
     "body-parser": "^1.20.9",
     "cookie": "^0.7.2",
     "immutable": "^5.1.8",
