@@ -72,6 +72,7 @@ public partial class Build
     Target IntegrationTest => _ => _
         .DependsOn(Restore)
         .After(Compile)
+        .Produces(TestResultsDirectory)
         .Executes(() =>
         {
             var testTargets = GetActiveProjects()

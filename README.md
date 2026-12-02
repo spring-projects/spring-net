@@ -176,7 +176,7 @@ suffice.
   Each test assembly starts a pinned SQL Server 2022 container, creates the `springqa` login and the databases from
   `build-support/create-integration-test-databases-and-users.sql` and the project's own `*_database.sql` script (the `quartz`
   database gets the Quartz.NET tables), runs, and removes the container. There is no database to install, no hosts entry and no
-  script to run by hand. CI runs the same target on Linux (the `integration-linux` job).
+  script to run by hand. CI runs the same target on Linux (the `integration` workflow).
 - To run against a SQL Server you already have, for example on a Windows machine without a Linux container engine, set
   `SPRING_TEST_SQLSERVER` to an administrator's connection string. No container is started and the same scripts run against that
   server (they drop and recreate the test databases and the `springqa` login, so do not point it at a server you care about).
