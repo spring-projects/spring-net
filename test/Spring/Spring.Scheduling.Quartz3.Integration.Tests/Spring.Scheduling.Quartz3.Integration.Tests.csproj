@@ -15,6 +15,7 @@
     <PackageReference Include="FakeItEasy" />
     <PackageReference Include="FakeItEasy.Analyzer.CSharp" PrivateAssets="All" />
     <PackageReference Include="System.Data.SqlClient" />
+    <PackageReference Include="Testcontainers" />
     <PackageReference Include="Testcontainers.MsSql" />
   </ItemGroup>
   <ItemGroup>
