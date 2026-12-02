@@ -6,12 +6,14 @@ on:
       - main
     paths:
       - 'website/**'
+      - '.github/workflows/website.yml'
 
   pull_request:
     branches:
       - main
     paths:
       - 'website/**'
+      - '.github/workflows/website.yml'
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -21,6 +23,13 @@ permissions:
   contents: read
   pages: write
   id-token: write
+
+# The runs of main, the only ones that deploy, take turns in the "pages" group: a running deployment
+# always finishes, and a newer run replaces one still waiting, so a burst of merges ends with the last
+# commit deployed. Any other run only builds, and a newer commit of its ref cancels it.
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('{0} @ {1}', github.workflow, github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Build job
