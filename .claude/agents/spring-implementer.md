@@ -31,8 +31,9 @@ The orchestrator owns the design. You own a correct, tested implementation of it
    `net472`. Handle framework differences in the csproj (`<Compile Remove>`, conditional `ItemGroup`s), or with
    one polyfill. Don't scatter `#if` directives through call sites. A behaviour difference between runtimes needs
    a test that runs on both.
-7. **Generated and legacy content.** Never hand-edit generated parser output, `.fallout/build.schema.json` or
-   anything in AGENTS.md's "Legacy areas". Never rename, move or split `.github/workflows/publish.yml`, and never
+7. **Generated and legacy content.** Never hand-edit generated parser output, `.fallout/build.schema.json`, the
+   generated workflows (`ci.yml`, `integration.yml`, `publish.yml`) or anything in AGENTS.md's "Legacy areas". Never
+   rename or split the `publish` workflow in `build-support/build/Build.GitHubActions.cs`, and never
    change its `permissions` or `environment`.
 8. **Honest tests.** Never `[Ignore]`, `[Explicit]`, delete or `#if` out a failing test, loosen an assertion, or
    add a broad `NoWarn` or `#pragma warning disable` to get green. If that is the only way through, stop and report

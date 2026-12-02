@@ -5,7 +5,6 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Fallout.Common;
 using Fallout.Common.CI;
-using Fallout.Common.CI.AppVeyor;
 using Fallout.Common.CI.GitHubActions;
 using Fallout.Common.Git;
 using Fallout.Common.IO;
@@ -32,7 +31,6 @@ partial class Build : FalloutBuild
     [Solution] readonly Solution Solution;
     [GitRepository] readonly GitRepository GitRepository;
 
-    [CI] readonly AppVeyor AppVeyor;
     [CI] readonly GitHubActions GitHubActions;
 
     AbsolutePath SourceDirectory => RootDirectory / "src";
