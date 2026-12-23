@@ -11,8 +11,8 @@
     <PackageVersion Include="Fallout.Common" Version="10.5.1" />
     <PackageVersion Include="FakeItEasy" Version="9.0.1" />
     <PackageVersion Include="FakeItEasy.Analyzer.CSharp" Version="6.1.1" />
-    <PackageVersion Include="MSTest.TestAdapter" Version="4.5.2" />
-    <PackageVersion Include="MSTest.TestFramework" Version="4.5.2" />
+    <PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />
+    <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
     <PackageVersion Include="Microsoft.AspNet.Mvc" Version="5.3.0" />
     <PackageVersion Include="Microsoft.AspNet.WebApi.WebHost" Version="5.3.0" />
     <!-- Not used directly: Testcontainers brings a vulnerable 10.0.10 to the net472 tests through SSH.NET (GHSA-jhxf-6qff-p2jg).
@@ -29,8 +29,8 @@
     <PackageVersion Include="Microsoft.Win32.Registry" Version="5.0.0" />
     <PackageVersion Include="NHibernate" Version="5.7.1" />
     <PackageVersion Include="NUnit" Version="5.0.0" />
-    <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
-    <PackageVersion Include="NUnit3TestAdapter" Version="6.3.1" />
+    <PackageVersion Include="NUnit.Analyzers" Version="4.16.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Parlot.SourceGenerator" Version="2.5.1" />
     <!-- The 3.x line, for Spring.Scheduling.Quartz3 (maintenance-only). Spring.Scheduling.Quartz4 overrides it with VersionOverride. -->
@@ -42,8 +42,8 @@
     <PackageVersion Include="System.Memory" Version="4.5.5" />
     <PackageVersion Include="System.Reflection.Emit" Version="4.7.0" />
     <PackageVersion Include="System.Reflection.Emit.Lightweight" Version="4.7.0" />
-    <PackageVersion Include="System.Resources.Extensions" Version="10.0.14" />
-    <PackageVersion Include="System.Runtime.Serialization.Formatters" Version="10.0.14" />
+    <PackageVersion Include="System.Resources.Extensions" Version="10.0.16" />
+    <PackageVersion Include="System.Runtime.Serialization.Formatters" Version="10.0.16" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <!-- Not used directly: Fallout.Common brings a vulnerable 16.3.0 (GHSA-r5w3-c3gf-w53h). Drop it, and its reference in
