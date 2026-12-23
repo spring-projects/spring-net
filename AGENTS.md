@@ -91,7 +91,9 @@ Gatsby 5 constraints on dependency updates:
   - `deepmerge` 4.3.1: no patched release exists.
 - `gatsby build` on Node ≥ 22.7 needs `msgpackr` ≥ 1.11.2 and `ordered-binary` ≥ 1.6.
 - `resolutions` in `website/package.json` hold the express-related transitive packages at patched versions. Update them; don't drop them.
-  - Two pins cross a major and were checked by hand: `webpack-dev-middleware` 7 (Gatsby 5 asks for `^5.3.4`; `gatsby build` and `gatsby develop` both work) and `**/@expo/devcert/glob` 14 (devcert asks for `^10.4.2` and only calls `glob.sync`, which 14 still exports to `require()`; it also retires `minimatch` 9). The glob pin is a path pin and needs the leading `**/`, because devcert sits under `gatsby`; without it yarn 1 ignores the pin.
+  - Four pins cross a major and were checked by hand: `webpack-dev-middleware` 7 (Gatsby 5 asks for `^5.3.4`; `gatsby build` and `gatsby develop` both work) and `**/@expo/devcert/glob` 14 (devcert asks for `^10.4.2` and only calls `glob.sync`, which 14 still exports to `require()`; it also retires `minimatch` 9), `css-select` 7 (`svgo` 2, `renderkid` and `node-html-parser` ask for 4) and `domutils` 4 (the `htmlparser2` 6 of `renderkid` asks for 2). The glob pin is a path pin and needs the leading `**/`, because devcert sits under `gatsby`; without it yarn 1 ignores the pin.
+  - `css-select` and `domutils` move together. With `domutils` 4, `css-select` 4 throws `adapter.isTag is not a function` in `pretty-error`, which prints Gatsby's errors, while `gatsby build` still passes.
+- `yarn audit` reports `legacy-swc-helpers` as malware. That is a false positive: here the name is only an alias for `@swc/helpers` 0.4.14.
 
 ## Agent hazards
 
