@@ -8,7 +8,7 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="ConfigureAwaitChecker.Analyzer" Version="5.0.0.1" />
     <PackageVersion Include="Experimental.System.Messaging.Signed" Version="1.0.0" />
-    <PackageVersion Include="Fallout.Common" Version="10.5.0" />
+    <PackageVersion Include="Fallout.Common" Version="10.5.1" />
     <PackageVersion Include="FakeItEasy" Version="9.0.1" />
     <PackageVersion Include="FakeItEasy.Analyzer.CSharp" Version="6.1.1" />
     <PackageVersion Include="MSTest.TestAdapter" Version="4.5.2" />
@@ -46,6 +46,9 @@
     <PackageVersion Include="System.Runtime.Serialization.Formatters" Version="10.0.14" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
+    <!-- Not used directly: Fallout.Common brings a vulnerable 16.3.0 (GHSA-r5w3-c3gf-w53h). Drop it, and its reference in
+         build-support/build, once Fallout brings 18.1.2 or later (Fallout-build/Fallout#799). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="log4net" Version="3.6.0" />
   </ItemGroup>
 </Project>
