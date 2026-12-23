@@ -19,9 +19,10 @@ gives you.
 
 1. **Compatibility.** Count every public or protected surface change: removed or renamed members, changed
    signatures, optional-parameter defaults, new abstract members, changed exception types, changed default
-   behaviour or configuration semantics (XML schema, expression-language grammar, property placeholders). Is each
-   one authorized by the packet and recorded in `BreakingChanges.txt`? A break in a patch or minor release is a
-   REJECT. Package validation doesn't cover every package: see "Package validation" in `build-support/AGENTS.md`.
+   behaviour or configuration semantics (XML schema, expression-language grammar, property placeholders). A break in
+   a patch or minor release is a REJECT unless the packet or the task authorizes it. Every authorized break needs its
+   numbered entry in `BreakingChanges.txt`, under the current release heading. Package validation doesn't cover every
+   package: see "Package validation" in `build-support/AGENTS.md`.
 2. **Runtime differences.** The same source ships as `net472`, `net10.0` and `netstandard2.0` builds, and no test runs
    the last one. Look for APIs that throw `PlatformNotSupportedException` on modern .NET (BinaryFormatter,
    remoting, CAS, `AppDomain` creation), Reflection.Emit and `DynamicMethod` differences, culture and ICU versus
