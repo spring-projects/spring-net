@@ -4,4 +4,4 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
-All project guidance lives in AGENTS.md — the cross-tool standard file shared by every AI coding agent used in this repo. Keep AGENTS.md the single source of truth: add or change guidance there, not here. Only Claude-specific instructions belong below this line.
+Project guidance lives in the AGENTS.md files, which every AI coding agent used here can read. Each has a CLAUDE.md beside it that only imports it, because Claude Code doesn't load an AGENTS.md on its own where a CLAUDE.md exists. Change guidance in AGENTS.md; only Claude-specific instructions belong here.
