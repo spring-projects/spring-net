@@ -14,6 +14,9 @@
     <PackageReference Include="Apache.NMS.ActiveMQ" />
     <PackageReference Include="Testcontainers" />
   </ItemGroup>
+  <ItemGroup Condition=" '$(TargetFramework)' == '$(TargetFullFrameworkVersion)' ">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\Shared\ActiveMqTestEnvironment.cs" Link="ActiveMqTestEnvironment.cs" />
   </ItemGroup>

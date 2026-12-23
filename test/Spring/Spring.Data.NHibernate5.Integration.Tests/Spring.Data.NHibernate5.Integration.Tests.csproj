@@ -19,6 +19,7 @@
     <Compile Include="..\..\Shared\SqlServerTestEnvironment.cs" Link="SqlServerTestEnvironment.cs" />
   </ItemGroup>
   <ItemGroup Condition=" '$(TargetFramework)' == '$(TargetFullFrameworkVersion)' ">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <Reference Include="System.Transactions" />
   </ItemGroup>
   <ItemGroup>

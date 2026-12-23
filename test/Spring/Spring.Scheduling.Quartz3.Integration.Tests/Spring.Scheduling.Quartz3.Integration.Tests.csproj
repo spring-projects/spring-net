@@ -17,6 +17,9 @@
     <PackageReference Include="System.Data.SqlClient" />
     <PackageReference Include="Testcontainers.MsSql" />
   </ItemGroup>
+  <ItemGroup Condition=" '$(TargetFramework)' == '$(TargetFullFrameworkVersion)' ">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\Shared\SqlServerTestEnvironment.cs" Link="SqlServerTestEnvironment.cs" />
   </ItemGroup>
