@@ -40,8 +40,8 @@ gives you.
    Is it needed? Is it the lowest non-vulnerable version that does the job? If `Fallout.Common` moved, did
    `.config/dotnet-tools.json` move with it?
 6. **AGENTS.md conformance**, where no tool checks it: exception-first logging, code style, multi-targeting through
-   the csproj and not `#if` at call sites, generated files and `doc/` untouched, the publishing constraints, version
-   facets (never a bare `Version`, and the same settings passed to the examples build).
+   the csproj and not `#if` at call sites, generated files and the vendored toolchain in `doc/` untouched, the
+   publishing constraints, version facets (never a bare `Version`, and the same settings passed to the examples build).
 7. **Concurrency and performance on hot paths.** Object creation, AOP invocation, expression evaluation and
    transaction synchronization: look for `lock(this)`, shared `Hashtable` mutation without a lock, per-call
    reflection that should be cached, and allocations added to a per-invocation path.

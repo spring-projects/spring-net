@@ -84,7 +84,7 @@ Look further where a green suite proves little:
 - The expression parser is generated at compile time from `src/Spring/Spring.Core/Expressions/ExpressionGrammar.parlot.cs`, which needs the Roslyn of the .NET 10 SDK. Read the `README.md` beside it before you change the grammar: some quirks are kept on purpose, and `ExpressionGrammarTests` pins them.
 - Warnings are errors in `src/` and `test/`. Formatting isn't checked by the build, so follow `.editorconfig` (its `[src/...]` sections came from the Roslyn repository and match nothing here) and the surrounding code yourself: Allman braces, no `this.` qualification, language keywords over BCL type names, `_camelCase` instance fields, `s_camelCase` static fields.
 - Log with constant message templates and PascalCase placeholders (`log.LogDebug("Creating object '{ObjectName}'", name)`); analyzers reject anything else. Pass exceptions to the exception-first overloads, and wrap inherently dynamic text as `Log*("{Message}", text)`. Guard a call with `IsEnabled` only when evaluating its arguments is expensive, because templates already defer formatting.
-- `doc/` holds the DocBook reference and its vendored toolchain, kept until the documentation moves to Markdown. Leave it as it is.
+- `doc/reference/src` is the DocBook source of the published reference documentation, until that moves to Markdown. New features can be documented there. Leave the vendored toolchain (`doc/reference/lib`, `doc/CodeSmith`) as it is.
 - Every local build rewrites `ci.yml`, `integration.yml` and `publish.yml` in `.github/workflows/`, and `.fallout/build.schema.json`. Change the attributes in `build-support/build/Build.GitHubActions.cs` instead of the YAML; only `website.yml` is written by hand.
 
 ## Agent hazards
