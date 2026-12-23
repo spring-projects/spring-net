@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/.github/workflows/ci.yml)",
+      "Edit(/.github/workflows/integration.yml)",
+      "Edit(/.github/workflows/publish.yml)"
+    ]
+  }
+}
