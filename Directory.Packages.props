@@ -13,6 +13,7 @@
     <PackageVersion Include="Fallout.Common" Version="10.4.0" />
     <PackageVersion Include="FakeItEasy" Version="8.3.0" />
     <PackageVersion Include="FakeItEasy.Analyzer.CSharp" Version="6.1.1" />
+    <PackageVersion Include="FirebirdSql.Data.FirebirdClient" Version="10.3.4" />
     <PackageVersion Include="MSTest.TestAdapter" Version="3.4.3" />
     <PackageVersion Include="MSTest.TestFramework" Version="3.4.3" />
     <PackageVersion Include="Microsoft.AspNet.Mvc" Version="5.2.7" />
@@ -29,6 +30,7 @@
     <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
     <PackageVersion Include="NVelocity" Version="1.2.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageVersion Include="Npgsql" Version="8.0.9" />
     <PackageVersion Include="Quartz" Version="3.12.0" />
     <PackageVersion Include="System.CodeDom" Version="5.0.0" />
     <!-- 6.0.0 is the lowest version that brings no vulnerable System.Drawing.Common to modern .NET (GHSA-rxg9-xrhp-64gj).
