@@ -6,10 +6,12 @@
                 provider="MicrosoftSqlServer" 
                 connectionString="Data Source=localhost;Initial Catalog=Northwind;Persist Security Info=True;User ID=springqa;Password=springqa;TrustServerCertificate=True"/>
 
+  <!-- #region ado-net-template -->
   <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
     <property name="DbProvider" ref="dbProvider"/>
     <property name="DataReaderWrapperType" value="Spring.Data.Support.NullMappingDataReader, Spring.Data"/>
   </object>
+  <!-- #endregion -->
 
   <object id="commandCallbackDao" type="Spring.DataQuickStart.Dao.GenericTemplate.CommandCallbackDao, Spring.DataQuickStart">
     <property name="AdoTemplate" ref="adoTemplate"/>
@@ -27,9 +29,11 @@
     <property name="AdoTemplate" ref="adoTemplate"/>
   </object>
 
-  <object id="queryForObjectDao" type="Spring.DataQuickStart.Dao.GenericTemplate.QueryforObjectDao, Spring.DataQuickStart">
+  <!-- #region ado-net-object -->
+  <object id="queryForObjectDao" type="Spring.DataQuickStart.Dao.GenericTemplate.QueryForObjectDao, Spring.DataQuickStart">
     <property name="AdoTemplate" ref="adoTemplate"/>
   </object>
+  <!-- #endregion -->
 
 
   <object id="custOrdersDetailStoredProc" type="Spring.DataQuickStart.Dao.GenericTemplate.CustOrdersDetailStoredProc, Spring.DataQuickStart">

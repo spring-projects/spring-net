@@ -43,11 +43,13 @@ namespace Spring.AopQuickStart.Commands
             get { return true; }
         }
 
+        #region aspects-step-by-step-attribute
         [ConsoleLogging]
         public void Execute()
         {
             Console.Out.WriteLine("--- AnotherServiceCommand implementation : Execute()... ---");
         }
+        #endregion
 
         public void UnExecute()
         {

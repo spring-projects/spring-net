@@ -34,11 +34,13 @@ namespace Spring.IocQuickStart.EventRegistry
 		{
 		}
 
+		#region event-registry-subscriber
 		public void HandleClientEvents(object sender, MyClientEventArgs args)
 		{
 			Console.WriteLine("HandleClientEvents handler in subscriber handled event with args: " + args.EventMessage);
 			_eventHandled = true;
 		}
+		#endregion
 
 		public bool EventHandled
 		{

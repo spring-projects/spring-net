@@ -125,4 +125,4 @@ context.Subscribe(bookkeeping, typeof(Payments));
 ```
 <!-- endsnippet -->
 
-`Subscribe` connects only to objects that were passed to `PublishEvents` before. The container keeps those alive, so use this for singletons. `Unsubscribe` ends it. [Event registry](../../3.x/ioc-quickstarts.md) shows a complete example.
+`Subscribe` connects only to objects that were passed to `PublishEvents` before. The container keeps those alive, so use this for singletons. `Unsubscribe` ends it. [Event registry](../guides/event-registry.md) shows a complete example.

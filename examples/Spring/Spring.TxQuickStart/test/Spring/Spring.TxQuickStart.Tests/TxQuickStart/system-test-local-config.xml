@@ -1,8 +1,10 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 
+<!-- #region transactions-guide-root -->
 <objects xmlns="http://www.springframework.net"
          xmlns:db="http://www.springframework.net/database"
          xmlns:tx="http://www.springframework.net/tx">
+<!-- #endregion -->
 
 
   <!-- Imports application configuration -->
@@ -22,9 +24,10 @@
                provider="MicrosoftSqlServer"
                connectionString="Data Source=localhost;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
   
+  <!-- #region transactions-guide-manager -->
   <alias name="DebitDbProvider" alias="CreditDbProvider"/>
 
-  <!-- Transaction Manager if using a single database that contain both credit and debit tables -->
+  <!-- For a single database that has both the credit and the debit table -->
   <object id="transactionManager" 
           type="Spring.Data.Core.AdoPlatformTransactionManager, Spring.Data">
     <property name="DbProvider" ref="DebitDbProvider"/>
@@ -35,3 +38,4 @@
   <tx:attribute-driven/>
 
 </objects>
+<!-- #endregion -->

@@ -22,6 +22,7 @@ namespace Spring.NmsQuickStart.Server.Handlers
             this.tradingService = tradingService;
         }
 
+        #region nms-handler
         public TradeResponse Handle(TradeRequest tradeRequest)
         {
             TradeResponse tradeResponse;
@@ -40,5 +41,6 @@ namespace Spring.NmsQuickStart.Server.Handlers
             tradingService.ProcessTrade(tradeRequest, tradeResponse);
             return tradeResponse;
         }
+        #endregion
     }
 }

@@ -30,11 +30,14 @@ namespace SpringApp
         }
 
 
+        #region xml-to-code-start-xml
         private static IApplicationContext CreateContainerUsingXML()
         {
             return new XmlApplicationContext("application-context.xml");
         }
+        #endregion
 
+        #region xml-to-code-start-code
         private static IApplicationContext CreateContainerUsingCodeConfig()
         {
             CodeConfigApplicationContext ctx = new CodeConfigApplicationContext();
@@ -42,6 +45,7 @@ namespace SpringApp
             ctx.Refresh();
             return ctx;
         }
+        #endregion
 
     }
 }

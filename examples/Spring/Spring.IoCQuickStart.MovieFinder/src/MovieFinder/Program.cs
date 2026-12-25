@@ -64,7 +64,9 @@ namespace Spring.IocQuickStart.MovieFinder
 		{
 			try
 			{
+                #region movie-finder-context
                 IApplicationContext ctx = ContextRegistry.GetContext();
+                #endregion
 
                 #region Advanced: Call alternative ways to create application context
                 //CreateContextMixXmlAndProgrammatic();               
@@ -72,8 +74,10 @@ namespace Spring.IocQuickStart.MovieFinder
                 //CreateContextProgrammaticallyWithAutoWire();     
                 #endregion
 
+                #region movie-finder-program
                 MovieLister lister = (MovieLister) ctx.GetObject("MyMovieLister");
-				Movie[] movies = lister.MoviesDirectedBy("Roberto Benigni");
+                Movie[] movies = lister.MoviesDirectedBy("Roberto Benigni");
+                #endregion
 				LOG.LogDebug("Searching for movie...");
 				foreach (Movie movie in movies)
 				{

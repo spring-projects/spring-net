@@ -20,13 +20,17 @@
 
 namespace Spring.IocQuickStart.EventRegistry
 {
+	#region event-registry-publisher
 	public delegate void SimpleClientEvent(object sender, MyClientEventArgs args);
+	#endregion
 
 	public class MyEventPublisher
 	{
 		private string _publisherName;
 
+		#region event-registry-event
 		public event SimpleClientEvent MyClientEvent1;
+		#endregion
 
 		public MyEventPublisher()
 		{

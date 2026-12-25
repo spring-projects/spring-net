@@ -8,8 +8,8 @@ using Fallout.Common;
 using Fallout.Common.IO;
 using Serilog;
 
-// Copies the samples of the documentation, which are compiled and run as tests, into the pages that show them. A sample is a
-// region of a file in test/Spring/Spring.Documentation.Tests:
+// Copies the samples of the documentation into the pages that show them. A sample is a region of a file in
+// test/Spring/Spring.Documentation.Tests, where it runs as a test, or in examples/, for the guides about them:
 //
 //   #region quick-start-greeter            <!-- #region quick-start-objects -->
 //   #endregion                             <!-- #endregion -->
@@ -21,8 +21,11 @@ using Serilog;
 //   <!-- endsnippet -->
 public partial class Build
 {
-    static readonly Regex s_regionStart = new(@"^\s*(?:<!--\s*)?#region (?<name>[a-z0-9-]+)\s*(?:-->)?\s*$");
-    static readonly Regex s_regionEnd = new(@"^\s*(?:<!--\s*)?#endregion\s*(?:-->)?\s*$");
+    static readonly Regex s_regionStart = new(@"^\s*(?:<!--\s*)?#region\b\s*(?<name>.*?)\s*(?:-->)?\s*$");
+    static readonly Regex s_regionEnd = new(@"^\s*(?:<!--\s*)?#endregion\b");
+
+    // The examples have other regions too, such as "License".
+    static readonly Regex s_sampleName = new("^[a-z0-9-]+$");
 
     static readonly Regex s_snippet = new(
         @"^(?<start><!-- snippet: (?<names>[a-z0-9+-]+)(?<meta> [^\n]*?)? -->)\n.*?^(?<end><!-- endsnippet -->)$",
@@ -79,8 +82,10 @@ public partial class Build
     Dictionary<string, (string Language, string Code)> ReadSnippets()
     {
         var snippets = new Dictionary<string, (string Language, string Code)>();
-        // The build puts copies of App.config into obj.
-        var files = DocsSamplesDirectory.GlobFiles("**/*.cs", "**/*.xml", "**/*.config").Where(x => !(DocsSamplesDirectory / "obj").Contains(x));
+        // The build puts copies of App.config into obj and bin.
+        var files = new[] { DocsSamplesDirectory, ExamplesDirectory }
+            .SelectMany(directory => directory.GlobFiles("**/*.cs", "**/*.xml", "**/*.config"))
+            .Where(file => !RootDirectory.GetRelativePathTo(file).ToString().Split('/', '\\').Any(x => x is "obj" or "bin"));
         foreach (var file in files)
         {
             var open = new Stack<(string Name, List<string> Lines)>();
@@ -94,6 +99,11 @@ public partial class Build
                 {
                     Assert.NotEmpty(open, $"{file} has an #endregion too many.");
                     var (name, lines) = open.Pop();
+                    if (!s_sampleName.IsMatch(name))
+                    {
+                        continue;
+                    }
+
                     var added = snippets.TryAdd(name, (file.Extension == ".cs" ? "csharp" : "xml", Unindent(lines)));
                     Assert.True(added, $"The sample '{name}' exists twice, the second time in {file}.");
                 }

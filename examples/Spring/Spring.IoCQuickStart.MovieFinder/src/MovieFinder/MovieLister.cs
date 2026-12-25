@@ -41,6 +41,7 @@ namespace Spring.IocQuickStart.MovieFinder
         /// <summary>
         /// Property MovieFinder (IMovieFinder).
         /// </summary>
+        #region movie-finder-property
         [Required]
         public IMovieFinder MovieFinder
         {
@@ -53,6 +54,7 @@ namespace Spring.IocQuickStart.MovieFinder
                 _movieFinder = value;
             }
         }
+        #endregion
 
         /// <summary>
         /// Returns a list of those movies directed by the supplied
@@ -65,6 +67,7 @@ namespace Spring.IocQuickStart.MovieFinder
         /// A list of those movies directed by the supplied
         /// <paramref name="director"/>.
         /// </returns>
+        #region movie-finder-search
         public Movie [] MoviesDirectedBy (string director)
         {
             IList allMovies = _movieFinder.FindAll ();
@@ -78,5 +81,6 @@ namespace Spring.IocQuickStart.MovieFinder
             }
             return (Movie []) ArrayList.Adapter (movies).ToArray (typeof (Movie));
         }
+        #endregion
 	}
 }

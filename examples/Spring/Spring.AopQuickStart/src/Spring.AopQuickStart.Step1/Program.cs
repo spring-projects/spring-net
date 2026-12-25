@@ -45,11 +45,13 @@ namespace Spring.AopQuickStart
             try
             {
                 // Create AOP proxy programmatically.
+                #region aspects-step-by-step-factory
                 ProxyFactory factory = new ProxyFactory(new ServiceCommand());
                 factory.AddAdvice(new ConsoleLoggingBeforeAdvice());
                 factory.AddAdvice(new ConsoleLoggingAfterAdvice());
                 factory.AddAdvice(new ConsoleLoggingThrowsAdvice());
                 ICommand command = (ICommand)factory.GetProxy();
+                #endregion
 
                 command.Execute();
                 if (command.IsUndoCapable)
