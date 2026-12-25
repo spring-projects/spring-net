@@ -28,7 +28,7 @@
     <PackageVersion Include="NUnit" Version="3.14.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.0.0" />
     <PackageVersion Include="NVelocity" Version="1.2.0" />
-    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageVersion Include="Npgsql" Version="8.0.9" />
     <!-- Tests only. 21.x is the last line for .NET Framework 4.6.2. -->
     <PackageVersion Include="Oracle.ManagedDataAccess" Version="21.24.0" />
