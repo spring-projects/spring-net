@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region web-caching-xml -->
+  <object id="ProductCache" type="Spring.Caching.AspNetCache, Spring.Web">
+    <property name="TimeToLive" value="5m" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

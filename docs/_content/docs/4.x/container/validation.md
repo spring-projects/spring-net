@@ -192,4 +192,4 @@ One validator serves all threads, so keep no state in it. Validation is synchron
 ## Validate elsewhere
 
 - `[Validated("orderValidator")]` on a parameter checks it before the method runs: [Log and validate calls](../aspects/logging-and-validation.md).
-- Web Forms pages have controls that show the errors: [Validate forms](../../3.x/validation.md).
+- Web Forms pages have controls that show the errors: [Validate forms](../net-framework/web-forms-validation.md).

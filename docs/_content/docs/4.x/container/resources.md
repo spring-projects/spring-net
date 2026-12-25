@@ -64,7 +64,7 @@ The container turns the text into an `IResource`:
 | `assembly://Shop/Shop.Texts/terms.txt` | An embedded resource: assembly, namespace, file |
 | `config://spring/objects` | A section of `App.config` |
 | `https://shop.example/terms.txt` | A download |
-| `web://~/terms.txt` | A file of a [Web Forms application](../../3.x/web-framework/context-loading.md); needs `Spring.Web` |
+| `web://~/terms.txt` | A file of a [Web Forms application](../net-framework/web-forms.md); needs `Spring.Web` |
 
 The container loads its XML files by the same names. Use `file://~/` for files that you deploy, because the current folder of a service or a test is often another one.
 

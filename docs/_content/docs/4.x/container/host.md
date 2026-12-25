@@ -130,7 +130,7 @@ app.MapGet("/prices/{product}", (string product, IPricing pricing) => pricing.Pr
 app.Run();
 ```
 
-The scopes `request` and `session` of Spring.NET belong to [Web Forms](../../3.x/web-framework/object-scopes.md), and do not exist here.
+The scopes `request` and `session` of Spring.NET belong to [Web Forms](../net-framework/web-scopes.md), and do not exist here.
 
 ## Start and end
 

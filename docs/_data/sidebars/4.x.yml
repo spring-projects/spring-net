@@ -102,4 +102,20 @@
     - { label: Database providers, link: /docs/4.x/reference/providers/ }
     - { label: Converters and variables, link: /docs/4.x/reference/converters-and-variables/ }
     - { label: Small helpers, link: /docs/4.x/reference/utilities/ }
+- label: .NET Framework
+  items:
+    - { label: Overview, link: /docs/4.x/net-framework/ }
+    - { label: Web Forms setup, link: /docs/4.x/net-framework/web-forms/ }
+    - { label: Web Forms injection, link: /docs/4.x/net-framework/web-forms-injection/ }
+    - { label: Web scopes, link: /docs/4.x/net-framework/web-scopes/ }
+    - { label: Web Forms data binding, link: /docs/4.x/net-framework/web-forms-data-binding/ }
+    - { label: Web Forms localization, link: /docs/4.x/net-framework/web-forms-localization/ }
+    - { label: Web Forms navigation, link: /docs/4.x/net-framework/web-forms-navigation/ }
+    - { label: Web Forms validation, link: /docs/4.x/net-framework/web-forms-validation/ }
+    - { label: MVC 5 and Web API 2, link: /docs/4.x/net-framework/mvc5/ }
+    - { label: Cache in ASP.NET, link: /docs/4.x/net-framework/web-caching/ }
+    - { label: NHibernate on the web, link: /docs/4.x/net-framework/nhibernate-web/ }
+    - { label: SpringAir, link: /docs/4.x/net-framework/springair/ }
+    - { label: MSMQ, link: /docs/4.x/net-framework/msmq/ }
+    - { label: Enterprise Services, link: /docs/4.x/net-framework/enterprise-services/ }
 - { label: API reference, link: /docs/4.x/api/ }

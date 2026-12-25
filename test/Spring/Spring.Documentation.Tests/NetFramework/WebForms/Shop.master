@@ -1,0 +1,8 @@
+<%@ Master Language="C#" Inherits="Shop.WebFormsInjection.ShopMaster" %>
+<!DOCTYPE html>
+<html>
+<body>
+  <h1><%= Title %></h1>
+  <form runat="server"><asp:ContentPlaceHolder ID="Content" runat="server" /></form>
+</body>
+</html>

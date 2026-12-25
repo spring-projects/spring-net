@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #region enterprise-services-xml -->
+<objects xmlns="http://www.springframework.net" xmlns:tx="http://www.springframework.net/tx">
+
+  <object id="transactionManager" type="Spring.Data.Core.ServiceDomainPlatformTransactionManager, Spring.Data">
+    <property name="TrackingAppName" value="Shop" />
+  </object>
+
+  <tx:attribute-driven transaction-manager="transactionManager" />
+
+</objects>
+<!-- #endregion -->

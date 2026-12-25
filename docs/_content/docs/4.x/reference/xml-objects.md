@@ -48,7 +48,7 @@ The value `default` means: as the attribute of `<objects>` says.
 | `name` | | More names, separated by commas or spaces. Without `id`, the first one is the name. Without both, it is `Shop.Order#0` |
 | `parent` | | The definition to [inherit from](../container/definition-inheritance.md) |
 | `primary` | `false` | `true`: preferred among several candidates. Not by `byType` |
-| `scope` | | `application`, `session` or `request`: with [Spring.Web](../../3.x/web-framework/object-scopes.md) only. Elsewhere, the object is a singleton |
+| `scope` | | `application`, `session` or `request`: with [Spring.Web](../net-framework/web-scopes.md) only. Elsewhere, the object is a singleton |
 | `singleton` | `true` | `false`: [a new object each time](../container/lifetimes.md) |
 | `type` | | The class and its assembly |
 

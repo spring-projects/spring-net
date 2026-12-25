@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region msmq-send-xml -->
+  <object id="OrderQueue" type="Spring.Messaging.Support.MessageQueueFactoryObject, Spring.Messaging">
+    <property name="Path" value=".\Private$\shop.orders" />
+  </object>
+
+  <object id="OrderConverter" singleton="false"
+          type="Spring.Messaging.Support.Converters.XmlMessageConverter, Spring.Messaging">
+    <property name="TargetTypes">
+      <list><value>Shop.Msmq.Order, Shop</value></list>
+    </property>
+  </object>
+
+  <object id="OrderTemplate" type="Spring.Messaging.Core.MessageQueueTemplate, Spring.Messaging">
+    <property name="DefaultMessageQueueObjectName" value="OrderQueue" />
+    <property name="MessageConverterObjectName" value="OrderConverter" />
+  </object>
+
+  <object id="orderSender" type="Shop.Msmq.OrderSender, Shop">
+    <constructor-arg ref="OrderTemplate" />
+  </object>
+  <!-- #endregion -->
+
+  <!-- #region msmq-receive-xml -->
+  <object id="orderListener"
+          type="Spring.Messaging.Listener.TransactionalMessageListenerContainer, Spring.Messaging">
+    <property name="MessageQueueObjectName" value="OrderQueue" />
+    <property name="PlatformTransactionManager">
+      <object type="Spring.Messaging.Core.MessageQueueTransactionManager, Spring.Messaging" />
+    </property>
+    <property name="MessageListener">
+      <object type="Spring.Messaging.Listener.MessageListenerAdapter, Spring.Messaging">
+        <property name="HandlerObject" ref="orderHandler" />
+        <property name="DefaultHandlerMethod" value="Handle" />
+        <property name="MessageConverterObjectName" value="OrderConverter" />
+      </object>
+    </property>
+    <property name="MessageTransactionExceptionHandler">
+      <object type="Spring.Messaging.Listener.SendToQueueExceptionHandler, Spring.Messaging">
+        <property name="MessageQueueObjectName" value="FailedOrderQueue" />
+        <property name="MaxRetry" value="3" />
+      </object>
+    </property>
+  </object>
+
+  <object id="orderHandler" type="Shop.Msmq.OrderHandler, Shop" />
+
+  <object id="FailedOrderQueue" type="Spring.Messaging.Support.MessageQueueFactoryObject, Spring.Messaging">
+    <property name="Path" value=".\Private$\shop.failed-orders" />
+  </object>
+  <!-- #endregion -->
+
+</objects>
