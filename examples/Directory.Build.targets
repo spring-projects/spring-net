@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- Directory.Build.props pins transitive packages for the examples that reference Spring by HintPath. The examples on modern
+       .NET use project references, which carry the dependencies of the libraries, and Microsoft.Data.SqlClient needs newer
+       versions than the central ones. This is a .targets file because a project's TargetFramework isn't known in the .props. -->
+  <PropertyGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETCoreApp' ">
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+</Project>

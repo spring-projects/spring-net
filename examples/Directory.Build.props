@@ -2,9 +2,10 @@
 
   <PropertyGroup>
 
-    <!-- Keeps the packages that the examples get through others on the central versions too: they reference the built Spring
-         assemblies by HintPath, so NuGet cannot see the dependency floors of these, and Log4Net.AspNetCore asks for a
-         log4net with known vulnerabilities. -->
+    <!-- Keeps the packages that the examples on .NET Framework get through others on the central versions too: they reference
+         the built Spring assemblies by HintPath, so NuGet cannot see the dependency floors of these, and Log4Net.AspNetCore
+         asks for a log4net with known vulnerabilities. Directory.Build.targets turns it off for the examples on modern
+         .NET. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
 
     <CleanedProjectName>$(MSBuildProjectName.Replace('.2010', ''))</CleanedProjectName>
@@ -45,10 +46,20 @@
 
     <LangVersion>latest</LangVersion>
     <TargetFullFrameworkVersion>net472</TargetFullFrameworkVersion>
+    <TargetModernFrameworkVersion>net10.0</TargetModernFrameworkVersion>
 
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
     <AnalysisMode>None</AnalysisMode>
   </PropertyGroup>
+
+  <!-- The examples on modern .NET reference the projects in src/, whose Directory.Build.props needs Configuration before the
+       SDK gives it a default. Pass it on, so that a plain `dotnet run` builds the libraries into build/Debug/ with the same
+       options as a solution build, not into build/. -->
+  <ItemDefinitionGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETCoreApp' ">
+    <ProjectReference>
+      <SetConfiguration>Configuration=$(Configuration)</SetConfiguration>
+    </ProjectReference>
+  </ItemDefinitionGroup>
 
 </Project>

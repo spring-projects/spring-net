@@ -152,12 +152,18 @@ Documented sample applications can be found in "examples":
 * Quartz Example - Scheduling using Quartz
 * Mvc5QuickStart - Show the configuration of the ASP.NET MVC 5 support
 
+The IoC, AOP, Data, Tx, NMS and Quartz examples and `Spring.CodeConfig.Migration` run on .NET 10. Start one with
+`dotnet run` in the folder of its executable project, for example
+`examples/Spring/Spring.IoCQuickStart.MovieFinder/src`, or run its tests with `dotnet test` in the folder of its
+solution. DataQuickStart and TxQuickStart consist of tests and need a SQL Server, and NMSQuickStart needs an ActiveMQ
+broker. AppContext and the NMS client are Windows Forms applications. The other examples run on .NET Framework.
+
 ## How to build
 
 VS.NET
 ------
 
-Visual Studio 2022 is required to open and build the solution. The free community version of Visual Studio should
+Visual Studio 2026 is required to open and build the solution. The free community version of Visual Studio should
 suffice.
 
 ### Running tests

@@ -21,6 +21,9 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Bcl.HashCode" Version="1.1.1" />
     <PackageVersion Include="Microsoft.CSharp" Version="4.7.0" />
+    <!-- The examples on .NET 10 only. SqlClient 6.1.5, 7.0.2, 7.1.0 and 8.0.0 bring vulnerable packages. -->
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
     <!-- The documentation samples only. -->
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <!-- Examples only. Kept on the version of Spring.Core's Logging.Abstractions floor: the net472 web examples have no

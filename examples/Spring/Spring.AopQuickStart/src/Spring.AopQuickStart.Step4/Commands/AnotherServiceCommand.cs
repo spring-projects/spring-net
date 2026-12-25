@@ -43,11 +43,7 @@ namespace Spring.AopQuickStart.Commands
             get { return true; }
         }
 
-#if NET_2_0
-        [ConsoleLogging(Color = ConsoleColor.Red)]
-#else
         [ConsoleLogging]
-#endif
         public void Execute()
         {
             Console.Out.WriteLine("--- AnotherServiceCommand implementation : Execute()... ---");

@@ -15,7 +15,7 @@ namespace Spring.NmsQuickStart.Server.Services.Stubs
             response.Price = CalculatePrice(request.Ticker, request.Quantity, request.OrderType, request.Price, request.UserName);
             response.Quantity = request.Quantity;
             response.Ticker = request.Ticker;
-            response.ConfirmationNumber = new Guid().ToString();
+            response.ConfirmationNumber = Guid.NewGuid().ToString();
             return response;
         }
 

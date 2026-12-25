@@ -45,7 +45,14 @@ namespace Spring.IocQuickStart.MovieFinder
 	{
 	    #region Logging Definition
 
-	    private static readonly ILogger LOG = LogManager.GetLogger(typeof(Program));
+	    private static readonly ILogger LOG;
+
+	    static Program()
+	    {
+	        // Until LogManager has a factory, the loggers it returns write nothing.
+	        InitializeLogging();
+	        LOG = LogManager.GetLogger(typeof(Program));
+	    }
 
 	    #endregion
 
@@ -91,7 +98,6 @@ namespace Spring.IocQuickStart.MovieFinder
 
         private static IApplicationContext CreateContextProgrammatically()
 	    {
-            InitializeLogging();
 	        GenericApplicationContext ctx = new GenericApplicationContext();
             
             IObjectDefinitionFactory objectDefinitionFactory = new DefaultObjectDefinitionFactory();
@@ -116,7 +122,6 @@ namespace Spring.IocQuickStart.MovieFinder
 
         private static IApplicationContext CreateContextProgrammaticallyWithAutoWire()
         {
-            InitializeLogging();
             GenericApplicationContext ctx = new GenericApplicationContext();
            
             IObjectDefinitionFactory objectDefinitionFactory = new DefaultObjectDefinitionFactory();
@@ -165,7 +170,10 @@ namespace Spring.IocQuickStart.MovieFinder
         private static void InitializeLogging()
         {
             var loggerFactory = LoggerFactory.Create(
-                builder => builder.AddLog4Net());
+                builder => builder
+                    // log4net decides what to write, by the levels in App.config
+                    .SetMinimumLevel(LogLevel.Trace)
+                    .AddLog4Net(new Log4NetProviderOptions { UseWebOrAppConfig = true }));
 
             LogManager.LoggerFactory = loggerFactory;
         }

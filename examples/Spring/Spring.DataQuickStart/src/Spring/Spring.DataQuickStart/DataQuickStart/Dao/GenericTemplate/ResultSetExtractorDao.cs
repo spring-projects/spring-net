@@ -60,7 +60,7 @@ namespace Spring.DataQuickStart.Dao.GenericTemplate
             return AdoTemplate.QueryWithResultSetExtractor(CommandType.Text,
                                                            customerByCountry,
                                                            new CustomerNameResultSetExtractor<List<string>>(),
-                                                           "Country", DbType.String, 15, "Brazil");
+                                                           "Country", DbType.String, 15, country);
                                                                        
         }
         

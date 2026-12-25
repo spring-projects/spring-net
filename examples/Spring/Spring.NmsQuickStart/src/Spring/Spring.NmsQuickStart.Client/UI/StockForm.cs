@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections;
+using System.ComponentModel;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 using Spring.Context.Support;
@@ -44,6 +45,7 @@ namespace Spring.NmsQuickStart.Client.UI
             stockController.StockForm = this;
         }
 
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public StockController Controller
         {
             set { stockController = value; }

@@ -13,17 +13,20 @@
   -->
    
   <db:provider id="DebitDbProvider"
-                 provider="System.Data.SqlClient"
-                 connectionString="Data Source=(local)\SQLEXPRESS;Initial Catalog=Debits;User ID=springqa; Password=springqa"/>
+                 provider="MicrosoftSqlServer"
+                 connectionString="Data Source=localhost;Initial Catalog=Debits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
 
 
   <db:provider id="CreditDbProvider"
-                 provider="System.Data.SqlClient"
-                 connectionString="Data Source=(local)\SQLEXPRESS;Initial Catalog=Credits;User ID=springqa; Password=springqa"/>
+                 provider="MicrosoftSqlServer"
+                 connectionString="Data Source=localhost;Initial Catalog=Credits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
 
     
  
-  <!-- Transaction Manager if using two databases, one containing the credit table and the other a debit table -->
+  <!-- Transaction Manager if using two databases, one containing the credit table and the other a debit table.
+       The two connections need a distributed transaction. On modern .NET that works on Windows only, with the
+       Distributed Transaction Coordinator (MSDTC) running, and after the application has set
+       System.Transactions.TransactionManager.ImplicitDistributedTransactions to true. -->
 
   <object id="transactionManager"
           type="Spring.Data.Core.TxScopeTransactionManager, Spring.Data">

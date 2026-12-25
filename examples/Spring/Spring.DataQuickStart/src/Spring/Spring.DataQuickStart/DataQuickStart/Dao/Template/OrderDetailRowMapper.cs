@@ -19,7 +19,7 @@
 #endregion
 
 using System.Data;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using Spring.Data;
 using Spring.DataQuickStart.Domain;
 
