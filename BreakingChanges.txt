@@ -178,8 +178,9 @@ Changes (3.1 to 4.0)
 
 15. On .NET Framework, Spring.Data.NHibernate5 now finds the IDbProvider of current database drivers, as it does
    on modern .NET. Spring.Data's provider list has new entries that name no driver version: MicrosoftSqlServer
-   (Microsoft.Data.SqlClient), MySql.Data, Npgsql, SQLite and Firebird. Before, SessionFactoryUtils.GetDbProvider
-   returned null for these drivers unless their exact version was listed. Consequences for them:
+   (Microsoft.Data.SqlClient), MySql.Data, Npgsql, SQLite, Firebird and Oracle (Oracle.ManagedDataAccess). Before,
+   SessionFactoryUtils.GetDbProvider returned null for these drivers unless their exact version was listed.
+   Consequences for them:
    - HibernateTemplate translates a database error by its code, for example into a
      DataIntegrityViolationException, where it threw a HibernateSystemException.
    - HibernateTransactionManager and HibernateTxScopeTransactionManager derive their DbProvider from the
@@ -187,6 +188,16 @@ Changes (3.1 to 4.0)
    If several definitions describe the driver, GetDbProvider returns the first one for its exact version, and
    otherwise the last one that names no version. So a definition without a version in the application's own
    dbProviders.xml now comes before such a built-in one.
+
+16. Errors of SQLite and Firebird are translated into other exceptions, with the providers named SQLite and Firebird
+   and, on modern .NET, their aliases System.Data.SQLite and FirebirdSql.Data.FirebirdClient (since 3.1.1):
+   - SQLite, error 1 (a syntax error, an unknown table or column): BadSqlGrammarException, where it was a
+     DataAccessResourceFailureException.
+   - SQLite, error 19 (a violated constraint): DataIntegrityViolationException, where it was an
+     UncategorizedAdoException.
+   - SQLite, errors 10, 11, 13, 14 and 26 (the file can't be read, is damaged or full, or is no database):
+     DataAccessResourceFailureException, where they were an UncategorizedAdoException.
+   - Firebird: by the SQLSTATE of the error. Before, no error of a current driver was translated.
 
 Changes (3.0.x to 3.1)
 ========================
