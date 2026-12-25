@@ -22,7 +22,7 @@
     <PackageIcon>SpringSource_Leaves32x32.png</PackageIcon>
     <PackageIconUrl>https://springframework.net/images/SpringSource_Leaves32x32.png</PackageIconUrl>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://www.springframework.net/</PackageProjectUrl>
+    <PackageProjectUrl>https://springframework.net/</PackageProjectUrl>
     <!-- Each project appends its own terms: <PackageTags>$(PackageTags);aop</PackageTags> -->
     <PackageTags>spring;springframework;ioc;di</PackageTags>
 

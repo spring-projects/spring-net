@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region quick-start-xml -->
+<objects xmlns="http://www.springframework.net">
+
+  <object id="orderRepository"
+          type="Shop.InMemoryOrderRepository, Shop" />
+
+  <object id="orderService"
+          type="Shop.OrderService, Shop">
+    <constructor-arg ref="orderRepository" />
+  </object>
+
+</objects>
+<!-- #endregion -->

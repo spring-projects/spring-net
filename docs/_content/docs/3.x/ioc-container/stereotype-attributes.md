@@ -1,0 +1,8 @@
+---
+title: "Stereotype attributes"
+description: "Mark the role of a class with attributes such as [Repository] and [Service]."
+---
+
+Beginning with Spring 1.2, the \[Repository] attribute was introduced as a marker for any class that fulfils the role or stereotype of a repository (a.k.a. Data Access Object or DAO). Among the possibilities for leveraging such a marker is the automatic translation of exceptions as described in [Exception Translation.](../orm.md#orm-hibernate-straight-ex)
+
+Spring 1.2 introduces further stereotype attributes: \[Component] and \[Service]. \[Component] serves as a generic stereotype for any Spring-managed component; whereas, \[Repository] and \[Service] serve as specializations of \[Component] for more specific use cases (e.g., in the persistence and service layers, respectively). The ASP.NET MVC \[Controller] attribute will serve this purpose for the controller layer. What this means is that you can annotate your component classes with \[Component], but by annotating them with \[Repository] or \[Service] your classes are more properly suited for processing by tools or associating with aspects. For example, these stereotype attributes make ideal targets for pointcuts. Of course, it is also possible that \[Repository] and \[Service] may carry additional semantics in future releases of the Spring Framework. Thus, if you are making a decision between using \[Component] or \[Service] for your service layer, \[Service] is clearly the better choice. Similarly, as stated above, \[Repository] is already supported as a marker for automatic exception translation in your persistence layer. The next version of Spring will use the \[Component] attribute to perform attribute based autowiring by-type as in the Spring Java Framework.

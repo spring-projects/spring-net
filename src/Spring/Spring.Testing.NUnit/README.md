@@ -38,6 +38,6 @@ transaction per test.
 
 ## Links
 
-- [Spring.NET website](https://www.springframework.net/)
+- [Documentation](https://springframework.net/docs/4.x/)
 - [GitHub repository](https://github.com/spring-projects/spring-net)
 - [Breaking changes since 3.x](https://github.com/spring-projects/spring-net/blob/main/BreakingChanges.txt)

@@ -1,0 +1,33 @@
+---
+title: Spring.NET
+permalink: /llms.txt
+layout: none
+---
+# Spring.NET
+
+> Spring.NET is a community-maintained port of the ideas of the Java Spring Framework to .NET: dependency injection, aspects, transactions, ADO.NET and NHibernate support, messaging, scheduling and test support, for modern .NET and .NET Framework 4.7.2.
+
+Use the 4.x pages. The 3.x manual is an archive: it describes features that version 4 removed (.NET Remoting, WCF, Enterprise Services, TIBCO EMS, ASP.NET AJAX, NVelocity) and code of the .NET 2.0 to 4.0 era. Read it only for applications that still run on 3.x.
+
+Know this about 4.x before you write code or configuration:
+
+- It runs on .NET 10, on .NET Framework 4.7.2 and later, and through .NET Standard 2.0. `Spring.Web` and `Spring.Web.Mvc5` run on .NET Framework only.
+- The container takes classes with `[Configuration]` and `[ObjectDef]` as well as XML.
+- It logs through `Microsoft.Extensions.Logging`: set `Spring.LogManager.LoggerFactory` before the first container is created. `Common.Logging` and its configuration section are not used.
+- `[Transaction]`, `RetryAdvice`, `CacheAspect` and the other aspects do not work on async methods. A transaction commits when the method returns its `Task`, often at the first `await`, and an exception does not roll it back.
+- On modern .NET, `Spring.Data` needs the package of a database driver, such as `Microsoft.Data.SqlClient`.
+- `Spring.Scheduling.Quartz4` is for Quartz.NET 4 and needs .NET 10. `Spring.Scheduling.Quartz3` is for Quartz.NET 3.
+- `Spring.Testing.NUnit` needs NUnit 5, and `Spring.Testing.Microsoft` needs MSTest 4.
+
+[Overview of 4.x](https://springframework.net/docs/4.x/index.html.md)
+{%- comment -%} The pages in the order of the sidebar. `raw`, because the steps of the navigation render this file too, with HTML encoding, and a build fails when the results differ. {%- endcomment -%}
+{% for group in sidebars["4.x"] %}{% if group.items %}
+
+## {{ group.label | raw }}
+{% for item in group.items %}{% assign file = item.link | default: item | append: "index.html" %}{% for p in collections.all %}{% if p.url == file %}
+- [{{ p.data.title | raw }}](https://springframework.net{{ file }}.md): {{ p.data.description | raw }}{% endif %}{% endfor %}{% endfor %}{% endif %}{% endfor %}
+
+## Optional
+
+- [3.x manual, archived](https://springframework.net/docs/3.x/index.html.md): the documentation of the previous version
+- [API reference of 4.x](https://springframework.net/docs/4.x/api/): every public type, as HTML

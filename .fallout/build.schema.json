@@ -30,15 +30,15 @@
         "CompileExamples",
         "CompileSolution",
         "Docs",
-        "DocsReference",
-        "DocsSdk",
+        "DocsApi",
+        "DocsSchemas",
+        "DocsSnippets",
         "IntegrationTest",
         "Pack",
         "PackBinaries",
         "Publish",
         "Restore",
-        "Test",
-        "Website"
+        "Test"
       ]
     },
     "Verbosity": {

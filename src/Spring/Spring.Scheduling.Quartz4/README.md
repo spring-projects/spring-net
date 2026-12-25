@@ -162,7 +162,7 @@ This package is for applications whose scheduler, jobs and triggers are objects 
 
 ## Links
 
-- [Spring.NET website](https://www.springframework.net/)
+- [Documentation](https://springframework.net/docs/4.x/)
 - [GitHub repository](https://github.com/spring-projects/spring-net)
 - [Breaking changes since 3.x](https://github.com/spring-projects/spring-net/blob/main/BreakingChanges.txt)
 - [Quartz.NET 3.x to 4.x migration guide][migration]

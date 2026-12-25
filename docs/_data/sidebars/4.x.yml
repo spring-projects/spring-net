@@ -1,0 +1,26 @@
+# Sidebar of the 4.x documentation. A new page is added here by hand, with a label when its title is long.
+- { label: Overview, link: /docs/4.x/ }
+- label: Start
+  items:
+    - /docs/4.x/start/what-is-spring-net/
+    - { label: When to use it, link: /docs/4.x/start/when-to-use/ }
+    - /docs/4.x/start/quick-start/
+    - { label: Objects and definitions, link: /docs/4.x/start/concepts/ }
+    - { label: Packages, link: /docs/4.x/start/packages/ }
+    - /docs/4.x/start/code-or-xml/
+    - { label: For Java developers, link: /docs/4.x/start/java-developers/ }
+- label: Upgrade
+  items:
+    - { label: Choose your path, link: /docs/4.x/upgrade/ }
+    - { label: From 3.x to 4.0, link: /docs/4.x/upgrade/3-to-4/ }
+    - { label: Removed packages, link: /docs/4.x/upgrade/removed-packages/ }
+    - { label: Binding redirects, link: /docs/4.x/upgrade/binding-redirects/ }
+    - { label: Logging, link: /docs/4.x/upgrade/logging/ }
+    - { label: To modern .NET, link: /docs/4.x/upgrade/to-modern-dotnet/ }
+    - { label: What differs there, link: /docs/4.x/upgrade/what-differs/ }
+    - { label: Web Forms and MVC 5, link: /docs/4.x/upgrade/web-applications/ }
+    - { label: Async methods, link: /docs/4.x/upgrade/async/ }
+    - { label: From Quartz3 to Quartz4, link: /docs/4.x/upgrade/quartz-3-to-4/ }
+    - { label: Test projects, link: /docs/4.x/upgrade/tests/ }
+    - { label: From 2.x or older, link: /docs/4.x/upgrade/2-and-older/ }
+- { label: API reference, link: /docs/4.x/api/ }

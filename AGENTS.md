@@ -7,7 +7,7 @@ Spring.NET ports the Java Spring Framework to .NET. Applications on .NET Framewo
 Two areas have their own file. Read it before you work there or decide something about them:
 
 - `build-support/AGENTS.md`: the Fallout build, generated workflows, versioning, publishing, package READMEs and package validation.
-- `website/AGENTS.md`: the Gatsby site and what Gatsby 5 rules out in dependency updates.
+- `docs/AGENTS.md`: the website and the documentation, how to write a page and its samples.
 
 ## Working here
 
@@ -39,7 +39,8 @@ Run what the change calls for once, after the last edit; a pass holds until the 
 
 | Change | Check |
 |---|---|
-| Documentation, agent guidance | No build or test, except for the README of Spring.Scheduling.Quartz4: `Spring.Scheduling.Quartz4.Tests` loads its XML snippet |
+| A page or a sample in `docs/` | `./build.cmd Docs`, and `Spring.Documentation.Tests` when a sample changed |
+| Other documentation, agent guidance | No build or test, except for the README of Spring.Scheduling.Quartz4: `Spring.Scheduling.Quartz4.Tests` loads its XML snippet |
 | Code in one library | Its test project, on every target framework; `--filter` to the fixtures that cover the change when the project is slow |
 | `Spring.Core` behaviour that other projects build on | Also `./build.cmd Test` |
 | Public API, package metadata, dependencies of a `src/` project | Also `./build.cmd Pack` |
@@ -72,7 +73,7 @@ Look further where a green suite proves little:
 ## Compatibility and dependencies
 
 - **Public API is a contract.** `AssemblyVersion` is `major.minor.0.0`, so a patch release is a drop-in replacement that needs no new binding redirect. Within a major version, no public or protected member, signature, default, exception type or configuration semantic changes in a breaking way unless the task says so. An intended break gets a numbered entry in `BreakingChanges.txt`, under the current release heading, in the same commit.
-- **A package version in a `src/` project is a floor every consumer inherits.** Raise one only for a vulnerability, a needed API or an end-of-life line, and then to the lowest version that does the job. `.github/dependabot.yml` lists the floors held on purpose. Packages for tests, the build and the website can go to the latest.
+- **A package version in a `src/` project is a floor every consumer inherits.** Raise one only for a vulnerability, a needed API or an end-of-life line, and then to the lowest version that does the job. `.github/dependabot.yml` lists the floors held on purpose. Packages for tests, and the tools that build the libraries and the website, can go to the latest.
 - **Versions live in `Directory.Packages.props`**, and `PackageReference`s carry none. The one exception is `Quartz` in Spring.Scheduling.Quartz4, whose `VersionOverride` keeps it on 4.x while the central version stays on 3.x for Spring.Scheduling.Quartz3.
 - **Multi-targeting.** Most libraries target `netstandard2.0;net472;net10.0`, and the web projects `net472` only. Use `$(TargetFullFrameworkVersion)` and `$(TargetModernFrameworkVersion)` instead of literal TFMs in `src/`. Handle framework differences with conditional `<Compile Remove>` and `<ItemGroup>` blocks in the csproj, or one polyfill, rather than `#if` at call sites. Key a condition to what it means (`'$(TargetFrameworkIdentifier)' == '.NETFramework'` or `NETFRAMEWORK`), never to "not netstandard".
 - **Legacy serialization is the exception to that.** Each serialization constructor and `GetObjectData` has a `#if NET` guard around its `[Obsolete(Obsoletions...)]`, because `ObsoleteAttribute.DiagnosticId` exists only on modern .NET. The constants are in `src/Spring/Obsoletions.cs`.
@@ -84,7 +85,7 @@ Look further where a green suite proves little:
 - The expression parser is generated at compile time from `src/Spring/Spring.Core/Expressions/ExpressionGrammar.parlot.cs`, which needs the Roslyn of the .NET 10 SDK. Read the `README.md` beside it before you change the grammar: some quirks are kept on purpose, and `ExpressionGrammarTests` pins them.
 - Warnings are errors in `src/` and `test/`. Formatting isn't checked by the build, so follow `.editorconfig` (its `[src/...]` sections came from the Roslyn repository and match nothing here) and the surrounding code yourself: Allman braces, no `this.` qualification, language keywords over BCL type names, `_camelCase` instance fields, `s_camelCase` static fields.
 - Log with constant message templates and PascalCase placeholders (`log.LogDebug("Creating object '{ObjectName}'", name)`); analyzers reject anything else. Pass exceptions to the exception-first overloads, and wrap inherently dynamic text as `Log*("{Message}", text)`. Guard a call with `IsEnabled` only when evaluating its arguments is expensive, because templates already defer formatting.
-- `doc/reference/src` is the DocBook source of the published reference documentation, until that moves to Markdown. New features can be documented there. Leave the vendored toolchain (`doc/reference/lib`, `doc/CodeSmith`) as it is.
+- The documentation is Markdown in `docs/_content/docs/4.x`. When a change makes a page there untrue, correct the page in the same commit; a new feature gets a section or a page. The 3.x manual beside it is an archive.
 - Every local build rewrites `ci.yml`, `integration.yml` and `publish.yml` in `.github/workflows/`, and `.fallout/build.schema.json`. Change the attributes in `build-support/build/Build.GitHubActions.cs` instead of the YAML; only `website.yml` is written by hand.
 
 ## Agent hazards
