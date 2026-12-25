@@ -17,12 +17,13 @@ These names mean the same on both. Each stands for the driver in the version tha
 | PostgreSQL | `Npgsql` | `Npgsql`; on .NET Framework up to version 8 |
 | SQLite | `SQLite` | `System.Data.SQLite.Core` |
 | Firebird | `Firebird` | `FirebirdSql.Data.FirebirdClient` |
+| Oracle | `Oracle` | `Oracle.ManagedDataAccess.Core`; on .NET Framework `Oracle.ManagedDataAccess` |
 
 Other names differ:
 
 - A name with a version, such as `SqlServer-2.0` or `Npgsql-2.0`, is unknown on modern .NET.
 - `MySql`, `MySql.Data.MySqlClient`, `System.Data.SQLite` and `FirebirdSql.Data.FirebirdClient` ask for an old version of the driver on .NET Framework. Use the name from the table instead.
-- `System.Data.OracleClient` stands for another driver on each. On modern .NET it is the one of the package `Oracle.ManagedDataAccess.Core`, which also has the name `Oracle`.
+- `System.Data.OracleClient` is another name for `Oracle` on modern .NET. On .NET Framework it is the old driver of Microsoft.
 
 `Microsoft.Data.SqlClient` encrypts the connection by default. If the server has no trusted certificate, the connection fails: install one, or set `Encrypt` in the connection string knowingly.
 
