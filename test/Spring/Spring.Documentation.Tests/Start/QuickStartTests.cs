@@ -16,7 +16,7 @@ public class QuickStartTests
             #region quick-start-program
             #region home-start
             using var context = new CodeConfigApplicationContext();
-            context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
+            context.Register<ShopConfiguration>();
             context.Refresh();
             #endregion
 

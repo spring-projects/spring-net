@@ -48,7 +48,7 @@ namespace Shop.Hosted
 
             var context = new CodeConfigApplicationContext();
             context.ObjectFactory.RegisterSingleton("settings", services.GetRequiredService<IConfiguration>());
-            context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
+            context.Register<ShopConfiguration>();
             context.Refresh();
             return context;
         }
