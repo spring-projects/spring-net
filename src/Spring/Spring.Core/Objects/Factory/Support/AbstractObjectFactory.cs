@@ -1632,19 +1632,19 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     private readonly LogicalThreadContextSetVariable prototypesInCreation;
 
     /// <summary>
-    /// Set that holds all inner objects created by this factory that implement the IDisposable
-    /// interface, to be destroyed on call to Dispose.
+    /// Set that holds a <see cref="DisposableObjectAdapter"/> for each inner object of this factory that
+    /// requires destruction, to be destroyed on call to Dispose.
     /// </summary>
     private SynchronizedSet disposableInnerObjects = new SynchronizedSet(new HybridSet());
 
     /// <summary>
-    /// Set that holds all inner objects created by this factory that implement the IDisposable
-    /// interface, to be destroyed on call to Dispose.
+    /// Set that holds a <see cref="DisposableObjectAdapter"/> for each inner object of this factory that
+    /// requires destruction, to be destroyed on call to Dispose.
     /// </summary>
     protected internal ISet DisposableInnerObjects => disposableInnerObjects;
 
     /// <summary>
-    /// Registers an <see cref="System.IDisposable"/> instance that was created from an inner
+    /// Registers an <see cref="System.IDisposable"/> that destroys an instance created from an inner
     /// object definition of the object identified by <paramref name="ownerName"/>, so that it
     /// is destroyed when this factory is disposed.
     /// </summary>
@@ -1658,7 +1658,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <param name="ownerName">
     /// The name of the object whose definition contains the inner object definition.
     /// </param>
-    /// <param name="instance">The inner object instance that requires disposal.</param>
+    /// <param name="instance">The <see cref="DisposableObjectAdapter"/> of the inner object.</param>
     protected internal virtual void RegisterDisposableInnerObject(string ownerName, object instance)
     {
         DisposableInnerObjects.Add(instance);
@@ -2295,7 +2295,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <returns>
     /// Boolean indicating whether destruction is required.
     /// </returns>
-    protected bool RequiresDestruction(object instance, RootObjectDefinition od)
+    protected internal bool RequiresDestruction(object instance, RootObjectDefinition od)
     {
         return (instance != null &&
                 (instance is IDisposable || od.DestroyMethodName != null || HasDestructionAwareObjectPostProcessors));

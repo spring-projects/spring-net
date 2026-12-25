@@ -364,7 +364,7 @@ public class WebObjectFactory : DefaultListableObjectFactory
     /// <param name="ownerName">
     /// The name of the object whose definition contains the inner object definition.
     /// </param>
-    /// <param name="instance">The inner object instance that requires disposal.</param>
+    /// <param name="instance">The <see cref="DisposableObjectAdapter"/> of the inner object.</param>
     protected override void RegisterDisposableInnerObject(string ownerName, object instance)
     {
         RootObjectDefinition ownerDefinition = GetMergedObjectDefinition(ownerName, true);

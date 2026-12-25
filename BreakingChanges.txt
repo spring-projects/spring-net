@@ -254,6 +254,10 @@ Changes (3.1 to 4.0)
      itself, remove that.
    - The controls read an IValidationErrors of your own with GetErrors, where they called GetResolvedErrors.
 
+27. The container destroys an inner object like any other object of a singleton: it calls methods with [PreDestroy] and the
+   destroy-method, where it only called Dispose(). An AbstractObjectFactory of your own that overrides
+   RegisterDisposableInnerObject gets a DisposableObjectAdapter instead of the inner object.
+
 Changes (3.0.x to 3.1)
 ========================
 
