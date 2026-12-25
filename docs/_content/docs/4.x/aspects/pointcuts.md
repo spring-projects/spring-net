@@ -106,10 +106,6 @@ public class LargeAmountAdvisor(IAdvice advice) : DynamicMethodMatcherPointcutAd
 ```
 <!-- endsnippet -->
 
-:::caution[Not in a union]
-`Pointcuts.Union` of a rule with arguments and one without throws `NotSupportedException` when the method is called. Use two advisors.
-:::
-
 ## In XML
 
 `<aop:advisor>` takes the pointcut and the advice separately. These are the classes, all in `Spring.Aop.Support`:

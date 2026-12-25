@@ -105,9 +105,10 @@ internal class UnionPointcut : IPointcut
 
         public bool Matches(MethodInfo method, Type targetType, object[] args)
         {
-            // 2-arg matcher will already have run, so we don't need to do type filtering again...
-            return _enclosingInstance.a.MethodMatcher.Matches(method, targetType, args)
-                   || _enclosingInstance.b.MethodMatcher.Matches(method, targetType, args);
+            // each half answers like a pointcut of its own, so one that does not match the class or the method
+            // has no say, and only a runtime half is asked about the arguments
+            return Pointcuts.Matches(_enclosingInstance.a, method, targetType, args)
+                   || Pointcuts.Matches(_enclosingInstance.b, method, targetType, args);
         }
     }
 }

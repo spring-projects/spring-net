@@ -198,17 +198,20 @@ namespace Shop.Tests
             Assert.That(ConsoleOutput.Of(() => prices.Change("yacht", 5000)), Is.EqualTo(new[] { "Change" }));
         }
 
-        // A fault of the library: a union asks the static half for the arguments, too. An intersection doesn't.
         [Test]
-        public void UnionWithAPointcutThatLooksAtArguments()
+        public void UnionAndIntersectionWithAPointcutThatLooksAtArguments()
         {
-            var names = new NameMatchMethodPointcut { MappedName = "Change" };
+            var names = new NameMatchMethodPointcut { MappedName = "Find" };
             var arguments = new LargeAmountAdvisor(s_advice);
 
             var union = (IPrices) Proxy(new Prices(), new DefaultPointcutAdvisor(Pointcuts.Union(names, arguments), s_advice));
-            Assert.That(() => union.Change("yacht", 5000), Throws.TypeOf<NotSupportedException>());
+            Assert.That(ConsoleOutput.Of(() => union.Change("coffee", 5)), Is.Empty);
+            Assert.That(ConsoleOutput.Of(() => union.Change("yacht", 5000)), Is.EqualTo(new[] { "Change" }));
+            Assert.That(ConsoleOutput.Of(() => union.Find("coffee")), Is.EqualTo(new[] { "Find" }));
 
+            names = new NameMatchMethodPointcut { MappedName = "Change" };
             var intersection = (IPrices) Proxy(new Prices(), new DefaultPointcutAdvisor(Pointcuts.Intersection(names, arguments), s_advice));
+            Assert.That(ConsoleOutput.Of(() => intersection.Change("coffee", 5)), Is.Empty);
             Assert.That(ConsoleOutput.Of(() => intersection.Change("yacht", 5000)), Is.EqualTo(new[] { "Change" }));
         }
 
