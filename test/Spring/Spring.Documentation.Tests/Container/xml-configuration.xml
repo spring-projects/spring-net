@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region xml-configuration-file -->
+<objects xmlns="http://www.springframework.net">
+
+  <import resource="xml-configuration-payments.xml" />
+
+  <object id="files" type="Shop.XmlConfiguration.OrderFiles, Shop">
+    <constructor-arg name="folder" value="orders" />
+  </object>
+
+  <object id="orderService" name="orders,sales"
+          type="Shop.XmlConfiguration.OrderService, Shop">
+    <constructor-arg name="files" ref="files" />
+    <property name="MaxLines" value="50" />
+  </object>
+
+</objects>
+<!-- #endregion -->

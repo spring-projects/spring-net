@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region factories-xml -->
+  <!-- Connections.Open("orders") -->
+  <object id="orders" type="Shop.Factories.Connections, Shop" factory-method="Open">
+    <constructor-arg name="address" value="orders" />
+  </object>
+
+  <!-- pool.Take() -->
+  <object id="pool" type="Shop.Factories.ConnectionPool, Shop" />
+  <object id="reports" factory-object="pool" factory-method="Take" />
+  <!-- #endregion -->
+
+</objects>

@@ -1,119 +1,147 @@
 using NUnit.Framework;
 using Spring.Context.Attributes;
 using Spring.Context.Support;
-using Spring.Objects.Factory.Attributes;
-using Spring.Objects.Factory.Config;
-using Spring.Stereotype;
+using Spring.Objects.Factory;
 
-namespace Shop.Injection
+namespace Shop.Receipts;
+
+public interface IClock
 {
-    public interface IClock
+    string Now();
+}
+
+public class ShopClock : IClock
+{
+    public string Now() => "12:00";
+}
+
+#region injection-class
+public class ReceiptPrinter(IClock clock, int width)
+{
+    public string Footer { get; set; } = "";
+
+    public string Print(string text) => $"{clock.Now()} {text.PadRight(width)} {Footer}";
+}
+#endregion
+
+#region injection-code
+[Configuration]
+public class ReceiptConfiguration
+{
+    [ObjectDef]
+    public virtual IClock Clock() => new ShopClock();
+
+    [ObjectDef]
+    public virtual ReceiptPrinter Printer()
+        => new ReceiptPrinter(Clock(), width: 8) { Footer = "Thank you" };
+}
+#endregion
+
+public class Label
+{
+    private readonly string _text;
+
+    public Label(int number) => _text = "number " + number;
+
+    public Label(string text) => _text = "text " + text;
+
+    public override string ToString() => _text;
+}
+
+public class Discount(int percent, int days = 7)
+{
+    public int Percent => percent;
+
+    public int Days => days;
+}
+
+public class Customer
+{
+    public Invoice Invoice { get; set; }
+}
+
+public class Invoice
+{
+    public Customer Customer { get; set; }
+}
+
+public class Buyer(Seller seller)
+{
+    public Seller Seller => seller;
+}
+
+public class Seller(Buyer buyer)
+{
+    public Buyer Buyer => buyer;
+}
+
+public class InjectionTests
+{
+    [Test]
+    public void Code()
     {
-        string Now();
+        using var context = new CodeConfigApplicationContext();
+        context.ScanWithTypeFilter(type => type == typeof(ReceiptConfiguration));
+        context.Refresh();
+
+        Assert.That(context.GetObject<ReceiptPrinter>().Print("tea"), Is.EqualTo("12:00 tea      Thank you"));
     }
 
-    public class FixedClock : IClock
+    [Test]
+    public void Xml()
     {
-        public string Now() => "12:00";
+        using var context = new XmlApplicationContext("file://~/Container/injection.xml");
+
+        Assert.That(context.GetObject<ReceiptPrinter>().Print("tea"), Is.EqualTo("12:00 tea      Thank you"));
     }
 
-    public class ReceiptPrinter(IClock clock, int maxLines)
+    [Test]
+    public void NameChoosesTheConstructor()
     {
-        public string Describe() => $"clock={clock.Now()} maxLines={maxLines}";
+        using var context = new XmlApplicationContext("file://~/Container/injection-constructors.xml");
+
+        Assert.That(context.GetObject("unnamed").ToString(), Is.EqualTo("text 5"));
+        Assert.That(context.GetObject("named").ToString(), Is.EqualTo("number 5"));
     }
 
-    [Configuration]
-    public class InjectionConfiguration
+    [Test]
+    public void CircleOfProperties()
     {
-        [ObjectDef]
-        public virtual IClock Clock() => new FixedClock();
+        using var context = new XmlApplicationContext("file://~/Container/injection-constructors.xml");
 
-        // Calling another [ObjectDef] method gives the container's object, not a second one.
-        [ObjectDef]
-        public virtual ReceiptPrinter ReceiptPrinter() => new(Clock(), 10);
+        var customer = context.GetObject<Customer>();
+        Assert.That(customer.Invoice.Customer, Is.SameAs(customer));
+    }
 
-        // An [ObjectDef] method cannot have parameters. What comes from elsewhere is injected into the class.
-        [Autowired]
-        public IClock InjectedClock { get; set; }
+    [Test]
+    public void RequiredWithAPrivateSetterIsNotChecked()
+    {
+        using var context = new XmlApplicationContext("file://~/Container/injection-required-private.xml");
 
-        [ObjectDef]
-        public virtual ReceiptPrinter LongReceiptPrinter() => new(InjectedClock, 20);
+        Assert.That(context.GetObject<NeedsPrivateClock>().Clock, Is.Null);
+    }
+
+    [TestCase("circle", typeof(ObjectCurrentlyInCreationException), "currently in creation")]
+    [TestCase("optional", typeof(UnsatisfiedDependencyException), "Ambiguous constructor argument types")]
+    [TestCase("no-arguments", typeof(ObjectCreationException), "does not have a no-argument constructor")]
+    [TestCase("missing", typeof(ObjectCreationException), "Can't resolve reference to object 'clok'")]
+    [TestCase("dependency-check", typeof(UnsatisfiedDependencyException), "'Invoice'")]
+    [TestCase("required", typeof(ObjectCreationException), "Property 'Clock' required")]
+    public void Mistakes(string name, Type exception, string message)
+    {
+        Assert.That(() => new XmlApplicationContext($"file://~/Container/injection-{name}.xml"),
+            Throws.TypeOf(exception).With.Message.Contains(message));
     }
 }
 
-namespace Shop.Injection.Scanned
+public class NeedsPrivateClock
 {
-    [Component]
-    public class SystemClock : IClock
-    {
-        public string Now() => "system";
-    }
-
-    [Component, Qualifier("utc")]
-    public class UtcClock : IClock
-    {
-        public string Now() => "utc";
-    }
-
-    [Service("report")]
-    public class ReportService
-    {
-        private readonly IClock _clock;
-
-        [Autowired]
-        public ReportService([Qualifier("utc")] IClock clock) => _clock = clock;
-
-        [Value("${report.title}")]
-        public string Title { get; set; }
-
-        public string Describe() => $"{Title} at {_clock.Now()}";
-    }
-
-    [Configuration]
-    public class SettingsConfiguration
-    {
-        // [Value("${...}")] needs PropertyPlaceholderConfigurer: VariablePlaceholderConfigurer only rewrites object definitions.
-        [ObjectDef]
-        public virtual PropertyPlaceholderConfigurer Settings() =>
-            new() { Properties = new() { ["report.title"] = "Daily report" } };
-    }
+    [Spring.Objects.Factory.Attributes.Required]
+    public IClock Clock { get; private set; }
 }
 
-namespace Shop.Tests
+public class NeedsClock
 {
-    using Shop.Injection;
-    using Shop.Injection.Scanned;
-
-    public class InjectionTests
-    {
-        [Test]
-        public void Code()
-        {
-            using var context = new CodeConfigApplicationContext();
-            context.ScanWithTypeFilter(type => type == typeof(InjectionConfiguration));
-            context.Refresh();
-
-            Assert.That(context.GetObject<ReceiptPrinter>("ReceiptPrinter").Describe(), Is.EqualTo("clock=12:00 maxLines=10"));
-            Assert.That(context.GetObject<ReceiptPrinter>("LongReceiptPrinter").Describe(), Is.EqualTo("clock=12:00 maxLines=20"));
-        }
-
-        [Test]
-        public void Attributes()
-        {
-            using var context = new CodeConfigApplicationContext();
-            context.ScanWithTypeFilter(type => type.Namespace == "Shop.Injection.Scanned");
-            context.Refresh();
-
-            Assert.That(context.GetObject<ReportService>("report").Describe(), Is.EqualTo("Daily report at utc"));
-        }
-
-        [Test]
-        public void Xml()
-        {
-            using var context = new XmlApplicationContext("file://Container/injection.xml");
-
-            Assert.That(context.GetObject<ReceiptPrinter>("receiptPrinter").Describe(), Is.EqualTo("clock=12:00 maxLines=10"));
-            Assert.That(context.GetObject<ReceiptPrinter>("autowired").Describe(), Is.EqualTo("clock=12:00 maxLines=20"));
-        }
-    }
+    [Spring.Objects.Factory.Attributes.Required]
+    public IClock Clock { get; set; }
 }

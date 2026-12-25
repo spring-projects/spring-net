@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region retry-and-exceptions-xml -->
+  <object id="bank" type="Shop.Retries.Bank, Shop" />
+
+  <object id="retry" type="Spring.Aspects.RetryAdvice, Spring.Aop">
+    <property name="RetryExpression"
+              value="on exception name TimeoutException retry 3x delay 100ms" />
+  </object>
+
+  <object type="Spring.Aop.Framework.AutoProxy.ObjectNameAutoProxyCreator, Spring.Aop">
+    <property name="ObjectNames">
+      <list>
+        <value>bank</value>
+      </list>
+    </property>
+    <property name="InterceptorNames" value="retry" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

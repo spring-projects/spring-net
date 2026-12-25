@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- #region injection-xml -->
 <objects xmlns="http://www.springframework.net">
 
-  <object id="clock" type="Shop.Injection.FixedClock, Shop" />
+  <object id="clock" type="Shop.Receipts.ShopClock, Shop" />
 
-  <object id="receiptPrinter" type="Shop.Injection.ReceiptPrinter, Shop">
+  <object id="printer" type="Shop.Receipts.ReceiptPrinter, Shop">
     <constructor-arg name="clock" ref="clock" />
-    <constructor-arg name="maxLines" value="10" />
-  </object>
-
-  <object id="autowired" type="Shop.Injection.ReceiptPrinter, Shop" autowire="constructor">
-    <constructor-arg name="maxLines" value="20" />
+    <constructor-arg name="width" value="8" />
+    <property name="Footer" value="Thank you" />
   </object>
 
 </objects>
+<!-- #endregion -->

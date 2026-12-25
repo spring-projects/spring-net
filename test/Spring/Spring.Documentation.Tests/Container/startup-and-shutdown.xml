@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region startup-and-shutdown-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:context="http://www.springframework.net/context">
+
+  <context:attribute-config /> <!-- for [PostConstruct] and [PreDestroy] -->
+
+  <object id="cache" type="Shop.Startup.ProductCache, Shop" />
+
+  <object id="server" type="Shop.Startup.LegacyServer, Shop"
+          init-method="Open" destroy-method="Close" />
+
+</objects>
+<!-- #endregion -->

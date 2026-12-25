@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region definition-inheritance-xml -->
+  <object id="mail" abstract="true">
+    <property name="Server" value="mail.shop.example" />
+    <property name="Port" value="25" />
+  </object>
+
+  <object id="invoiceMail" type="Shop.Inheritance.Mailer, Shop" parent="mail">
+    <property name="From" value="invoices@shop.example" />
+  </object>
+
+  <object id="newsMail" type="Shop.Inheritance.Mailer, Shop" parent="mail">
+    <property name="From" value="news@shop.example" />
+    <property name="Port" value="587" />
+  </object>
+  <!-- #endregion -->
+
+  <object id="prototypeMail" type="Shop.Inheritance.Mailer, Shop" abstract="true" singleton="false" init-method="Connect" depends-on="invoiceMail">
+    <property name="Copies">
+      <list>
+        <value>archive@shop.example</value>
+      </list>
+    </property>
+  </object>
+
+  <object id="child" parent="prototypeMail" depends-on="newsMail">
+    <property name="Copies">
+      <list merge="true">
+        <value>boss@shop.example</value>
+      </list>
+    </property>
+  </object>
+
+  <object id="withoutType">
+    <property name="Port" value="25" />
+  </object>
+
+  <object id="namedParent" type="Shop.Inheritance.Server, Shop" abstract="true">
+    <constructor-arg name="host" value="parent" />
+    <constructor-arg name="names">
+      <list>
+        <value>parent.example</value>
+      </list>
+    </constructor-arg>
+  </object>
+
+  <object id="namedChild" parent="namedParent">
+    <constructor-arg name="host" value="child" />
+    <constructor-arg name="names">
+      <list merge="true">
+        <value>child.example</value>
+      </list>
+    </constructor-arg>
+  </object>
+
+  <object id="unnamedParent" type="Shop.Inheritance.Server, Shop" abstract="true">
+    <constructor-arg value="parent" />
+    <constructor-arg name="names">
+      <list />
+    </constructor-arg>
+  </object>
+
+  <object id="unnamedChild" parent="unnamedParent">
+    <constructor-arg value="child" />
+  </object>
+
+</objects>

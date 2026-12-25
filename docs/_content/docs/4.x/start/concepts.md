@@ -56,4 +56,6 @@ var archive = context.GetObject<OrderService>("archive");    // by name
 
 ## Find out more
 
-The 3.x manual has the details, which are the same in 4.x: [dependencies](../../3.x/ioc-container/dependencies.md), [scopes](../../3.x/ioc-container/object-scopes.md) and [life cycle](../../3.x/ioc-container/object-lifecycle.md).
+- [Inject dependencies](../container/injection.md)
+- [Choose a lifetime](../container/lifetimes.md)
+- [Run code at start and at the end](../container/startup-and-shutdown.md)

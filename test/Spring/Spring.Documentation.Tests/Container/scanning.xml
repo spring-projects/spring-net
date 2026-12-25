@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region scanning-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:context="http://www.springframework.net/context">
+
+  <context:component-scan base-assemblies="Shop">
+    <context:include-filter type="regex" expression="^Shop\.Scanning\." />
+  </context:component-scan>
+
+</objects>
+<!-- #endregion -->
