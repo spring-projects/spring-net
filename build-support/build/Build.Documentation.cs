@@ -1,50 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Fallout.Common;
 using Fallout.Common.IO;
 using Fallout.Common.Tooling;
+using Fallout.Common.Tools.DotNet;
+using Serilog;
+using static Fallout.Common.Tools.DotNet.DotNetTasks;
+using static Fallout.Common.Tools.Git.GitTasks;
 
+// Builds https://springframework.net into docs/_site with Douze. docs/douze.yml says how the pages become a site; what
+// comes from the code is prepared here: the samples, the XML schemas and the input of the API references.
 public partial class Build
 {
-    readonly AbsolutePath ReferenceDocumentationPath = RootDirectory / "doc" / "reference";
+    // The release that the API reference of 3.x documents.
+    const string ApiReference3Version = "3.1.0";
+
+    // The warnings that the site may print. Any other one fails Docs.
+    static readonly Regex s_toleratedDocsWarning = new(
+        // XML comments that name something the compiler can't find. The name is shown without a link.
+        "^warning: api-[34]: the documentation references '.+', which the compiler could not resolve");
+
+    static readonly Regex s_ansiEscapeSequence = new(@"\x1B\[[0-?]*[ -/]*[@-~]");
+
+    AbsolutePath DocsDirectory => RootDirectory / "docs";
+    AbsolutePath DocsContentDirectory => DocsDirectory / "_content";
+    AbsolutePath DocsSiteDirectory => DocsDirectory / "_site";
 
     Target Docs => _ => _
-        .DependsOn(DocsReference, DocsSdk)
+        .Description("Builds the website into docs/_site")
+        .DependsOn(DocsSnippets, DocsSchemas, DocsApi)
         .Executes(() =>
         {
+            var process = ProcessTasks.StartProcess("dotnet", "douze build -s docs --plain", workingDirectory: RootDirectory);
+            process.AssertZeroExitCode();
+
+            var warnings = process.Output
+                .Select(x => s_ansiEscapeSequence.Replace(x.Text ?? "", ""))
+                .Where(x => x.StartsWith("warning: ", StringComparison.Ordinal) && !s_toleratedDocsWarning.IsMatch(x))
+                .Distinct()
+                .ToList();
+            Assert.Empty(warnings, "The website has warnings:" + Environment.NewLine + string.Join(Environment.NewLine, warnings));
+
+            LinkMarkdownCopies();
+
+            Log.Information("The website is in {Directory}. 'dotnet douze serve -s docs' shows it while you write", DocsSiteDirectory);
         });
 
-    Target DocsReference => _ => _
+    // The schemas are served at the addresses that schemaLocation attributes name. spring-objects.xsd is the newest
+    // spring-objects-*.xsd.
+    Target DocsSchemas => _ => _
         .Executes(() =>
         {
-            var targetDir = ReferenceDocumentationPath / "target";
-            targetDir.CreateOrCleanDirectory();
+            var target = DocsContentDirectory / "xsd";
+            target.CreateOrCleanDirectory();
 
-            ProcessTasks.StartProcess(
-                workingDirectory: targetDir,
-                toolPath: "java",
-                arguments: """
-                               -cp "../lib/saxon6-5-5/saxon.jar:../lib/xslthl-2.0.0/xslthl-2.0.0.jar" com.icl.saxon.StyleSheet ../src/index.xml "../lib/docbook-xsl-snapshot/html/springnet.xsl" highlight.xslthl.config="file:///${project.basedir}/lib/docbook-xsl-snapshot/highlighting/xslthl-config.xml"
-                           """
-            ).AssertWaitForExit();
+            var schemas = (SourceDirectory / "Spring").GlobFiles("**/spring-*.xsd")
+                .Where(x => !x.ToString().Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+                .Select(x => (File: x, Match: Regex.Match(x.Name, @"^(?<name>spring-\w+)-(?<version>[\d.]+)\.xsd$")))
+                .Where(x => x.Match.Success)
+                .ToList();
+            Assert.NotEmpty(schemas);
 
-            (ReferenceDocumentationPath / "src" / "styles").CopyToDirectory(targetDir / "html" / "styles", ExistsPolicy.MergeAndOverwrite);
-            (ReferenceDocumentationPath / "src" / "images").CopyToDirectory(targetDir / "html" / "images", ExistsPolicy.MergeAndOverwrite, excludeFile: file => file.Extension != ".gif" && file.Extension != ".svg" && file.Extension != ".jpg" && file.Extension != ".png");
-            (ReferenceDocumentationPath / "lib" / "docbook-xsl-snapshot" / "images").CopyToDirectory(targetDir / "html" / "images", ExistsPolicy.MergeAndOverwrite);
+            foreach (var schema in schemas)
+            {
+                File.Copy(schema.File, target / schema.File.Name);
+            }
+
+            foreach (var group in schemas.GroupBy(x => x.Match.Groups["name"].Value))
+            {
+                var newest = group.MaxBy(x => Version.Parse(x.Match.Groups["version"].Value));
+                File.Copy(newest.File, target / (group.Key + ".xsd"));
+            }
         });
 
-    Target DocsSdk => _ => _
+    // The assemblies and XML files that docs/douze.yml makes the API references from.
+    Target DocsApi => _ => _
         .Executes(() =>
         {
+            CollectCurrentApi(DocsDirectory / "_api" / "4.x");
+            Collect3xApi(DocsDirectory / "_api" / "3.x");
         });
 
-    Target Website => _ => _
-        .DependsOn(DocsReference, DocsSdk)
-        .Executes(() =>
+    void CollectCurrentApi(AbsolutePath target)
+    {
+        // Spring.Scheduling.Quartz3 and Quartz4 have types of the same names, and one reference can't hold both.
+        var projects = GetLibraryProjects(RootDirectory).Where(x => x.NameWithoutExtension != "Spring.Scheduling.Quartz3").ToList();
+        BuildApi(RootDirectory, projects, AssemblyVersion, VersionPrefix);
+        CollectApi(RootDirectory, projects, ["net10.0", "net472"], target);
+    }
+
+    // The packages of 3.x contain no XML documentation, so it is built from the source of the release. That source never
+    // changes, so the result is kept.
+    void Collect3xApi(AbsolutePath target)
+    {
+        var marker = target / $"v{ApiReference3Version}.txt";
+        if (marker.FileExists())
         {
-            var webSiteDir = RootDirectory / "website";
-            ProcessTasks.StartProcess("yarn", arguments: "install", workingDirectory: webSiteDir).AssertWaitForExit();
-            ProcessTasks.StartProcess("yarn", arguments: "build", workingDirectory: webSiteDir).AssertWaitForExit();
+            Log.Information("The API of {Version} is already in {Directory}", ApiReference3Version, target);
+            return;
+        }
 
-            // copy reference docs
-            (ReferenceDocumentationPath / "target" / "html").CopyToDirectory(webSiteDir / "public" / "doc-latest" / "reference" / "html", ExistsPolicy.MergeAndOverwrite);
-        });
+        var checkout = ArtifactsDirectory / "docs-api-3.x";
+        checkout.CreateOrCleanDirectory();
+        var archive = ArtifactsDirectory / "docs-api-3.x.zip";
+        Git($"archive --format=zip --output={archive} v{ApiReference3Version} -- . :!doc :!website :!examples", workingDirectory: RootDirectory);
+        ZipFile.ExtractToDirectory(archive, checkout);
+
+        var version = Version.Parse(ApiReference3Version);
+        // Spring.Messaging.Ems was not released with 3.x, and Spring.Template.Velocity.Castle has the types of
+        // Spring.Template.Velocity again.
+        var projects = GetLibraryProjects(checkout)
+            .Where(x => x.NameWithoutExtension is not ("Spring.Messaging.Ems" or "Spring.Template.Velocity.Castle"))
+            .ToList();
+        BuildApi(checkout, projects, $"{version.Major}.{version.Minor}.0.0", ApiReference3Version);
+        CollectApi(checkout, projects, ["net462"], target);
+
+        File.WriteAllText(marker, $"Built from the tag v{ApiReference3Version} by the DocsApi target.");
+        checkout.DeleteDirectory();
+        archive.DeleteFile();
+    }
+
+    static IEnumerable<AbsolutePath> GetLibraryProjects(AbsolutePath root) =>
+        (root / "src" / "Spring").GlobFiles("*/*.csproj").OrderBy(x => x.Name, StringComparer.Ordinal);
+
+    // One build of a solution filter, so that each project is built once although others depend on it.
+    static void BuildApi(AbsolutePath root, IReadOnlyCollection<AbsolutePath> projects, string assemblyVersion, string versionPrefix)
+    {
+        Assert.NotEmpty(projects);
+
+        var filter = root / "artifacts" / "docs-api.slnf";
+        filter.Parent.CreateDirectory();
+        File.WriteAllText(filter, JsonSerializer.Serialize(new
+        {
+            solution = new
+            {
+                path = "../Spring.Net.sln",
+                projects = projects.Select(x => root.GetRelativePathTo(x).ToString().Replace('/', '\\'))
+            }
+        }));
+
+        DotNetBuild(s => s
+            .SetProcessWorkingDirectory(root)
+            .SetProjectFile(filter)
+            .SetConfiguration(Configuration.Release)
+            .SetAssemblyVersion(assemblyVersion)
+            .SetFileVersion(versionPrefix)
+            .SetVersionPrefix(versionPrefix)
+            .SetProperty("GenerateDocumentationFile", true)
+            // Comments of members without documentation, and those that name something that is gone.
+            .SetProperty("TreatWarningsAsErrors", false)
+            .SetVerbosity(DotNetVerbosity.quiet)
+            .AddProcessAdditionalArguments("-consoleLoggerParameters:ErrorsOnly"));
+    }
+
+    static void CollectApi(AbsolutePath root, IEnumerable<AbsolutePath> projects, string[] frameworks, AbsolutePath target)
+    {
+        target.CreateOrCleanDirectory();
+        foreach (var project in projects)
+        {
+            var name = project.NameWithoutExtension;
+            var output = frameworks
+                .Select(x => root / "build" / "Release" / name / x)
+                .FirstOrDefault(x => (x / $"{name}.xml").FileExists());
+            Assert.NotNull(output, $"{name} was not built for any of: {string.Join(", ", frameworks)}");
+
+            foreach (var extension in new[] { "dll", "xml", "pdb" })
+            {
+                (output / $"{name}.{extension}").CopyToDirectory(target);
+            }
+        }
+    }
 }
