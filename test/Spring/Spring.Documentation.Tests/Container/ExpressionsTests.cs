@@ -2,8 +2,11 @@ using System.Dynamic;
 using NUnit.Framework;
 using Spring.Context.Support;
 using Spring.Core;
+using Spring.Core.IO;
 using Spring.Expressions;
+using Spring.Objects.Factory;
 using Spring.Objects.Factory.Attributes;
+using Spring.Objects.Factory.Xml;
 using Spring.Stereotype;
 
 namespace Shop.Expressions
@@ -48,6 +51,13 @@ namespace Shop.Expressions
     public class ScannedPrices
     {
         [Value("10m * 1.25m")]
+        public decimal Gross { get; set; }
+    }
+
+    [Component]
+    public class HalfPrices
+    {
+        [Value("@('Shop.Expressions.ScannedPrices').Gross / 2")]
         public decimal Gross { get; set; }
     }
 }
@@ -132,6 +142,33 @@ namespace Shop.Tests
             context.Refresh();
 
             Assert.That(context.GetObject<ScannedPrices>().Gross, Is.EqualTo(12.5m));
+        }
+
+        [Test]
+        public void ValueAttributeDoesNotKnowItsContainer()
+        {
+            using var context = new CodeConfigApplicationContext();
+            context.ScanWithTypeFilter(type => type == typeof(ScannedPrices) || type == typeof(HalfPrices));
+
+            // The container has the object, but the expression asks the one in App.config.
+            var exception = Assert.Catch(() => context.Refresh());
+            Assert.That(exception.GetBaseException(), Is.TypeOf<NoSuchObjectDefinitionException>());
+        }
+
+        [Test]
+        public void NoObjectToStartFromInXml()
+        {
+            var factory = new XmlObjectFactory(new StringResource(
+                """
+                <objects xmlns='http://www.springframework.net'>
+                  <object id='book' type='Shop.Expressions.Prices, Shop'>
+                    <property name='Net' value='10'/>
+                    <property name='Gross' expression='Net * 2'/>
+                  </object>
+                </objects>
+                """));
+
+            Assert.That(() => factory.GetObject("book"), Throws.Exception.With.InnerException.TypeOf<NullValueInNestedPathException>());
         }
 
         [Test]

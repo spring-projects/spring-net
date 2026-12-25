@@ -17,7 +17,7 @@ namespace Shop.Tests
     // App.config has the sections of an application of 3.x, and works the same on modern .NET.
     public class AppConfigTests
     {
-        // The base class of AccountsTests registers its container too.
+        // The base class of CustomersTests registers its container too.
         [SetUp, TearDown]
         public void Clear() => ContextRegistry.Clear();
 

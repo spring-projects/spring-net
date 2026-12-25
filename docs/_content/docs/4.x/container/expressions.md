@@ -12,11 +12,11 @@ ExpressionEvaluator.SetValue(order, "Lines[0].Count", 3);
 ```
 <!-- endsnippet -->
 
-The names in an expression are the public properties of the first argument, here an order with `Lines`. Upper and lower case do not matter. `sum()` of an empty list is a `double`, so convert the result instead of casting it.
+The names in an expression are the properties and fields of the first argument, here an order with `Lines`. Private ones work too, and upper and lower case do not matter. `sum()` of an empty list is a `double`, so convert the result instead of casting it.
 
 ## Use one often
 
-Parsing is slow compared with evaluating. Keep the parsed expression; several threads can use it:
+Parsing is slow compared with evaluating, so keep the parsed expression:
 
 <!-- snippet: expressions-rule title="DiscountRule.cs" {4,7} -->
 ```csharp title="DiscountRule.cs" {4,7}
@@ -32,6 +32,8 @@ public class DiscountRule(string condition)
 <!-- endsnippet -->
 
 `new DiscountRule("Coupon != null and Lines.!{Price * Count}.sum() > #limit")` is a rule. `#limit` is a variable, which comes from the dictionary.
+
+Several threads can use one parsed expression, unless it calls a method on objects, or with arguments, of different types. Then parse one for each thread.
 
 ## Use one in the configuration
 
@@ -50,7 +52,9 @@ In XML, write `expression` in place of `value`. `@(book)` is the object with the
 ```
 <!-- endsnippet -->
 
-On an object that is found by scanning, `[Value("10m * 1.25m")]` does the same. A `[Configuration]` class has C#, and needs none.
+Such an expression has no object to start from, so it can't read the other properties of its own object.
+
+On an object that is found by scanning, `[Value("10m * 1.25m")]` does the same, but not with `@(…)`: there, that asks `ContextRegistry.GetContext()` in place of this container, and fails with `No context registered` if there is none. Use `[Autowired]` for other objects. A `[Configuration]` class has C#, and needs no expressions.
 
 ## What you can write
 

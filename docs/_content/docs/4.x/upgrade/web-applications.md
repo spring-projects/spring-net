@@ -22,11 +22,13 @@ Put the objects of the web layer and all others into different files. The file f
 ```xml title="web.config"
 <spring>
   <context>
-    <resource uri="~/config/services.xml" />
-    <resource uri="~/config/web.xml" />
+    <resource uri="~/config/services.config" />
+    <resource uri="~/config/web-layer.config" />
   </context>
 </spring>
 ```
+
+Name these files `.config`: IIS never delivers such a file, but it delivers an `.xml` file to everyone who asks for it.
 
 Move the services into a library, and build it for both `net472` and `net10.0`. This is worth doing even if you stop here.
 

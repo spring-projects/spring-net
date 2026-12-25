@@ -59,4 +59,24 @@
     - { label: Retry and exceptions, link: /docs/4.x/aspects/retry-and-exceptions/ }
     - { label: Log and validate calls, link: /docs/4.x/aspects/logging-and-validation/ }
     - { label: Pool objects, link: /docs/4.x/aspects/pooling/ }
+- label: Data and transactions
+  items:
+    - { label: Set up data access, link: /docs/4.x/data/ }
+    - { label: Connect to a database, link: /docs/4.x/data/providers/ }
+    - { label: Declarative transactions, link: /docs/4.x/data/transactions/ }
+    - { label: Transaction settings, link: /docs/4.x/data/transaction-settings/ }
+    - { label: Transaction managers, link: /docs/4.x/data/transaction-managers/ }
+    - { label: Transactions in code, link: /docs/4.x/data/transactions-in-code/ }
+    - { label: Older configuration, link: /docs/4.x/data/older-transaction-configuration/ }
+    - { label: Queries, link: /docs/4.x/data/queries/ }
+    - { label: Commands and procedures, link: /docs/4.x/data/commands/ }
+    - { label: DataTable and DataSet, link: /docs/4.x/data/datasets/ }
+    - { label: Database exceptions, link: /docs/4.x/data/exceptions/ }
+    - { label: NHibernate, link: /docs/4.x/data/nhibernate/ }
+    - { label: HibernateTemplate, link: /docs/4.x/data/hibernate-template/ }
+- label: Testing
+  items:
+    - { label: Test with the container, link: /docs/4.x/testing/ }
+    - { label: Roll back a test, link: /docs/4.x/testing/transactions/ }
+    - { label: Without the container, link: /docs/4.x/testing/unit-tests/ }
 - { label: API reference, link: /docs/4.x/api/ }

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net"
+         xmlns:aop="http://www.springframework.net/aop"
+         xmlns:db="http://www.springframework.net/database"
+         xmlns:tx="http://www.springframework.net/tx">
+
+  <db:provider id="ordersDb" provider="SQLite" connectionString="Data Source=two-orders.db;Default Timeout=1" />
+  <db:provider id="stockDb" provider="SQLite" connectionString="Data Source=two-stock.db;Default Timeout=1" />
+
+  <object id="orders" type="Shop.ScopeTransactions.OrderWriter, Shop">
+    <constructor-arg>
+      <object type="Spring.Data.Generic.AdoTemplate, Spring.Data">
+        <property name="DbProvider" ref="ordersDb" />
+      </object>
+    </constructor-arg>
+  </object>
+
+  <object id="stock" type="Shop.ScopeTransactions.StockWriter, Shop">
+    <constructor-arg>
+      <object type="Spring.Data.Generic.AdoTemplate, Spring.Data">
+        <property name="DbProvider" ref="stockDb" />
+      </object>
+    </constructor-arg>
+  </object>
+
+  <object id="ordersTransactions" type="Spring.Data.Core.AdoPlatformTransactionManager, Spring.Data">
+    <property name="DbProvider" ref="ordersDb" />
+  </object>
+
+  <object id="stockTransactions" type="Spring.Data.Core.AdoPlatformTransactionManager, Spring.Data">
+    <property name="DbProvider" ref="stockDb" />
+  </object>
+
+  <tx:advice id="ordersAdvice" transaction-manager="ordersTransactions">
+    <tx:attributes>
+      <tx:method name="*" />
+    </tx:attributes>
+  </tx:advice>
+
+  <tx:advice id="stockAdvice" transaction-manager="stockTransactions">
+    <tx:attributes>
+      <tx:method name="*" />
+    </tx:attributes>
+  </tx:advice>
+
+  <object id="orderMethods" type="Spring.Aop.Support.SdkRegularExpressionMethodPointcut, Spring.Aop">
+    <property name="Pattern" value="Shop\.ScopeTransactions\.OrderWriter\." />
+  </object>
+
+  <object id="stockMethods" type="Spring.Aop.Support.SdkRegularExpressionMethodPointcut, Spring.Aop">
+    <property name="Pattern" value="Shop\.ScopeTransactions\.StockWriter\." />
+  </object>
+
+  <aop:config>
+    <aop:advisor pointcut-ref="orderMethods" advice-ref="ordersAdvice" />
+    <aop:advisor pointcut-ref="stockMethods" advice-ref="stockAdvice" />
+  </aop:config>
+
+</objects>

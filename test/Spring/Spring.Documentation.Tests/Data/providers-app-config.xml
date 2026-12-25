@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region providers-app-config -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:db="http://www.springframework.net/database">
+
+  <object type="Spring.Objects.Factory.Config.VariablePlaceholderConfigurer, Spring.Core">
+    <property name="VariableSource">
+      <object type="Spring.Objects.Factory.Config.ConnectionStringsVariableSource, Spring.Core" />
+    </property>
+  </object>
+
+  <db:provider id="dbProvider" provider="SQLite" connectionString="${shop.connectionString}" />
+
+</objects>
+<!-- #endregion -->
