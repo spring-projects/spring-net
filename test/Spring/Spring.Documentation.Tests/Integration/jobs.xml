@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region scheduling-xml -->
+  <object id="exporter" type="Shop.Jobs.Exporter, Shop" />
+
+  <object id="exportTrigger" type="Spring.Scheduling.Quartz.CronTriggerObject, Spring.Scheduling.Quartz4">
+    <property name="CronExpressionString" value="0 0 6 * * ?" />
+    <property name="JobDetail">
+      <object id="export" type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz4">
+        <property name="TargetObject" ref="exporter" />
+        <property name="TargetMethod" value="Export" />
+      </object>
+    </property>
+  </object>
+
+  <object id="scheduler" type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz4">
+    <property name="Triggers" ref="exportTrigger" />
+  </object>
+  <!-- #endregion -->
+
+  <!-- #region scheduling-job-xml -->
+  <object id="uploadJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz4">
+    <property name="JobType" value="Shop.Jobs.UploadJob, Shop" />
+    <property name="JobDataAsMap">
+      <dictionary>
+        <entry key="Exporter" value-ref="exporter" />
+      </dictionary>
+    </property>
+  </object>
+
+  <!-- Every ten minutes, from the start of the application. -->
+  <object id="uploadTrigger" type="Spring.Scheduling.Quartz.SimpleTriggerObject, Spring.Scheduling.Quartz4">
+    <property name="RepeatInterval" value="10m" />
+    <property name="JobDetail" ref="uploadJob" />
+  </object>
+  <!-- #endregion -->
+
+  <object id="uploads" type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz4">
+    <property name="Triggers" ref="uploadTrigger" />
+  </object>
+
+</objects>

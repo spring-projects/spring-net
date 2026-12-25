@@ -11,7 +11,7 @@ Choose by what takes part in the transaction. For one database and `AdoTemplate`
 | One database, with NHibernate, also together with ADO.NET | [`HibernateTransactionManager`](nhibernate.md) | `Spring.Data.NHibernate5` |
 | Several databases, or a database and a queue | `TxScopeTransactionManager` | `Spring.Data` |
 | The same, with NHibernate | `HibernateTxScopeTransactionManager` | `Spring.Data.NHibernate5` |
-| Only messages | [Messages and transactions](../../3.x/messaging-activemq.md) | |
+| Only messages | [Messages and transactions](../integration/messaging-transactions.md) | |
 
 [Declarative transactions](transactions.md) shows where it goes. Your classes don't name it, so you can replace one with another in the configuration.
 

@@ -83,4 +83,4 @@ Scanning skips assemblies whose names start with `Spring.`, `Quartz`, `NHibernat
 
 The short elements, such as `<tx:attribute-driven/>` or `<aop:config>`, have no attribute that replaces them. Put them into a small XML file, and import it with `[ImportResource]`.
 
-More about each way: [configuration in code](../container/code-configuration.md), [scanning](../container/scanning.md) and [configuration in XML](../container/xml-configuration.md). All [attributes](../../3.x/codeconfig-attributes.md) and [XML elements](../../3.x/spring-objects-xsd.md) are in the reference.
+More about each way: [configuration in code](../container/code-configuration.md), [scanning](../container/scanning.md) and [configuration in XML](../container/xml-configuration.md). All [attributes](../reference/attributes.md) and [XML elements](../reference/xml-objects.md) are in the reference.

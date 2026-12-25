@@ -67,7 +67,7 @@ Treat `Spring.Messaging` as a package for .NET Framework.
 
 It installs on modern .NET, where it uses a community port of `System.Messaging`. Messages with `XmlMessageConverter` can be created there. `BinaryMessageConverter` fails with a `PlatformNotSupportedException`, because .NET no longer has the `BinaryFormatter`. Sending and receiving on modern .NET is not tested.
 
-If you need a queue after the move, use [NMS with ActiveMQ](../../3.x/messaging-activemq.md), or the client library of your broker.
+If you need a queue after the move, use [NMS with ActiveMQ](../integration/index.md), or the client library of your broker.
 
 ## NHibernate
 

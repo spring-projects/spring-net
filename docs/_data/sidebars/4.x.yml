@@ -74,9 +74,32 @@
     - { label: Database exceptions, link: /docs/4.x/data/exceptions/ }
     - { label: NHibernate, link: /docs/4.x/data/nhibernate/ }
     - { label: HibernateTemplate, link: /docs/4.x/data/hibernate-template/ }
+- label: Messaging and scheduling
+  items:
+    - { label: Choose an integration, link: /docs/4.x/integration/ }
+    - { label: Send messages, link: /docs/4.x/integration/send-messages/ }
+    - { label: Receive messages, link: /docs/4.x/integration/receive-messages/ }
+    - { label: Convert messages, link: /docs/4.x/integration/message-converters/ }
+    - { label: Messages and transactions, link: /docs/4.x/integration/messaging-transactions/ }
+    - { label: Schedule with Quartz, link: /docs/4.x/integration/scheduling/ }
+    - { label: Quartz 3, link: /docs/4.x/integration/quartz3/ }
 - label: Testing
   items:
     - { label: Test with the container, link: /docs/4.x/testing/ }
     - { label: Roll back a test, link: /docs/4.x/testing/transactions/ }
     - { label: Without the container, link: /docs/4.x/testing/unit-tests/ }
+- label: Reference
+  items:
+    - { label: Overview, link: /docs/4.x/reference/ }
+    - { label: Attributes, link: /docs/4.x/reference/attributes/ }
+    - { label: "XML: objects", link: /docs/4.x/reference/xml-objects/ }
+    - { label: "XML: context, aop, tx, db", link: /docs/4.x/reference/xml-context-aop-tx/ }
+    - { label: "XML: validation, nms", link: /docs/4.x/reference/xml-validation-nms/ }
+    - { label: "XML: app.config", link: /docs/4.x/reference/xml-app-config/ }
+    - { label: Your own XML namespace, link: /docs/4.x/reference/custom-namespaces/ }
+    - { label: Expression language, link: /docs/4.x/reference/expression-language/ }
+    - { label: Expression collections, link: /docs/4.x/reference/expression-collections/ }
+    - { label: Database providers, link: /docs/4.x/reference/providers/ }
+    - { label: Converters and variables, link: /docs/4.x/reference/converters-and-variables/ }
+    - { label: Small helpers, link: /docs/4.x/reference/utilities/ }
 - { label: API reference, link: /docs/4.x/api/ }

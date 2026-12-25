@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region custom-namespaces-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:s="http://shop.example/schema">
+
+  <s:product id="book" price="12.50" />
+
+  <object id="offer" type="Shop.CustomNamespaces.Offer, Shop">
+    <property name="Product">
+      <s:product price="7.00" />
+    </property>
+  </object>
+
+</objects>
+<!-- #endregion -->

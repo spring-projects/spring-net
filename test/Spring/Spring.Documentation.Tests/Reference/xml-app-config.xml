@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region xml-app-config-file -->
+<configuration>
+
+  <configSections>
+    <sectionGroup name="spring">
+      <section name="typeAliases" type="Spring.Context.Support.TypeAliasesSectionHandler, Spring.Core" />
+      <section name="typeConverters" type="Spring.Context.Support.TypeConvertersSectionHandler, Spring.Core" />
+      <section name="parsers" type="Spring.Context.Support.NamespaceParsersSectionHandler, Spring.Core" />
+      <section name="context" type="Spring.Context.Support.ContextHandler, Spring.Core" />
+    </sectionGroup>
+  </configSections>
+
+  <spring>
+    <typeAliases>
+      <alias name="Weight" type="Shop.Configured.Sections.Weight, Shop" />
+    </typeAliases>
+    <typeConverters>
+      <converter for="Weight" type="Shop.Configured.Sections.WeightConverter, Shop" />
+    </typeConverters>
+    <parsers>
+      <parser type="Shop.CustomNamespaces.ShopNamespaceParser, Shop" />
+    </parsers>
+    <context name="shop">
+      <resource uri="file://~/Reference/custom-namespaces.xml" />
+      <context name="admin">
+        <resource uri="file://~/Reference/admin.xml" />
+      </context>
+    </context>
+  </spring>
+
+</configuration>
+<!-- #endregion -->

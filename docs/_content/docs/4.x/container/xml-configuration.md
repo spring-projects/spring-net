@@ -35,7 +35,7 @@ Write an `<object>` for each object, with a name and a type, and give the file t
 
 In an `<object>`, write `<constructor-arg>` before `<property>`. The other order is an error.
 
-[Start a container](index.md) shows the program. The file must be [copied beside it](../start/quick-start.md#describe-and-start). [XML: objects](../../3.x/spring-objects-xsd.md) lists every element.
+[Start a container](index.md) shows the program. The file must be [copied beside it](../start/quick-start.md#describe-and-start). [XML: objects](../reference/xml-objects.md) lists every element.
 
 ## Write a type
 

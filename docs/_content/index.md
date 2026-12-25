@@ -23,7 +23,7 @@ features:
   - { title: Transactions, link: /docs/4.x/data/transactions/, text: "Transactions declared with an attribute or in XML, with one model for ADO.NET and NHibernate." }
   - { title: ADO.NET, link: /docs/4.x/data/queries/, text: "AdoTemplate opens and closes connections, maps rows and builds parameters." }
   - { title: NHibernate, link: /docs/4.x/data/nhibernate/, text: "Session factories, sessions and transactions of NHibernate 5, managed by the container." }
-  - { title: Messaging and scheduling, link: /docs/3.x/messaging-activemq/, text: "Templates and listeners for ActiveMQ and MSMQ, and jobs run by Quartz.NET." }
+  - { title: Messaging and scheduling, link: /docs/4.x/integration/, text: "Templates and listeners for ActiveMQ and MSMQ, and jobs run by Quartz.NET." }
   - { title: Tests, link: /docs/4.x/testing/, text: "Test classes for NUnit and MSTest that load the container and roll back the database." }
 works_title: How it works
 works:

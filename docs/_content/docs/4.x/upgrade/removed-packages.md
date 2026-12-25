@@ -90,7 +90,7 @@ Use the Generic Host with the package `Microsoft.Extensions.Hosting.WindowsServi
 
 ### TIBCO EMS
 
-Use TIBCO's own client library in a class of your own. If you can choose the broker, [`Spring.Messaging.Nms`](../../3.x/messaging-activemq.md) has the same template and listener classes for ActiveMQ.
+Use TIBCO's own client library in a class of your own. If you can choose the broker, [`Spring.Messaging.Nms`](../integration/index.md) has the same template and listener classes for ActiveMQ.
 
 *In 3.x:* [TIBCO EMS](../../3.x/messaging-tibco-ems.md)
 

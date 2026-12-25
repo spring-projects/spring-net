@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region receive-messages-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:nms="http://www.springframework.net/nms">
+
+  <object id="orderHandler" type="Shop.Nms.OrderHandler, Shop" />
+
+  <object id="listenerConnections" type="Apache.NMS.ActiveMQ.ConnectionFactory, Apache.NMS.ActiveMQ">
+    <constructor-arg index="0" value="activemq:failover:(tcp://localhost:61616)" />
+  </object>
+
+  <nms:listener-container connection-factory="listenerConnections" acknowledge="transacted">
+    <nms:listener ref="orderHandler" method="HandleMessage" destination="orders" />
+  </nms:listener-container>
+
+</objects>
+<!-- #endregion -->

@@ -66,7 +66,7 @@ These names work on modern .NET and on .NET Framework:
 
 The samples in this part use SQLite, so their parameters start with `:`.
 
-.NET Framework knows more names, most of them for old versions of a driver. [Database providers](../../3.x/db-provider.md) lists all of them.
+.NET Framework knows more names, most of them for old versions of a driver. [Database providers](../reference/providers.md) lists all of them.
 
 ## Take the connection string from your settings
 

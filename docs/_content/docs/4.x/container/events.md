@@ -88,7 +88,7 @@ public class OrderConfiguration
 - `PublishEvent` calls the listeners one after the other, on the thread of the publisher. It returns when all are done.
 - When a listener throws, the others still run. Then the publisher gets an `ApplicationContextException`. It can name the wrong listener; the log has the real exception, as a warning.
 - Nothing waits for an `async void` listener, and an exception in it can end the process. For work that takes long, put the event into a queue.
-- Events stay in the process. To reach another one, [send a message](../../3.x/messaging-activemq.md).
+- Events stay in the process. To reach another one, [send a message](../integration/send-messages.md).
 
 The container publishes two events of its own: `ContextRefreshedEventArgs` when it has started, and `ContextClosedEventArgs` when it is disposed. During the second, it no longer answers `GetObject`. If a listener throws then, the exception is only logged, and the objects of the container are still disposed. For code at these moments, [other ways](startup-and-shutdown.md) are shorter.
 

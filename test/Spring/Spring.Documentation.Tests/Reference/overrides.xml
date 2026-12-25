@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region converters-overrides -->
+<configuration>
+  <spring-config>
+    <add key="orderService.MaxLines" value="50" />
+  </spring-config>
+</configuration>
+<!-- #endregion -->
