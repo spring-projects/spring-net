@@ -10,11 +10,11 @@ hero:
     - { label: Read the docs, link: /docs/4.x/ }
 # Change this with each release.
 release:
-  name: Spring.NET 3.1.0
-  text: is the latest release, of August 9, 2026.
+  name: Spring.NET 3.1.1
+  text: is the latest release, of December 25, 2026.
   install: dotnet add package Spring.Core
   label: Release notes
-  link: https://github.com/spring-projects/spring-net/releases/tag/v3.1.0
+  link: https://github.com/spring-projects/spring-net/releases/tag/v3.1.1
 features_title: What is in it
 features:
   - { title: Dependency injection, link: /docs/4.x/container/, text: "A container that builds your objects from C# or XML and hands each one what it needs." }
