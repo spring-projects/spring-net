@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-using System.Reflection;
+using System.Runtime.Serialization;
 using NHibernate;
 using Spring.Threading;
 using Spring.Transaction.Support;
@@ -36,8 +36,11 @@ public class SessionPerConversationScope : IDisposable
 {
     /// <summary>
     /// The logging instance.
-    /// </summary>        
-    protected readonly ILogger log = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
+    /// </summary>
+    /// <remarks>
+    /// A logger can't be serialized, but a session kept outside of the web application's process serializes the scope.
+    /// </remarks>
+    [NonSerialized] protected ILogger log;
 
     private readonly SessionPerConversationScopeSettings settings;
 
@@ -78,6 +81,12 @@ public class SessionPerConversationScope : IDisposable
 
         ISOPEN_KEY = UniqueKey.GetInstanceScopedString(this, "IsOpen");
         OPENER_CONVERSATION_ID_KEY = UniqueKey.GetInstanceScopedString(this, "OpenerConversationId");
+    }
+
+    [OnDeserializing]
+    private void OnDeserializing(StreamingContext c)
+    {
+        log = LogManager.GetLogger(GetType());
     }
 
     /// <summary>
