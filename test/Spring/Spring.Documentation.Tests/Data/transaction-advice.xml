@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region transactions-advice -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:aop="http://www.springframework.net/aop"
+         xmlns:tx="http://www.springframework.net/tx">
+
+  <object id="stockService" type="Shop.Purchases.StockService, Shop">
+    <constructor-arg ref="adoTemplate" />
+  </object>
+
+  <tx:advice id="stockTransactions" transaction-manager="transactionManager">
+    <tx:attributes>
+      <tx:method name="Count*" propagation="Supports" />
+      <tx:method name="*" />
+    </tx:attributes>
+  </tx:advice>
+
+  <object id="stockMethods" type="Spring.Aop.Support.SdkRegularExpressionMethodPointcut, Spring.Aop">
+    <property name="Pattern" value="Shop\.Purchases\.StockService\." />
+  </object>
+
+  <aop:config>
+    <aop:advisor pointcut-ref="stockMethods" advice-ref="stockTransactions" />
+  </aop:config>
+
+</objects>
+<!-- #endregion -->

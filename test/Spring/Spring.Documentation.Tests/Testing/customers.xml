@@ -3,7 +3,7 @@
          xmlns:db="http://www.springframework.net/database"
          xmlns:tx="http://www.springframework.net/tx">
 
-  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=transactions-xml.db" />
+  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=customers.db" />
 
   <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
     <property name="DbProvider" ref="dbProvider" />
@@ -13,7 +13,7 @@
     <property name="DbProvider" ref="dbProvider" />
   </object>
 
-  <object id="accounts" type="Shop.Transactions.Accounts, Shop">
+  <object id="customers" type="Shop.Rollback.Customers, Shop">
     <constructor-arg name="ado" ref="adoTemplate" />
   </object>
 

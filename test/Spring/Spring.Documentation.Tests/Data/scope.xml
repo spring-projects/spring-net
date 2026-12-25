@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region transaction-managers-scope-xml -->
+  <!-- "Always": one connection for all commands of a transaction. -->
+  <object id="transactionManager" type="Spring.Data.Core.TxScopeTransactionManager, Spring.Data">
+    <property name="TransactionSynchronization" value="Always" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

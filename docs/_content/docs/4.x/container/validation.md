@@ -93,7 +93,7 @@ Data annotations are simpler when the rules belong to the class. Use validators 
 | XML | Class | Passes when |
 |---|---|---|
 | `v:condition` | `ConditionValidator` | The expression is `true` |
-| `v:required` | `RequiredValidator` | There is a value. `null`, blank text, `0` and `DateTime.MinValue` are none; `false` and an empty list are values |
+| `v:required` | `RequiredValidator` | There is a value. `null`, blank text, `0`, `DateTime.MinValue` and `DateTime.MaxValue` are none; `false` and an empty list are values |
 | `v:regex` | `RegularExpressionValidator` | The whole text matches the property `Expression`, or is empty. `null` throws an `ArgumentException` |
 | `v:validator type="…"` | Your own | See below |
 

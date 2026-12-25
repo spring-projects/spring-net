@@ -74,7 +74,7 @@ In code, always name the assembly. Without a name, as with `ScanWithTypeFilter`,
 ## What it finds
 
 - Classes with `[Component]`, `[Service]`, `[Repository]`, `[Controller]` or [`[Configuration]`](code-configuration.md), and classes that inherit from one.
-- `[Repository]` also marks a class for the [translation of database exceptions](../../3.x/ado-net/exception-translation.md). The others differ only in name.
+- `[Repository]` also marks a class for the [translation of database exceptions](../data/exceptions.md). The others differ only in name.
 - [`[Scope]` and `[Lazy]`](lifetimes.md) work on these classes. `[DependsOn]` does nothing there.
 - Abstract classes and interfaces are left out.
 

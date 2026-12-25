@@ -99,7 +99,8 @@ Changes (3.1 to 4.0)
 9. The test-framework packages moved up a major version:
    - Spring.Testing.NUnit requires NUnit 5.0.0 or later (was NUnit 3.14). Its netstandard2.0 build is
      gone, because NUnit 5 has none: the package now targets net10.0 and net472, so test projects on
-     .NET 8 or .NET 9 can no longer reference it (NU1202). The base classes
+     .NET 8 or .NET 9 have to move to .NET 10: NuGet gives them the .NET Framework build, with the
+     warning NU1701, and that isn't supported. The base classes
      (AbstractSpringContextTests, AbstractDependencyInjectionSpringContextTests,
      AbstractTransactionalSpringContextTests and AbstractTransactionalDbProviderSpringContextTests)
      are source compatible: no member, signature or attribute changed, and they still use [SetUp]

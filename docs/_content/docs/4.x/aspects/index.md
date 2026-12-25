@@ -160,7 +160,7 @@ No open orders
 
 | To | Use |
 |---|---|
-| Open and commit transactions | [`[Transaction]`](../../3.x/transactions/declarative-transactions.md) |
+| Open and commit transactions | [`[Transaction]`](../data/transactions.md) |
 | Keep results | [`[CacheResult]`](caching.md) |
 | Try again, or translate exceptions | [`RetryAdvice`, `ExceptionHandlerAdvice`](retry-and-exceptions.md) |
 | Log calls, check arguments | [`SimpleLoggingAdvice`, `[Validated]`](logging-and-validation.md) |
