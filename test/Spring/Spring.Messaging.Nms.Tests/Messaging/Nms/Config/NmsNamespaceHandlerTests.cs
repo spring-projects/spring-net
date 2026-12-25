@@ -19,10 +19,12 @@ using FakeItEasy;
 using NUnit.Framework;
 using Spring.Context;
 using Spring.Context.Support;
+using Spring.Core.IO;
 using Spring.Messaging.Nms.Core;
 using Spring.Messaging.Nms.Connections;
 using Spring.Messaging.Nms.Listener;
 using Spring.Objects;
+using Spring.Objects.Factory;
 using Spring.Objects.Factory.Support;
 using Spring.Objects.Factory.Xml;
 
@@ -128,10 +130,93 @@ public class NmsNamespaceHandlerTests
         Assert.That(testObject3.Message, Is.SameAs(message3));
     }
 
+    [TestCase("", "HandleMessage")]
+    [TestCase("method='Handle'", "Handle")]
+    public void MethodOfTheHandler(string listenerAttributes, string method)
+    {
+        TextHandler handler = new TextHandler();
+        using SimpleMessageListenerContainer container = CreateContainer(A.Fake<ISession>(), "", listenerAttributes, handler);
+
+        ITextMessage message = A.Fake<ITextMessage>();
+        A.CallTo(() => message.Text).Returns("order 1");
+        ((IMessageListener) container.MessageListener).OnMessage(message);
+
+        Assert.That(handler.Calls, Is.EqualTo(new[] { method + " order 1" }));
+    }
+
+    [Test]
+    public void SubscriptionIsTheNameOfTheDurableConsumer()
+    {
+        ISession session = A.Fake<ISession>();
+        ITopic topic = A.Fake<ITopic>();
+        A.CallTo(() => session.GetTopic("testDestination")).Returns(topic);
+
+        using SimpleMessageListenerContainer container = CreateContainer(session, "destination-type='durableTopic'", "subscription='price-list'");
+
+        Assert.That(container.SubscriptionName, Is.EqualTo("price-list"));
+        A.CallTo(() => session.CreateDurableConsumer(topic, "price-list", null, false)).MustHaveHappenedOnceExactly();
+    }
+
+    [TestCase("", "", false)]
+    [TestCase("", "pubsub-domain='true'", true)]
+    [TestCase("destination-type='queue'", "", false)]
+    [TestCase("destination-type='queue'", "pubsub-domain='true'", true)]
+    [TestCase("destination-type='topic'", "", true)]
+    [TestCase("destination-type='topic'", "pubsub-domain='true'", true)]
+    [TestCase("destination-type='topic'", "pubsub-domain='false'", false)]
+    [TestCase("destination-type='durableTopic'", "", true)]
+    public void DestinationIsATopic(string containerAttributes, string listenerAttributes, bool topic)
+    {
+        ISession session = A.Fake<ISession>();
+
+        using SimpleMessageListenerContainer container = CreateContainer(session, containerAttributes, listenerAttributes);
+
+        Assert.That(container.PubSubDomain, Is.EqualTo(topic));
+        A.CallTo(() => session.GetTopic("testDestination")).MustHaveHappened(topic ? 1 : 0, Times.Exactly);
+        A.CallTo(() => session.GetQueue("testDestination")).MustHaveHappened(topic ? 0 : 1, Times.Exactly);
+    }
+
+    [Test]
+    public void DurableSubscriptionOfAQueueIsRefused()
+    {
+        Assert.That(() => CreateContainer(A.Fake<ISession>(), "destination-type='durableTopic'", "pubsub-domain='false'"),
+            Throws.TypeOf<ObjectCreationException>().With.InnerException.Message.Contains("A durable subscription requires a topic"));
+    }
+
+    private static SimpleMessageListenerContainer CreateContainer(ISession session, string containerAttributes, string listenerAttributes, object handler = null)
+    {
+        IConnection connection = A.Fake<IConnection>();
+        A.CallTo(connection).WithReturnType<ISession>().Returns(session);
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
+
+        DefaultListableObjectFactory factory = new DefaultListableObjectFactory();
+        factory.RegisterSingleton(DEFAULT_CONNECTION_FACTORY, connectionFactory);
+        factory.RegisterSingleton("handler", handler ?? new TextHandler());
+        new XmlObjectDefinitionReader(factory).LoadObjectDefinitions(new StringResource(
+            $"""
+             <objects xmlns="http://www.springframework.net" xmlns:nms="http://www.springframework.net/nms">
+               <nms:listener-container {containerAttributes}>
+                 <nms:listener id="listener" destination="testDestination" ref="handler" {listenerAttributes} />
+               </nms:listener-container>
+             </objects>
+             """));
+        return (SimpleMessageListenerContainer) factory.GetObject("listener");
+    }
+
     private IMessageListener GetListener(string containerObjectName)
     {
         SimpleMessageListenerContainer container =
             (SimpleMessageListenerContainer) ctx.GetObject(containerObjectName);
         return (IMessageListener) container.MessageListener;
+    }
+
+    public class TextHandler
+    {
+        public List<string> Calls { get; } = new List<string>();
+
+        public void HandleMessage(string text) => Calls.Add("HandleMessage " + text);
+
+        public void Handle(string text) => Calls.Add("Handle " + text);
     }
 }

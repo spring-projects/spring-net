@@ -195,7 +195,8 @@
         <xsd:attribute name="subscription" type="xsd:string">
             <xsd:annotation>
                 <xsd:documentation><![CDATA[
-	The name for the durable subscription, if any.
+	The name for the durable subscription. This only applies to the destination
+	type "durableTopic". Set it there: the default is the same for every listener.
 				]]></xsd:documentation>
             </xsd:annotation>
         </xsd:attribute>
@@ -218,8 +219,8 @@
         <xsd:attribute name="method" type="xsd:string">
             <xsd:annotation>
                 <xsd:documentation><![CDATA[
-	The name of the listener method to invoke. If not specified,
-	the target object is supposed to implement the IMessageListener
+	The name of the listener method to invoke. Default is "HandleMessage".
+	Not used if the target object implements the IMessageListener
 	or ISessionAwareMessageListener interface.
 				]]></xsd:documentation>
             </xsd:annotation>
@@ -236,12 +237,13 @@
 				]]></xsd:documentation>
             </xsd:annotation>
         </xsd:attribute>
-        <xsd:attribute name="pubsub-domain" type="xsd:boolean" use="optional" default="false">
+        <xsd:attribute name="pubsub-domain" type="xsd:boolean" use="optional">
             <xsd:annotation>
                 <xsd:documentation>
                     <![CDATA[
-	Set to true for the publish-subscribe domain (Topics) or false (the default) for the
-   point-to-point domain (Queues).
+	Set to true for the publish-subscribe domain (Topics) or false for the
+	point-to-point domain (Queues). If not specified, the "destination-type" of the
+	listener-container decides.
 				]]>
                 </xsd:documentation>
             </xsd:annotation>

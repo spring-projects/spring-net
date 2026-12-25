@@ -140,21 +140,18 @@ public class MessageListenerContainerObjectDefinitionParser : IObjectDefinitionP
 
         listenerDefBuilder.AddPropertyValue("HandlerObject", new RuntimeObjectReference(reference));
 
-        string handlerMethod = null;
         if (listenerElement.HasAttribute(METHOD_ATTRIBUTE))
         {
-            handlerMethod = listenerElement.GetAttribute(METHOD_ATTRIBUTE);
+            string handlerMethod = listenerElement.GetAttribute(METHOD_ATTRIBUTE);
+            if (!StringUtils.HasText(handlerMethod))
             {
-                if (!StringUtils.HasText(handlerMethod))
-                {
-                    parserContext.ReaderContext.ReportException(listenerElement, LISTENER_ELEMENT,
-                        "Listener '" + METHOD_ATTRIBUTE +
-                        "' attribute contains empty value.");
-                }
+                parserContext.ReaderContext.ReportException(listenerElement, LISTENER_ELEMENT,
+                    "Listener '" + METHOD_ATTRIBUTE +
+                    "' attribute contains empty value.");
             }
-        }
 
-        listenerDefBuilder.AddPropertyValue("DefaultHandlerMethod", handlerMethod);
+            listenerDefBuilder.AddPropertyValue("DefaultHandlerMethod", handlerMethod);
+        }
 
         if (containerElement.HasAttribute(MESSAGE_CONVERTER_ATTRIBUTE))
         {
@@ -189,8 +186,11 @@ public class MessageListenerContainerObjectDefinitionParser : IObjectDefinitionP
                 parserContext.ReaderContext.GenerateObjectName(containerDefBuilder.RawObjectDefinition);
         }
 
-        string pubsubDomain = listenerElement.GetAttribute(PUBSUB_DOMAIN_ATTRIBUTE);
-        containerDefBuilder.AddPropertyValue("PubSubDomain", pubsubDomain);
+        // The listener can differ from the destination-type of the listener-container.
+        if (listenerElement.HasAttribute(PUBSUB_DOMAIN_ATTRIBUTE))
+        {
+            containerDefBuilder.AddPropertyValue("PubSubDomain", listenerElement.GetAttribute(PUBSUB_DOMAIN_ATTRIBUTE));
+        }
 
         parserContext.Registry.RegisterObjectDefinition(containerObjectName, containerDefBuilder.ObjectDefinition);
     }
@@ -320,7 +320,7 @@ public class MessageListenerContainerObjectDefinitionParser : IObjectDefinitionP
                     "' attribute contains empty value.");
             }
 
-            containerDef.AddPropertyValue("DurableSubscriptionName", subscription);
+            containerDef.AddPropertyValue("SubscriptionName", subscription);
         }
 
         if (ele.HasAttribute(SELECTOR_ATTRIBUTE))

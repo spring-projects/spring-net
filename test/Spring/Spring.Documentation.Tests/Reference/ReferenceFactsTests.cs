@@ -298,23 +298,24 @@ namespace Shop.Tests
         public void RequiredInSpiteOfTheSchema(string element) =>
             Assert.That(() => Xml(element), Throws.InstanceOf<ObjectDefinitionStoreException>());
 
-        [TestCase("false")]
-        [TestCase("true")]
-        public void PubSubDomainOfTheListenerDecides(string pubSubDomain)
+        [TestCase("", true)]
+        [TestCase("pubsub-domain='true'", true)]
+        [TestCase("pubsub-domain='false'", false)]
+        public void PubSubDomainOfTheListenerDecides(string pubSubDomain, bool topic)
         {
             var factory = new DefaultListableObjectFactory();
             new XmlObjectDefinitionReader(factory).LoadObjectDefinitions(new StringResource(
                 $"""
                  <objects xmlns='http://www.springframework.net' xmlns:nms='http://www.springframework.net/nms'>
                    <nms:listener-container destination-type='topic'>
-                     <nms:listener id='orders' ref='handler' destination='shop.orders' pubsub-domain='{pubSubDomain}'/>
+                     <nms:listener id='orders' ref='handler' destination='shop.orders' {pubSubDomain}/>
                    </nms:listener-container>
                  </objects>
                  """));
 
             var definition = factory.GetObjectDefinition("orders");
             Assert.That(definition.ObjectType, Is.EqualTo(typeof(SimpleMessageListenerContainer)));
-            Assert.That(definition.PropertyValues.GetPropertyValue("PubSubDomain").Value, Is.EqualTo(pubSubDomain), "not true, as destination-type says");
+            Assert.That(Convert.ToBoolean(definition.PropertyValues.GetPropertyValue("PubSubDomain").Value), Is.EqualTo(topic));
         }
 
         // The runtime redirects old versions of its own assemblies, so these names need no redirect.

@@ -227,6 +227,18 @@ Changes (3.1 to 4.0)
    - min() skips null, as max() and average() do. {4, null, 5}.min() was 5, and {3, null}.min() was null.
    - != is the opposite of == between an enum and a name too: Status != 'Paid' threw an ArgumentException.
 
+23. Three attributes of the nms namespace, and the name of a subscription, now do what they say:
+   - destination-type="topic" on <nms:listener-container>: the listeners listen to a topic. The default of
+     pubsub-domain on each <nms:listener> overrode it, so they listened to a queue of the same name. With
+     "durableTopic", the start failed. A listener that shall stay at the queue needs pubsub-domain="false".
+   - method on <nms:listener>: without it, the method HandleMessage is called. No method was called, and the
+     message itself was treated as the answer.
+   - subscription on <nms:listener> is the name of the durable subscription. It had no effect.
+   - DurableSubscriptionName of a listener container had no effect either, since 3.0.1. It is the same as
+     SubscriptionName now, and the default of both is the class name of the listener, as documented. The
+     subscription had no name before. The broker keeps messages for a durable subscription: remove the ones
+     that you don't use any more there.
+
 Changes (3.0.x to 3.1)
 ========================
 
