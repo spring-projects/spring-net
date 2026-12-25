@@ -16,6 +16,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 using Spring.Context.Events;
 using Spring.Core;
@@ -943,22 +944,21 @@ public abstract class AbstractApplicationContext
     public void Start()
     {
         _isInStart = true;
-
-        IDictionary<string, ILifecycle> lifecycleObjects = LifeCycleObjects;
-        foreach (KeyValuePair<string, ILifecycle> dictionaryEntry in lifecycleObjects)
+        try
         {
-            //TODO start dependencies of the lifecycle objects
-            ILifecycle obj = dictionaryEntry.Value;
-            if (obj != null)
+            foreach (ILifecycle obj in LifeCycleObjects.Values)
             {
+                //TODO start dependencies of the lifecycle objects
                 if (!obj.IsRunning)
                 {
                     obj.Start();
                 }
             }
         }
-
-        _isInStart = false;
+        finally
+        {
+            _isInStart = false;
+        }
     }
 
     /// <summary>
@@ -967,27 +967,39 @@ public abstract class AbstractApplicationContext
     /// <remarks>
     /// Should not throw an exception if the component isn't started yet.
     /// In the case of a container, this will propagate the stop signal
-    /// to all components that apply.
+    /// to all components that apply. When components fail to stop, the others
+    /// are still stopped; then the exception of the first one is thrown.
     /// </remarks>
     public void Stop()
     {
-        _isInStop = true;
+        ExceptionDispatchInfo firstFailure = null;
 
-        IDictionary<string, ILifecycle> lifecycleObjects = LifeCycleObjects;
-        foreach (KeyValuePair<string, ILifecycle> dictionaryEntry in lifecycleObjects)
+        _isInStop = true;
+        try
         {
-            //TODO stop dependencies of the lifecycle objects
-            ILifecycle obj = dictionaryEntry.Value;
-            if (obj != null)
+            foreach (KeyValuePair<string, ILifecycle> entry in LifeCycleObjects)
             {
-                if (obj.IsRunning)
+                //TODO stop dependencies of the lifecycle objects
+                try
                 {
-                    obj.Stop();
+                    if (entry.Value.IsRunning)
+                    {
+                        entry.Value.Stop();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    log.LogWarning(ex, "Failed to stop object '{ObjectName}'", entry.Key);
+                    firstFailure ??= ExceptionDispatchInfo.Capture(ex);
                 }
             }
         }
+        finally
+        {
+            _isInStop = false;
+        }
 
-        _isInStop = false;
+        firstFailure?.Throw();
     }
 
     /// <summary>

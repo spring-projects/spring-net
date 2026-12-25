@@ -103,23 +103,58 @@ public class AbstractApplicationContextTests
     [Test]
     public void DisposeLogsTheExceptionOfAListenerOfTheClosedEvent()
     {
-        RecordingLoggerFactory loggerFactory = new RecordingLoggerFactory();
-        ILoggerFactory originalFactory = LogManager.LoggerFactory;
-        LogManager.LoggerFactory = loggerFactory;
-        try
-        {
-            GenericApplicationContext context = new GenericApplicationContext { EventRaiser = new EventRaiser() };
-            InvalidOperationException failure = new InvalidOperationException("too late");
-            context.ContextEvent += (sender, e) => throw failure;
+        using RecordingLoggerFactory loggerFactory = new RecordingLoggerFactory();
+        GenericApplicationContext context = new GenericApplicationContext { EventRaiser = new EventRaiser() };
+        InvalidOperationException failure = new InvalidOperationException("too late");
+        context.ContextEvent += (sender, e) => throw failure;
 
-            Assert.That(context.Dispose, Throws.Nothing);
+        Assert.That(context.Dispose, Throws.Nothing);
 
-            Assert.That(loggerFactory.Warnings, Is.EqualTo(new[] { failure }));
-        }
-        finally
-        {
-            LogManager.LoggerFactory = originalFactory;
-        }
+        Assert.That(loggerFactory.Warnings, Is.EqualTo(new[] { failure }));
+    }
+
+    [Test]
+    public void StartThrowsTheExceptionOfAComponentAndLeavesTheContextUsable()
+    {
+        InvalidOperationException failure = new InvalidOperationException("no connection");
+        ILifecycle failing = A.Fake<ILifecycle>();
+        A.CallTo(() => failing.Start()).Throws(failure);
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.ObjectFactory.RegisterSingleton("failing", failing);
+
+        Assert.That(context.Start, Throws.Exception.SameAs(failure));
+
+        Assert.That(() => context.GetObject("failing"), Is.SameAs(failing));
+    }
+
+    [Test]
+    public void StopStopsTheOtherComponentsWhenOneFailsAndLeavesTheContextUsable()
+    {
+        using RecordingLoggerFactory loggerFactory = new RecordingLoggerFactory();
+        InvalidOperationException firstFailure = new InvalidOperationException("first");
+        InvalidOperationException secondFailure = new InvalidOperationException("second");
+        ILifecycle failingFirst = RunningComponent();
+        ILifecycle failingSecond = RunningComponent();
+        ILifecycle last = RunningComponent();
+        A.CallTo(() => failingFirst.Stop()).Throws(firstFailure);
+        A.CallTo(() => failingSecond.Stop()).Throws(secondFailure);
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.ObjectFactory.RegisterSingleton("failingFirst", failingFirst);
+        context.ObjectFactory.RegisterSingleton("failingSecond", failingSecond);
+        context.ObjectFactory.RegisterSingleton("last", last);
+
+        Assert.That(context.Stop, Throws.Exception.SameAs(firstFailure));
+
+        A.CallTo(() => last.Stop()).MustHaveHappenedOnceExactly();
+        Assert.That(loggerFactory.Warnings, Is.EqualTo(new[] { firstFailure, secondFailure }));
+        Assert.That(() => context.GetObject("last"), Is.SameAs(last));
+    }
+
+    private static ILifecycle RunningComponent()
+    {
+        ILifecycle component = A.Fake<ILifecycle>();
+        A.CallTo(() => component.IsRunning).Returns(true);
+        return component;
     }
 
     private class ListenerFailingOnClose : IApplicationEventListener, IDisposable
@@ -140,8 +175,16 @@ public class AbstractApplicationContextTests
         public void Dispose() => Disposed = true;
     }
 
+    // Takes the place of LogManager.LoggerFactory until it is disposed.
     private sealed class RecordingLoggerFactory : ILoggerFactory, ILogger
     {
+        private readonly ILoggerFactory _originalFactory = LogManager.LoggerFactory;
+
+        public RecordingLoggerFactory()
+        {
+            LogManager.LoggerFactory = this;
+        }
+
         public List<Exception> Warnings { get; } = new List<Exception>();
 
         public ILogger CreateLogger(string categoryName) => this;
@@ -164,6 +207,7 @@ public class AbstractApplicationContextTests
 
         public void Dispose()
         {
+            LogManager.LoggerFactory = _originalFactory;
         }
     }
 
