@@ -223,6 +223,52 @@ public class AbstractPlatformTransactionManagerTests
         AssertVanillaGetTransactionExpectations();
     }
 
+    /// <summary>
+    /// The surrounding transaction belongs to the same manager, or to another one, which makes it no existing transaction here.
+    /// </summary>
+    [Test]
+    public void SurroundingTransactionIsRestoredWhenBeginFailsWithAnyException([Values] bool sameManager)
+    {
+        ITransactionSynchronization synchronization = A.Fake<ITransactionSynchronization>();
+        TransactionSynchronizationManager.InitSynchronization();
+        TransactionSynchronizationManager.RegisterSynchronization(synchronization);
+        TransactionSynchronizationManager.CurrentTransactionName = "outer";
+        TransactionSynchronizationManager.ActualTransactionActive = true;
+
+        if (sameManager)
+        {
+            SetGeneralGetTransactionExpectations();
+        }
+
+        _mockTxnMgr.BeginFailure = new InvalidOperationException("not a TransactionException");
+
+        Assert.That(
+            () => _mockTxnMgr.GetTransaction(new DefaultTransactionDefinition(TransactionPropagation.RequiresNew)),
+            Throws.Exception.SameAs(_mockTxnMgr.BeginFailure));
+
+        Assert.That(TransactionSynchronizationManager.SynchronizationActive, Is.True);
+        Assert.That(TransactionSynchronizationManager.Synchronizations, Is.EqualTo(new[] { synchronization }));
+        Assert.That(TransactionSynchronizationManager.CurrentTransactionName, Is.EqualTo("outer"));
+        Assert.That(TransactionSynchronizationManager.ActualTransactionActive, Is.True);
+    }
+
+    [Test]
+    public void SynchronizationStaysInactiveWhenBeginFails(
+        [Values(TransactionPropagation.RequiresNew, TransactionPropagation.Nested)] TransactionPropagation propagation)
+    {
+        SetGeneralGetTransactionExpectations();
+        _mockTxnMgr.Savepoints = false;
+        _mockTxnMgr.NestedTransactionsAllowed = true;
+        _mockTxnMgr.BeginFailure = new CannotCreateTransactionException("cannot begin");
+
+        Assert.That(
+            () => _mockTxnMgr.GetTransaction(new DefaultTransactionDefinition(propagation)),
+            Throws.Exception.SameAs(_mockTxnMgr.BeginFailure));
+
+        Assert.That(TransactionSynchronizationManager.SynchronizationActive, Is.False);
+        Assert.That(TransactionSynchronizationManager.ActualTransactionActive, Is.False);
+    }
+
     private void SetGeneralGetTransactionExpectations()
     {
         _mockTxnMgr.SetTransaction(new object());

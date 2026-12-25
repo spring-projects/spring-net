@@ -531,7 +531,7 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
                 PrepareSynchronization(status, definition);
                 return status;
             }
-            catch (TransactionException)
+            catch (Exception)
             {
                 Resume(null, suspendedResources);
                 throw;
@@ -604,19 +604,17 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
                 bool newSynchronization = (_transactionSyncState != TransactionSynchronizationState.Never);
                 DefaultTransactionStatus status = NewTransactionStatus(
                     definition, transaction, true, newSynchronization, debugEnabled, suspendedResources);
-                PrepareSynchronization(status, definition);
                 DoBegin(transaction, definition);
+                PrepareSynchronization(status, definition);
                 return status;
             }
-            catch (TransactionException beginEx)
+            catch (Exception beginEx)
             {
                 try
                 {
                     Resume(transaction, suspendedResources);
-                    //TODO: java code rethrows the ex here...should we do so as well?
-                    //throw;
                 }
-                catch (TransactionException resumeEx)
+                catch (Exception resumeEx)
                 {
                     log.LogError("Inner transaction begin exception overridden by outer transaction resume exception");
                     log.LogError(beginEx, "Begin Transaction Exception");
@@ -653,8 +651,8 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
             {
                 bool newSynchronization = (_transactionSyncState != TransactionSynchronizationState.Never);
                 DefaultTransactionStatus status = NewTransactionStatus(definition, transaction, true, newSynchronization, debugEnabled, null);
-                PrepareSynchronization(status, definition);
                 DoBegin(transaction, definition);
+                PrepareSynchronization(status, definition);
                 return status;
             }
         }

@@ -342,27 +342,25 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
     /// </exception>
     protected override void DoBegin(object transaction, ITransactionDefinition definition)
     {
-        TxScopeTransactionManager.PromotableTxScopeTransactionObject promotableTxScopeTransactionObject =
-            ((HibernateTransactionObject) transaction).PromotableTxScopeTransactionObject;
-        try
-        {
-            DoTxScopeBegin(promotableTxScopeTransactionObject, definition);
-        }
-        catch (Exception e)
-        {
-            throw new CannotCreateTransactionException("Transaction Scope failure on begin", e);
-        }
-
         HibernateTransactionObject txObject = (HibernateTransactionObject) transaction;
 
-        if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider)
-                               && !txObject.ConnectionHolder.SynchronizedWithTransaction)
+        // Connections that can be suspended are unbound by now. Any other one makes it impossible to bind ours below.
+        if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider))
         {
             throw new IllegalTransactionStateException(
                 "Pre-bound ADO.NET Connection found - HibernateTransactionManager does not support " +
                 "running within AdoTransactionManager if told to manage the DbProvider itself. " +
                 "It is recommended to use a single HibernateTransactionManager for all transactions " +
                 "on a single DbProvider, no matter whether Hibernate or ADO.NET access.");
+        }
+
+        try
+        {
+            DoTxScopeBegin(txObject.PromotableTxScopeTransactionObject, definition);
+        }
+        catch (Exception e)
+        {
+            throw new CannotCreateTransactionException("Transaction Scope failure on begin", e);
         }
 
         ISession session = null;
@@ -442,7 +440,24 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
         catch (Exception ex)
         {
             SessionFactoryUtils.CloseSession(session);
+            DisposeTxScopeAfterFailedBegin(txObject.PromotableTxScopeTransactionObject);
             throw new CannotCreateTransactionException("Could not open Hibernate Session for transaction", ex);
+        }
+    }
+
+    /// <summary>
+    /// Disposes the scope, which would otherwise stay the ambient transaction of the caller.
+    /// A failure is only logged, so that it does not hide why the transaction could not begin.
+    /// </summary>
+    private void DisposeTxScopeAfterFailedBegin(TxScopeTransactionManager.PromotableTxScopeTransactionObject txObject)
+    {
+        try
+        {
+            txObject.TxScopeAdapter.Dispose();
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Could not dispose TransactionScope after failed begin");
         }
     }
 

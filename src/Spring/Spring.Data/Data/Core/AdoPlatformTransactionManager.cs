@@ -126,11 +126,12 @@ public class AdoPlatformTransactionManager : AbstractPlatformTransactionManager,
         {
             if (txMgrStateObject.ConnectionHolder == null || txMgrStateObject.ConnectionHolder.SynchronizedWithTransaction)
             {
-                IDbConnection newCon = DbProvider.CreateConnection();
+                // Assigned before anything below can fail, so that the catch block disposes it.
+                con = DbProvider.CreateConnection();
                 // Connection string deliberately not logged: it can contain credentials.
-                log.LogDebug("Acquired Connection [{Connection}] for ADO.NET transaction", newCon);
+                log.LogDebug("Acquired Connection [{Connection}] for ADO.NET transaction", con);
 
-                newCon.Open();
+                con.Open();
 
                 //TODO isolation level mgmt - will need to abstract out SQL used to specify this in DbMetaData
                 //MSDN docs...
@@ -138,9 +139,9 @@ public class AdoPlatformTransactionManager : AbstractPlatformTransactionManager,
 
                 //IsolationLevel previousIsolationLevel =
 
-                IDbTransaction newTrans = newCon.BeginTransaction(definition.TransactionIsolationLevel);
+                IDbTransaction newTrans = con.BeginTransaction(definition.TransactionIsolationLevel);
 
-                txMgrStateObject.SetConnectionHolder(new ConnectionHolder(newCon, newTrans), true);
+                txMgrStateObject.SetConnectionHolder(new ConnectionHolder(con, newTrans), true);
             }
 
             txMgrStateObject.ConnectionHolder.SynchronizedWithTransaction = true;
