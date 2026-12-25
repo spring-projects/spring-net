@@ -10,8 +10,13 @@ namespace Spring.Scheduling.Quartz.Example
         {
             try
             {
-                XmlApplicationContext ctx = new XmlApplicationContext("spring-objects.xml");
-				Console.WriteLine("Spring configuration succeeded, quartz jobs running.");
+                // Disposing the container stops the scheduler
+                using (XmlApplicationContext ctx = new XmlApplicationContext("spring-objects.xml"))
+                {
+                    Console.WriteLine("Spring configuration succeeded, quartz jobs running.");
+                    Console.Out.WriteLine("--- Press <return> to quit ---");
+                    Console.ReadLine();
+                }
             }
             catch (Exception ex)
             {
@@ -19,8 +24,6 @@ namespace Spring.Scheduling.Quartz.Example
                 Console.Out.WriteLine("--- Press <return> to quit ---");
                 Console.ReadLine();
             }
-            Console.Out.WriteLine("--- Press <return> to quit ---");
-            Console.ReadLine();
         }
     }
 }

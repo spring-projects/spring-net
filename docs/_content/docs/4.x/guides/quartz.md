@@ -68,6 +68,6 @@ A trigger names a job and its times:
 ```
 <!-- endsnippet -->
 
-`simpleTrigger` repeats every `5s`. A `SchedulerFactoryObject` lists both triggers, and starts with the container. The program never disposes the container. Yours should: that stops the scheduler.
+`simpleTrigger` repeats every `5s`. A `SchedulerFactoryObject` lists both triggers, and starts with the container. When you press return, the program disposes the container, which stops the scheduler.
 
 The [code is on GitHub](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.Scheduling.Quartz.Example). To change to version 4, read [Move from Quartz3 to Quartz4](../upgrade/quartz-3-to-4.md).

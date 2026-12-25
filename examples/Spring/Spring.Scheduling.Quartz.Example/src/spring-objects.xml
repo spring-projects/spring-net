@@ -27,13 +27,6 @@
   </object>
   <!-- #endregion -->
 
-  <object id="jobDetailNonConcurrent" type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz3">
-    <property name="targetObject" ref="adminService" />
-    <property name="targetMethod" value="DoAdminWork" />
-    <!-- A run waits until the one before it has ended -->
-    <property name="concurrent" value="false" />
-  </object>
-
   <object id="simpleTrigger" type="Spring.Scheduling.Quartz.SimpleTriggerObject, Spring.Scheduling.Quartz3">
     <!-- see the example of method invoking job above -->
     <property name="jobDetail" ref="jobDetail" />
