@@ -11,6 +11,7 @@
     <PackageVersion Include="Fallout.Common" Version="10.5.1" />
     <PackageVersion Include="FakeItEasy" Version="9.0.1" />
     <PackageVersion Include="FakeItEasy.Analyzer.CSharp" Version="6.1.1" />
+    <PackageVersion Include="FirebirdSql.Data.FirebirdClient" Version="10.3.4" />
     <PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />
     <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
     <PackageVersion Include="Microsoft.AspNet.Mvc" Version="5.3.0" />
@@ -32,6 +33,8 @@
     <PackageVersion Include="NUnit.Analyzers" Version="4.16.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="6.4.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Tests only. 8.0 is the last line with a build that .NET Framework can use. -->
+    <PackageVersion Include="Npgsql" Version="8.0.9" />
     <PackageVersion Include="Parlot.SourceGenerator" Version="2.5.1" />
     <!-- The 3.x line, for Spring.Scheduling.Quartz3 (maintenance-only). Spring.Scheduling.Quartz4 overrides it with VersionOverride. -->
     <PackageVersion Include="Quartz" Version="3.22.9" />

@@ -16,11 +16,17 @@
 
 using System.Data.SqlClient;
 using FakeItEasy;
+using FirebirdSql.Data.FirebirdClient;
 using NHibernate.Connection;
 using NHibernate.Driver;
 using NHibernate.Engine;
+using Npgsql;
 using NUnit.Framework;
+using Spring.Context;
 using Spring.Data.Common;
+using Spring.Data.Support;
+using Spring.Objects.Factory.Config;
+using DbCommand = System.Data.Common.DbCommand;
 
 namespace Spring.Data.NHibernate
 {
@@ -34,19 +40,64 @@ namespace Spring.Data.NHibernate
         [Test]
         public void SessionFactoryUtilsWithGetDbProvider()
         {
+            ISessionFactoryImplementor sessionFactory = SessionFactoryWithCommand(new SqlCommand());
+
+            IDbProvider provider = SessionFactoryUtils.GetDbProvider(sessionFactory);
+
+            Assert.That(provider.DbMetadata.CommandType, Is.EqualTo(typeof(SqlCommand)));
+        }
+
+        [Test]
+        public void ErrorsOfCurrentDriverAreTranslatedByCode()
+        {
+            ISessionFactoryImplementor sessionFactory = SessionFactoryWithCommand(new NpgsqlCommand());
+
+            Assert.That(SessionFactoryUtils.GetDbProvider(sessionFactory).DbMetadata.CommandType, Is.EqualTo(typeof(NpgsqlCommand)));
+            Assert.That(SessionFactoryUtils.NewAdoExceptionTranslator(sessionFactory), Is.InstanceOf<ErrorCodeExceptionTranslator>());
+        }
+
+        [Test]
+        public void OwnDescriptionOfDriverComesBeforeBuiltInOne()
+        {
+            ISessionFactoryImplementor sessionFactory = SessionFactoryWithCommand(new FbCommand());
+
+            using (new AdditionalDbProviders("assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriver.xml"))
+            {
+                Assert.That(SessionFactoryUtils.GetDbProvider(sessionFactory).DbMetadata.ProductName, Is.EqualTo("Own description"));
+            }
+
+            Assert.That(SessionFactoryUtils.GetDbProvider(sessionFactory).DbMetadata.ProductName, Is.EqualTo("Firebird Server"));
+        }
+
+        [Test]
+        public void DescriptionOfExactVersionComesBeforeOneWithoutVersion()
+        {
+            ISessionFactoryImplementor sessionFactory = SessionFactoryWithCommand(new FbCommand());
+
+            using (new AdditionalDbProviders("assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriver.xml"))
+            {
+                IConfigurableApplicationContext context = (IConfigurableApplicationContext) DbProviderFactory.ApplicationContext;
+                IObjectDefinition builtIn = context.ObjectFactory.GetObjectDefinition("Firebird");
+                ObjectDefinitionHolder metadata = (ObjectDefinitionHolder) builtIn.ConstructorArgumentValues.GetNamedArgumentValue("dbMetaData").Value;
+                metadata.ObjectDefinition.ConstructorArgumentValues.GetNamedArgumentValue("commandType").Value = typeof(FbCommand).AssemblyQualifiedName;
+
+                Assert.That(SessionFactoryUtils.GetDbProvider(sessionFactory).DbMetadata.ProductName, Is.EqualTo("Firebird Server"));
+            }
+        }
+
+        private static ISessionFactoryImplementor SessionFactoryWithCommand(DbCommand command)
+        {
             ISessionFactoryImplementor sessionFactory = A.Fake<ISessionFactoryImplementor>();
 
             DriverBase driver = A.Fake<DriverBase>();
-            A.CallTo(() => driver.CreateCommand()).Returns(new SqlCommand());
+            A.CallTo(() => driver.CreateCommand()).Returns(command);
 
             IConnectionProvider cp = A.Fake<IConnectionProvider>();
             A.CallTo(() => cp.Driver).Returns(driver);
 
             A.CallTo(() => sessionFactory.ConnectionProvider).Returns(cp);
 
-            IDbProvider provider = SessionFactoryUtils.GetDbProvider(sessionFactory);
-
-            Assert.That(provider.DbMetadata.CommandType, Is.EqualTo(typeof(SqlCommand)));
+            return sessionFactory;
         }
     }
 }
