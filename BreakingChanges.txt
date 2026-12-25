@@ -9,6 +9,9 @@ Changes (3.1.0 to 3.1.1)
      DataAccessResourceFailureException, where they were an UncategorizedAdoException.
    - Firebird: by the SQLSTATE of the error. Before, every error was an InvalidPropertyException.
 
+2. Spring.Aop no longer depends on Antlr3.Runtime, which it did not use. An application that uses Antlr3.Runtime
+   itself has to reference the package.
+
 Changes (3.0.x to next release)
 ========================
 

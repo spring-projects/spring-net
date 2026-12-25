@@ -16,6 +16,12 @@
   <ItemGroup>
     <PackageReference Include="NHibernate" />
   </ItemGroup>
+  <!-- The SDK references NETStandard.Library 2.0.3 by itself and keeps it out of the package. Applications on .NET 8 and 9 need
+       it there: NHibernate brings Antlr3.Runtime, which asks for NETStandard.Library 1.6.0 and so for vulnerable versions of
+       System.Net.Http and System.Security.Cryptography.X509Certificates (GHSA-7jgj-8wvc-jh57, GHSA-7mfr-774f-w5r9). -->
+  <ItemGroup Condition=" '$(TargetFramework)' == 'netstandard2.0' ">
+    <PackageReference Update="NETStandard.Library" PrivateAssets="none" />
+  </ItemGroup>
 
   <ItemGroup Condition=" '$(TargetFramework)' == '$(TargetFullFrameworkVersion)' ">
     <Reference Include="System.Configuration" />
