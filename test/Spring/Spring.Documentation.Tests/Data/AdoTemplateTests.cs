@@ -64,6 +64,7 @@ namespace Shop.Tests
         [TestCase("Npgsql")]
         [TestCase("SQLite")]
         [TestCase("Firebird")]
+        [TestCase("Oracle")]
         public void ProvidersOnBothRuntimes(string name) =>
             Assert.That(DbProviderFactory.ApplicationContext.ContainsObject(name));
 
@@ -81,8 +82,7 @@ namespace Shop.Tests
             dao.Add(new Customer("Bob", 1));
 
             Assert.That(dao.WithAtLeast(2), Is.EqualTo(new[] { new Customer("Ada", 3) }));
-            // SQLite reports no error codes that Spring.NET translates.
-            Assert.That(() => dao.Add(new Customer("Ada", 0)), Throws.InstanceOf<DataAccessException>());
+            Assert.That(() => dao.Add(new Customer("Ada", 0)), Throws.InstanceOf<DataIntegrityViolationException>());
         }
     }
 }

@@ -25,8 +25,8 @@ var template = new AdoTemplate(dbProvider);
 var count = (int) template.ExecuteScalar(CommandType.Text, "select count(*) from Customer");
 ```
 
-`Microsoft.Data.SqlClient`, `MySql.Data`, `Npgsql`, `SQLite` and `Firebird` name the current driver of a database on every
-target framework, in the version you installed. On .NET Framework, a name with a version, `MySql` and the aliases
+`Microsoft.Data.SqlClient`, `MySql.Data`, `Npgsql`, `SQLite`, `Firebird` and `Oracle` name the current driver of a database
+on every target framework, in the version you installed. On .NET Framework, a name with a version, `MySql` and the aliases
 `System.Data.SQLite`, `MySql.Data.MySqlClient` and `FirebirdSql.Data.FirebirdClient` stand for an old version of the driver,
 and a newer one needs a binding redirect.
 
