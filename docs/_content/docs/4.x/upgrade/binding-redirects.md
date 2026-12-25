@@ -25,11 +25,6 @@ A web application is the exception: the build does not write to `web.config`. Vi
 | Assembly | With 3.1 | With 4.0 |
 |---|---|---|
 | `Spring.*` | 3.1.0.0 | 4.0.0.0 |
-| `Microsoft.Bcl.HashCode` | 1.0.0.0 | 6.0.0.0 |
-| `Microsoft.Extensions.Logging.Abstractions` | 8.0.0.0 | 8.0.0.3 |
-| `Microsoft.Extensions.DependencyInjection.Abstractions` | 8.0.0.0 | 8.0.0.2 |
-| `NHibernate` | 5.6.0.0 | 5.7.0.0 |
-| `Quartz` | 3.12.0.0 | 3.22.9.0 |
 | `System.Web.Mvc`, `System.Web.Http`, `System.Web.Http.WebHost` | 5.2.7.0 | 5.3.0.0 |
 | `System.Net.Http.Formatting` | 5.2.7.0 | 6.0.0.0 |
 | `Newtonsoft.Json`, through Web API | 6.0.0.0 | 13.0.0.0 |
