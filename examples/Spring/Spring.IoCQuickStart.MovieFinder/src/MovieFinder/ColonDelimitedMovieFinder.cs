@@ -66,8 +66,9 @@ namespace Spring.IocQuickStart.MovieFinder
             set 
             {
                 _movieFile = value;
-                if (_movieFile != null && _movieFile.Exists) 
+                if (_movieFile != null)
                 {
+                    // Throws a FileNotFoundException with the full path when the file is missing
                     InitList ();
                 }
             }

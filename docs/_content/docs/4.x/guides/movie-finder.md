@@ -20,7 +20,7 @@ DEBUG - Movie Title = 'La vita e bella 2', Director = 'Roberto Benigni'.
 DEBUG - MovieApp Done.
 ```
 
-Start it in this folder, because it looks for `movies.txt` in the current one. Elsewhere it logs a `NullReferenceException`. The [code is on GitHub](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.IoCQuickStart.MovieFinder).
+Start it in this folder, because it looks for `movies.txt` in the current one. Elsewhere it logs a `FileNotFoundException` with the path where it looked. The [code is on GitHub](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.IoCQuickStart.MovieFinder).
 
 ## A class says what it needs
 

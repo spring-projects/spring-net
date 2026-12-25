@@ -94,7 +94,7 @@ In your code, `[Transaction]` is enough, because `Required` is the default. Use 
 
 `<tx:attribute-driven/>` makes the attribute work, with the object that is called `transactionManager`.
 
-The alias is more important than it looks. One class writes the credit with `CreditDbProvider`, the other writes the debit with `DebitDbProvider`. Both must be the same object as the provider of the transaction manager. Without the alias they are two, with equal connection strings, and the credit stays in the table after the exception.
+The alias is more important than it looks. One class writes the credit with `CreditDbProvider`, the other writes the debit with `DebitDbProvider`. Both must be the same object as the provider of the transaction manager. The file defines one provider, `DebitDbProvider`, and the alias gives it the second name. Two providers are not enough, even with equal connection strings: the credit stays in the table after the exception.
 
 ## Keep the credit
 

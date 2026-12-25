@@ -126,7 +126,7 @@ namespace Spring.IocQuickStart.AppContext
 
             Person p = new Person();
             write("------------------------");
-            write("Appling Person resources");
+            write("Applying Person resources");
             write("------------------------");
             ctx.ApplyResources(p, "person", CultureInfo.CurrentUICulture);
             write(p.ToString());

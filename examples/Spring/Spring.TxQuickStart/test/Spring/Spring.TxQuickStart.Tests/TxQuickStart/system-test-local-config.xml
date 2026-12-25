@@ -15,15 +15,11 @@
   <import resource="assembly://Spring.TxQuickStart.Tests/Spring.TxQuickStart/aspects-config.xml"/>
 -->
     
-  <!-- Database Providers -->
+  <!-- Database Provider. The alias below makes it the CreditDbProvider too. -->
   <db:provider id="DebitDbProvider"
                provider="MicrosoftSqlServer"
                connectionString="Data Source=localhost;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
 
-  <db:provider id="CreditDbProvider"
-               provider="MicrosoftSqlServer"
-               connectionString="Data Source=localhost;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
-  
   <!-- #region transactions-guide-manager -->
   <alias name="DebitDbProvider" alias="CreditDbProvider"/>
 
