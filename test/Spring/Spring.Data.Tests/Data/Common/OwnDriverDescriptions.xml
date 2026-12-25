@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- What an application can have in its own dbProviders.xml: descriptions under names that the built-in list has
+     too. All of them are one driver here, because only the names matter to the tests. -->
+<objects xmlns='http://www.springframework.net'>
+
+    <import resource="assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriver.xml" />
+
+    <object id="Npgsql" parent="Own" singleton="false" />
+
+    <object id="Microsoft.Data.SqlClient" parent="Own" singleton="false" />
+
+    <alias name="Own" alias="MySql.Data" />
+
+</objects>

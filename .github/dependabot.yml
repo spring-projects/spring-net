@@ -41,6 +41,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.CodeDom"
         update-types: ["version-update:semver-major"]
+      # Tests only. 8.0 is the last line with a build that .NET Framework can use.
+      - dependency-name: "Npgsql"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

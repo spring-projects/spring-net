@@ -176,6 +176,18 @@ Changes (3.1 to 4.0)
    for the job store are not part of it yet. See src/Spring/Spring.Scheduling.Quartz4/README.md for the
    full list and for what to do if the job store has to take part in Spring transactions.
 
+15. On .NET Framework, Spring.Data.NHibernate5 now finds the IDbProvider of current database drivers, as it does
+   on modern .NET. Spring.Data's provider list has new entries that name no driver version: MicrosoftSqlServer
+   (Microsoft.Data.SqlClient), MySql.Data, Npgsql, SQLite and Firebird. Before, SessionFactoryUtils.GetDbProvider
+   returned null for these drivers unless their exact version was listed. Consequences for them:
+   - HibernateTemplate translates a database error by its code, for example into a
+     DataIntegrityViolationException, where it threw a HibernateSystemException.
+   - HibernateTransactionManager and HibernateTxScopeTransactionManager derive their DbProvider from the
+     session factory. Set AutodetectDbProvider to false to keep them from it.
+   If several definitions describe the driver, GetDbProvider returns the first one for its exact version, and
+   otherwise the last one that names no version. So a definition without a version in the application's own
+   dbProviders.xml now comes before such a built-in one.
+
 Changes (3.0.x to 3.1)
 ========================
 

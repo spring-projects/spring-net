@@ -18,6 +18,9 @@
   <ItemGroup>
     <PackageReference Include="FakeItEasy" />
     <PackageReference Include="FakeItEasy.Analyzer.CSharp" PrivateAssets="All" />
+    <PackageReference Include="FirebirdSql.Data.FirebirdClient" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="System.Data.SQLite.Core" />
     <PackageReference Include="System.Data.SqlClient" />
   </ItemGroup>
   <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
@@ -31,6 +34,8 @@
     <EmbeddedResource Include="Data\AutoDeclarativeTxTests.xml" />
     <EmbeddedResource Include="Data\Common\AdditionalProviders.xml" />
     <EmbeddedResource Include="Data\Common\DbProviderFactoryTests.xml" />
+    <EmbeddedResource Include="Data\Common\OwnDriver.xml" />
+    <EmbeddedResource Include="Data\Common\OwnDriverDescriptions.xml" />
     <EmbeddedResource Include="Transaction\Interceptor\MatchAlwaysTransactionAttributeSourceTests.xml" />
     <EmbeddedResource Include="Transaction\Config\TxNamespaceParserTests.xml" />
   </ItemGroup>
