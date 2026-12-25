@@ -190,7 +190,8 @@ Changes (3.1 to 4.0)
    dbProviders.xml now comes before such a built-in one.
 
 16. Errors of SQLite and Firebird are translated into other exceptions, with the providers named SQLite and Firebird
-   and, on modern .NET, their aliases System.Data.SQLite and FirebirdSql.Data.FirebirdClient (since 3.1.1):
+   and, on modern .NET, their aliases System.Data.SQLite and FirebirdSql.Data.FirebirdClient. On modern .NET, all but
+   the first are in 3.1.1 too:
    - SQLite, error 1 (a syntax error, an unknown table or column): BadSqlGrammarException, where it was a
      DataAccessResourceFailureException.
    - SQLite, error 19 (a violated constraint): DataIntegrityViolationException, where it was an
@@ -198,6 +199,9 @@ Changes (3.1 to 4.0)
    - SQLite, errors 10, 11, 13, 14 and 26 (the file can't be read, is damaged or full, or is no database):
      DataAccessResourceFailureException, where they were an UncategorizedAdoException.
    - Firebird: by the SQLSTATE of the error. Before, no error of a current driver was translated.
+
+17. A violated check constraint in Oracle (ORA-02290) is a DataIntegrityViolationException, as for the other
+   constraints, where it was an UncategorizedAdoException. This applies to all Oracle providers.
 
 Changes (3.0.x to 3.1)
 ========================

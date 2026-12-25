@@ -27,6 +27,7 @@ using Spring.Dao;
 using Spring.Data.Generic;
 using Spring.Data.Support;
 using Spring.Objects.Factory;
+using Spring.Objects.Factory.Config;
 using Spring.Threading;
 
 namespace Spring.Data.Common;
@@ -208,6 +209,27 @@ public class DbProviderFactoryTests
         DataAccessException translated = new ErrorCodeExceptionTranslator(provider).Translate("task", "sql", new Exception());
 
         Assert.That(translated, Is.TypeOf(expected));
+    }
+
+    /// <summary>
+    /// Creating the providers would need their drivers, so this reads the definitions.
+    /// </summary>
+    [Test]
+    public void EveryViolatedConstraintOfOracleIsTranslated()
+    {
+        IConfigurableListableObjectFactory factory = ((IConfigurableApplicationContext) DbProviderFactory.ApplicationContext).ObjectFactory;
+        string[] names = factory.GetObjectDefinitionNames().Where(name => name.StartsWith("Oracle", StringComparison.Ordinal)).ToArray();
+
+        Assert.That(names, Does.Contain("Oracle"));
+        foreach (string name in names)
+        {
+            ConstructorArgumentValues arguments = factory.GetObjectDefinition(name).ConstructorArgumentValues;
+            IObjectDefinition metadata = ((ObjectDefinitionHolder) arguments.GetNamedArgumentValue("dbMetaData").Value).ObjectDefinition;
+            string codes = (string) metadata.PropertyValues.GetPropertyValue("ErrorCodes.DataIntegrityViolationCodes").Value;
+
+            // not null, check, foreign key without its parent, foreign key with children
+            Assert.That(codes.Split(','), Is.SupersetOf(new[] { "1400", "2290", "2291", "2292" }), name);
+        }
     }
 
     [TestCase("selec 1", typeof(BadSqlGrammarException))]
