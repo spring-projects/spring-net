@@ -1,7 +1,0 @@
-.env
-.cache/
-node_modules/
-yarn-error.log
-public/
-.idea/
-.DS_Store

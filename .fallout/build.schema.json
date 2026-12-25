@@ -30,15 +30,11 @@
         "Compile",
         "CompileExamples",
         "CompileSolution",
-        "Docs",
-        "DocsReference",
-        "DocsSdk",
         "Pack",
         "PackBinaries",
         "Publish",
         "Restore",
-        "Test",
-        "Website"
+        "Test"
       ]
     },
     "Verbosity": {
