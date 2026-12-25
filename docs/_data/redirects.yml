@@ -414,6 +414,8 @@
 /docs/1.3.2/reference/html/web.html: /docs/3.x/web-framework/
 /docs/1.3.2/reference/html/webservices.html: /docs/3.x/web-services/
 /docs/1.3.2/reference/html/xsd-config.html: /docs/3.x/xml-schema-configuration/
+/docs/4.x/reference/custom-namespaces/: /docs/4.x/container/custom-namespaces/
+/docs/4.x/upgrade/async/: /docs/4.x/aspects/async/
 /documentation.html: /docs/4.x/
 /documentation/: /docs/4.x/
 /download.html: /docs/4.x/start/packages/

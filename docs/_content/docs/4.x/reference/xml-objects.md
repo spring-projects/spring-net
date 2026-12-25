@@ -21,7 +21,7 @@ These are the elements and attributes of the namespace `http://www.springframewo
 
 It contains:
 
-| Element | Attributes | |
+| Element | Attributes | Meaning |
 |---|---|---|
 | `<alias>` | `name`, `alias` | A second name for an object. If the object is missing, only the use of the alias fails |
 | `<description>` | | Text for people. Also allowed in an `<object>` |
@@ -32,7 +32,7 @@ It contains:
 
 The value `default` means: as the attribute of `<objects>` says.
 
-| Attribute | Default | |
+| Attribute | Default | Meaning |
 |---|---|---|
 | `abstract` | `false` | `true`: [only a template](../container/definition-inheritance.md) for others |
 | `autowire` | `default` | `no`, `byName`, `byType`, `constructor` or `autodetect`: [autowiring](../container/autowiring.md). `byName` and `byType` leave a property without a match as it is |
@@ -54,7 +54,7 @@ The value `default` means: as the attribute of `<objects>` says.
 
 ## Parts of an object
 
-| Element | Attributes | |
+| Element | Attributes | Meaning |
 |---|---|---|
 | `<constructor-arg>` | `name`, or `index` from 0, and `type`. `value`, `ref` or `expression` | An [argument](../container/injection.md). `type`, such as `int`, helps to choose among constructors, and is ignored with `name`. `name` with `index` is an error |
 | `<property>` | `name`. `value`, `ref` or `expression` | `Address.City` sets a property of a property |
@@ -70,7 +70,7 @@ If one element has several of `value`, `ref` and `expression`, the first in this
 
 One of these stands inside `<property>`, `<constructor-arg>`, `<entry>`, or a collection:
 
-| Element | Attributes | |
+| Element | Attributes | Meaning |
 |---|---|---|
 | `<value>` | `type` | Text. `type` is for a property of the type `object`. Only spaces become `""`, unless you write `xml:space="preserve"` |
 | `<ref>` | `object`, `local` or `parent` | Another object. `local`: in the same file, which the schema checks. `parent`: in the parent container. In a `<listener>`, `type` is a class with static events |

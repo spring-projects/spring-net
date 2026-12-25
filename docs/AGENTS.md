@@ -45,7 +45,7 @@ Never edit `_site`, `_api` or `_content/xsd`: they are build output.
 | Transactions | `[Transaction]` with `tx:attribute-driven`. Warn about async methods |
 | ADO.NET | The generic `AdoTemplate` with lambdas |
 | Scheduling | Spring.Scheduling.Quartz4, or plain Quartz.NET if the jobs need no Spring objects |
-| Generic Host, ASP.NET Core | The bridge class of `upgrade/to-modern-dotnet.md` |
+| Generic Host, ASP.NET Core | The container as a service of the host, as in `container/host.md` |
 
 ### Samples
 

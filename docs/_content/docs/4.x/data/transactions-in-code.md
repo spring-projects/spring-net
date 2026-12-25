@@ -55,7 +55,7 @@ transactions.Execute(status =>
 Set them before the first use, because all threads share them.
 
 :::danger[Not with async code]
-A lambda that returns a `Task` compiles, and the transaction commits before the task is done. Use a [`TransactionScope`](../upgrade/async.md) for async code.
+A lambda that returns a `Task` compiles, and the transaction commits before the task is done. Use a [`TransactionScope`](../aspects/async.md) for async code.
 :::
 
 ## Without a lambda

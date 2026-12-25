@@ -5,6 +5,10 @@ description: What each NuGet package of version 4 does, and where it runs.
 
 Start with `Spring.Core`. Add another package when you need what it does; each one brings the Spring.NET packages it depends on.
 
+:::caution[Until version 4 is released]
+NuGet installs 3.1. `Spring.Scheduling.Quartz4` doesn't exist there, and a container in code has no `context.Register`: the [quick start](quick-start.md) has the line to use instead.
+:::
+
 ## All packages of version 4
 
 | Package | For | .NET 10 | .NET 8, 9 | .NET Framework 4.7.2 |
@@ -25,7 +29,7 @@ Start with `Spring.Core`. Add another package when you need what it does; each o
 
 .NET 11 uses the builds for .NET 10. Microsoft ended its support for .NET 8 and 9 in November 2026.
 
-`Spring.Messaging` installs on modern .NET, but use it there only after your own tests: see [MSMQ](../upgrade/what-differs.md#msmq).
+`Spring.Messaging` installs on modern .NET, but [isn't tested there](../upgrade/what-differs.md#msmq). Treat it as a package for .NET Framework.
 
 ## What you add yourself
 
@@ -38,7 +42,7 @@ Spring.NET does not choose a driver for you. Some packages need one more:
 | `Spring.Messaging.Nms` | The client of your broker, such as `Apache.NMS.ActiveMQ` |
 | Any | A logging provider, such as `Microsoft.Extensions.Logging.Console` |
 
-[Database providers](../upgrade/what-differs.md#database-providers) lists the drivers and the names they have in the configuration. On .NET Framework, the older driver for SQL Server, `System.Data.SqlClient`, needs no package.
+[Connect to a database](../data/providers.md#names) lists the drivers and the names they have in the configuration. On .NET Framework, the older driver for SQL Server, `System.Data.SqlClient`, needs no package.
 
 ## Use one version
 

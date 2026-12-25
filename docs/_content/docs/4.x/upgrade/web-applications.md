@@ -34,7 +34,7 @@ Move the services into a library, and build it for both `net472` and `net10.0`. 
 
 ### 2. Write the new web layer in ASP.NET Core
 
-Let its own container create the controllers. Give it the service objects from Spring.NET, as shown in [Put the container into the Generic Host](to-modern-dotnet.md#put-the-container-into-the-generic-host). A controller then asks for a service in its constructor, and does not know where it comes from.
+Let its own container create the controllers. Give it the service objects from Spring.NET, as shown in [Use Spring.NET with the .NET Generic Host](../container/host.md#in-aspnet-core). A controller then asks for a service in its constructor, and does not know where it comes from.
 
 ### 3. Replace the features of Spring.Web
 
@@ -59,4 +59,4 @@ Both applications can run behind one address, with the new one passing on what i
 
 - **Scoped objects.** Spring.NET has no scope per request in ASP.NET Core. An object that keeps data of one user must be a scoped service of ASP.NET Core, not an object of the container.
 - **`HttpContext.Current`** does not exist. Service classes that read it need the value as a parameter.
-- **Async.** ASP.NET Core invites you to write async code from end to end. `[Transaction]` [does not support that](async.md).
+- **Async.** ASP.NET Core invites you to write async code from end to end. `[Transaction]` [does not support that](../aspects/async.md).

@@ -15,11 +15,10 @@
     - { label: From 3.x to 4.0, link: /docs/4.x/upgrade/3-to-4/ }
     - { label: Removed packages, link: /docs/4.x/upgrade/removed-packages/ }
     - { label: Binding redirects, link: /docs/4.x/upgrade/binding-redirects/ }
-    - { label: Logging, link: /docs/4.x/upgrade/logging/ }
+    - { label: From Common.Logging, link: /docs/4.x/upgrade/logging/ }
     - { label: To modern .NET, link: /docs/4.x/upgrade/to-modern-dotnet/ }
     - { label: What differs there, link: /docs/4.x/upgrade/what-differs/ }
     - { label: Web Forms and MVC 5, link: /docs/4.x/upgrade/web-applications/ }
-    - { label: Async methods, link: /docs/4.x/upgrade/async/ }
     - { label: From Quartz3 to Quartz4, link: /docs/4.x/upgrade/quartz-3-to-4/ }
     - { label: Test projects, link: /docs/4.x/upgrade/tests/ }
     - { label: From 2.x or older, link: /docs/4.x/upgrade/2-and-older/ }
@@ -38,6 +37,7 @@
     - { label: Read settings, link: /docs/4.x/container/settings/ }
     - { label: Share configuration, link: /docs/4.x/container/definition-inheritance/ }
     - { label: Extend the container, link: /docs/4.x/container/extend/ }
+    - { label: Your own XML namespace, link: /docs/4.x/container/custom-namespaces/ }
     - { label: Events, link: /docs/4.x/container/events/ }
     - { label: Localized messages, link: /docs/4.x/container/messages/ }
     - { label: Files and resources, link: /docs/4.x/container/resources/ }
@@ -51,6 +51,7 @@
     - { label: Add an aspect, link: /docs/4.x/aspects/ }
     - { label: Pointcuts, link: /docs/4.x/aspects/pointcuts/ }
     - { label: Advice types, link: /docs/4.x/aspects/advice/ }
+    - { label: Async methods, link: /docs/4.x/aspects/async/ }
     - { label: Automatic proxies, link: /docs/4.x/aspects/auto-proxy/ }
     - { label: How proxies work, link: /docs/4.x/aspects/proxies/ }
     - { label: Proxies by hand, link: /docs/4.x/aspects/proxy-factory/ }
@@ -63,15 +64,15 @@
   items:
     - { label: Set up data access, link: /docs/4.x/data/ }
     - { label: Connect to a database, link: /docs/4.x/data/providers/ }
+    - { label: Queries, link: /docs/4.x/data/queries/ }
+    - { label: Commands and procedures, link: /docs/4.x/data/commands/ }
+    - { label: DataTable and DataSet, link: /docs/4.x/data/datasets/ }
+    - { label: Database exceptions, link: /docs/4.x/data/exceptions/ }
     - { label: Declarative transactions, link: /docs/4.x/data/transactions/ }
     - { label: Transaction settings, link: /docs/4.x/data/transaction-settings/ }
     - { label: Transaction managers, link: /docs/4.x/data/transaction-managers/ }
     - { label: Transactions in code, link: /docs/4.x/data/transactions-in-code/ }
     - { label: Older configuration, link: /docs/4.x/data/older-transaction-configuration/ }
-    - { label: Queries, link: /docs/4.x/data/queries/ }
-    - { label: Commands and procedures, link: /docs/4.x/data/commands/ }
-    - { label: DataTable and DataSet, link: /docs/4.x/data/datasets/ }
-    - { label: Database exceptions, link: /docs/4.x/data/exceptions/ }
     - { label: NHibernate, link: /docs/4.x/data/nhibernate/ }
     - { label: HibernateTemplate, link: /docs/4.x/data/hibernate-template/ }
 - label: Messaging and scheduling
@@ -92,14 +93,14 @@
   items:
     - { label: The examples, link: /docs/4.x/guides/ }
     - { label: Movie finder, link: /docs/4.x/guides/movie-finder/ }
-    - { label: Application context, link: /docs/4.x/guides/application-context/ }
+    - { label: Messages and resources, link: /docs/4.x/guides/application-context/ }
     - { label: Event registry, link: /docs/4.x/guides/event-registry/ }
     - { label: From XML to code, link: /docs/4.x/guides/xml-to-code/ }
     - { label: Aspects step by step, link: /docs/4.x/guides/aspects-step-by-step/ }
+    - { label: A transfer in a transaction, link: /docs/4.x/guides/transactions/ }
     - { label: ADO.NET, link: /docs/4.x/guides/ado-net/ }
-    - { label: Transactions, link: /docs/4.x/guides/transactions/ }
     - { label: Messaging with NMS, link: /docs/4.x/guides/nms/ }
-    - { label: Quartz 3, link: /docs/4.x/guides/quartz/ }
+    - { label: Quartz 3 example, link: /docs/4.x/guides/quartz/ }
 - label: Reference
   items:
     - { label: Overview, link: /docs/4.x/reference/ }
@@ -108,7 +109,6 @@
     - { label: "XML: context, aop, tx, db", link: /docs/4.x/reference/xml-context-aop-tx/ }
     - { label: "XML: validation, nms", link: /docs/4.x/reference/xml-validation-nms/ }
     - { label: "XML: app.config", link: /docs/4.x/reference/xml-app-config/ }
-    - { label: Your own XML namespace, link: /docs/4.x/reference/custom-namespaces/ }
     - { label: Expression language, link: /docs/4.x/reference/expression-language/ }
     - { label: Expression collections, link: /docs/4.x/reference/expression-collections/ }
     - { label: Database providers, link: /docs/4.x/reference/providers/ }

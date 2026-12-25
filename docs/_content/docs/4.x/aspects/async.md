@@ -7,7 +7,7 @@ description: Why a transaction, retry or cache aspect does not work on an async 
 `[Transaction]` on a method that returns a `Task` commits when the method returns the `Task`: at the first `await` that has to wait, or at its end. No exception of the method rolls it back. There is no error and no warning.
 :::
 
-This is the same in 3.x and 4.0. It is worth a search before you upgrade, because more code becomes async on modern .NET.
+Every aspect has this limit, in every version. Search your code before you move to modern .NET, because more of it becomes async there.
 
 ## What happens
 
@@ -102,9 +102,9 @@ public async Task Save(Task bankAnswer)
 This scope runs at the isolation level `Serializable`, and `[Transaction]` at `ReadCommitted`. Pass `TransactionOptions` to the constructor to keep `ReadCommitted`, which locks less.
 
 :::caution[One connection at a time]
-Each call of `AdoTemplate` opens a connection. Two that are open together need a [distributed transaction](what-differs.md#distributed-transactions).
+Each call of `AdoTemplate` opens a connection. Two that are open together need a [distributed transaction](../data/transaction-managers.md#distributed-transactions).
 :::
 
 ## Values that belong to a thread
 
-`LogicalThreadContext` keeps its values for the current thread. After an `await`, the code may continue on another thread, and the values are gone. [What differs on modern .NET](what-differs.md#ambient-state) has a switch for that. The switch does not repair `[Transaction]`.
+What you store in `LogicalThreadContext` can be gone after an `await` as well. [Keep a value for the thread](../reference/utilities.md#keep-a-value-for-the-thread) has a switch for your own values. It doesn't repair `[Transaction]`.

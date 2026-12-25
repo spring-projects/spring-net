@@ -39,7 +39,7 @@ Inside a rule stands what to do. In a group, write it before the nested rules:
 
 [Receive messages](../integration/receive-messages.md) shows how to use it. A `<nms:listener-container>` holds the settings of the `<nms:listener>` elements in it:
 
-| Attribute of the container | Default | |
+| Attribute of the container | Default | Meaning |
 |---|---|---|
 | `acknowledge` | `auto` | Or `client`, `dups-ok`, `transacted` |
 | `auto-startup` | `true` | Starts with the container of Spring.NET |
@@ -56,7 +56,7 @@ Inside a rule stands what to do. In a group, write it before the nested rules:
 | `message-converter` | | [Converts](../integration/message-converters.md) the messages |
 | `recovery-interval` | `5s` | The pause between two tries |
 
-| Attribute of the listener | Default | |
+| Attribute of the listener | Default | Meaning |
 |---|---|---|
 | **`destination`** | | The name of the queue or topic |
 | **`ref`** | | The object that gets the messages |

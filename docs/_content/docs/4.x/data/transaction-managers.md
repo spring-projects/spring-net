@@ -70,8 +70,10 @@ As soon as a second connection takes part, .NET needs the coordinator of Windows
 | | What happens |
 |---|---|
 | .NET Framework | It is used if it runs and allows access |
-| Modern .NET on Windows | The same, if the program allows it once, at its start: `TransactionManager.ImplicitDistributedTransactions = true`. Otherwise a `NotSupportedException`; from `AdoTemplate`, it is inside a `CannotGetAdoConnectionException` |
+| Modern .NET on Windows | The same, if the program allows it once, at its start: `System.Transactions.TransactionManager.ImplicitDistributedTransactions = true`. Otherwise a `NotSupportedException`; from `AdoTemplate`, it is inside a `CannotGetAdoConnectionException` |
 | Modern .NET elsewhere | Not possible |
+
+Spring.NET doesn't set this for you, and isn't tested with it.
 
 Often nobody wanted it: two connection strings that differ a little are two connections. EF Core 10 adds an application name to its connection string. Set `Application Name` yourself, and it stays the same.
 

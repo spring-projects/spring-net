@@ -33,6 +33,7 @@ NHibernate, Quartz.NET and ASP.NET MVC have upgrade guides of their own. Read th
 | Since | Change |
 |---|---|
 | 2.0 | Parameters of Oracle's ODP.NET are bound by name |
+| 3.0 | The `<spring>` section in the `Web.config` of a subfolder is ignored, without an error. [List its files in the root](../net-framework/web-forms.md#when-it-fails) |
 | 3.0.3 | [Logging](logging.md) goes to `Microsoft.Extensions.Logging` |
 | 3.1.1 | `Spring.Web.Mvc5` requires `Newtonsoft.Json` 13.0.1. If your application had an older version, it needs a [binding redirect](binding-redirects.md) |
 | 3.1.1 | `Spring.Aop` no longer brings `Antlr3.Runtime`. If your code uses that package, reference it yourself |

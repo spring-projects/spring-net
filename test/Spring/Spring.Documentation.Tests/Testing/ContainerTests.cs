@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using Shop.Tests;
 using Spring.Context;
+using Spring.Context.Attributes;
 using Spring.Context.Support;
 using Spring.Core;
 using Spring.Core.IO;
@@ -67,6 +68,14 @@ public class NoOrders : IOrderRepository
     public IReadOnlyList<string> OpenOrders() => [];
 }
 
+#region testing-replace-code
+[Configuration]
+public class TestConfiguration : ShopConfiguration
+{
+    public override IOrderRepository OrderRepository() => new NoOrders();
+}
+#endregion
+
 [TestFixture]
 public class ReplacedObjectTests : AbstractDependencyInjectionSpringContextTests
 {
@@ -79,6 +88,20 @@ public class ReplacedObjectTests : AbstractDependencyInjectionSpringContextTests
 
     [Test]
     public void ReportsNothing() => Assert.That(Orders.Report(), Is.EqualTo("Open orders: "));
+}
+
+public class ReplacedInCodeTests
+{
+    [Test]
+    public void ReportsNothing()
+    {
+        using var context = new CodeConfigApplicationContext();
+        context.Register<TestConfiguration>();
+        context.Refresh();
+
+        Assert.That(context.GetObject<OrderService>().Report(), Is.EqualTo("Open orders: "));
+        Assert.That(context.GetObjectNamesForType(typeof(IOrderRepository)), Has.Count.EqualTo(1));
+    }
 }
 
 #region testing-cleanup
@@ -168,6 +191,14 @@ public class BaseClassTests
         Assert.That(fixture.Orders, Is.Not.Null);
         Assert.That((fixture.Text, fixture.Number, fixture.Flag), Is.EqualTo(((string) null, 3, true)));
     }
+
+    #region testing-container-starts
+    [Test]
+    public void ContainerStarts()
+    {
+        using var context = new XmlApplicationContext("file://~/objects.xml");
+    }
+    #endregion
 
     [TestCase("", true)]
     [TestCase("singleton='false'", false)]

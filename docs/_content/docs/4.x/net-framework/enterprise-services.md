@@ -30,4 +30,4 @@ Methods with [`[Transaction]`](../data/transactions.md) then run in it.
 
 ## The way out
 
-Modern .NET has no Enterprise Services. Change the type to `TxScopeTransactionManager`, and read what [distributed transactions](../upgrade/what-differs.md#distributed-transactions) need there.
+Modern .NET has no Enterprise Services. Change the type to `TxScopeTransactionManager`, and read what [distributed transactions](../data/transaction-managers.md#distributed-transactions) need there.

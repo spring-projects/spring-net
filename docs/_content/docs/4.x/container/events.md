@@ -126,3 +126,17 @@ context.Subscribe(bookkeeping, typeof(Payments));
 <!-- endsnippet -->
 
 `Subscribe` connects only to objects that were passed to `PublishEvents` before. The container keeps those alive, so use this for singletons. `Unsubscribe` ends it. [Event registry](../guides/event-registry.md) shows a complete example.
+
+In XML, the object that listens names the event and the object that raises it. No code calls `Subscribe` then:
+
+<!-- snippet: events-listener-xml title="objects.xml" {4-6} -->
+```xml title="objects.xml" {4-6}
+<object id="payments" type="Shop.Events.Payments, Shop" />
+
+<object id="bookkeeping" type="Shop.Events.Bookkeeping, Shop">
+  <listener event="Received" method="Book">
+    <ref object="payments" />
+  </listener>
+</object>
+```
+<!-- endsnippet -->

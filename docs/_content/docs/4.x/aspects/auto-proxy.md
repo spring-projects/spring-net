@@ -96,6 +96,70 @@ public virtual DefaultPointcutAdvisor Outer() => new(new NoteInterceptor("outer"
 
 In XML, `<aop:advisor>` has the attribute `order`. An advisor without an order comes last. In `InterceptorNames`, the first name is outermost.
 
+## Transactions and other aspects
+
+A retry belongs outside of a [transaction](../data/transactions.md): each attempt then has one of its own, and what a failed attempt wrote is rolled back. The advisor of the transactions has no order, so any `Order` puts the retry outside:
+
+::::tabs[Configuration]
+
+:::tab[Code]
+
+Let the `DefaultAdvisorAutoProxyCreator` apply the transactions too: define their advisor [without XML](../data/transactions.md#without-xml). Then add the retry:
+
+<!-- snippet: auto-proxy-retry-transaction title="ShopConfiguration.cs" {9-10} -->
+```csharp title="ShopConfiguration.cs" {9-10}
+[ObjectDef]
+public virtual RetryAdvice Retry() => new()
+{
+    RetryExpression = "on exception name TimeoutException retry 3x delay 100ms"
+};
+
+// Outside of the transaction, whose advisor has no order.
+[ObjectDef]
+public virtual DefaultPointcutAdvisor RetryAdvisor()
+    => new(new AttributeMatchMethodPointcut(typeof(TransactionAttribute)), Retry()) { Order = 1 };
+```
+<!-- endsnippet -->
+
+:::
+
+:::tab[XML]
+
+`<aop:config>` and `<tx:attribute-driven>` use the same creator, so the order counts between them:
+
+<!-- snippet: auto-proxy-retry-transaction-xml title="objects.xml" {15} -->
+```xml title="objects.xml" {15}
+<objects xmlns="http://www.springframework.net"
+         xmlns:aop="http://www.springframework.net/aop"
+         xmlns:tx="http://www.springframework.net/tx">
+
+  <object id="retry" type="Spring.Aspects.RetryAdvice, Spring.Aop">
+    <property name="RetryExpression" value="on exception name TimeoutException retry 3x delay 100ms" />
+  </object>
+
+  <object id="transactional" type="Spring.Aop.Support.AttributeMatchMethodPointcut, Spring.Aop">
+    <property name="Attribute" value="Spring.Transaction.Interceptor.TransactionAttribute, Spring.Data" />
+  </object>
+
+  <!-- Outside of the transaction, which has no order. -->
+  <aop:config>
+    <aop:advisor pointcut-ref="transactional" advice-ref="retry" order="1" />
+  </aop:config>
+
+  <tx:attribute-driven transaction-manager="transactionManager" />
+
+</objects>
+```
+<!-- endsnippet -->
+
+:::
+
+::::
+
+:::danger[Don't put another creator beside `<tx:attribute-driven>`]
+This element has a creator of its own. With a `DefaultAdvisorAutoProxyCreator` beside it, the object gets two proxies, and `Order` doesn't count between them. The retry can then run inside of the transaction, which commits what the failed attempts wrote. There is no error.
+:::
+
 ## Limits
 
 - **An interceptor must not need an object that it applies to.** What happens depends on the creator:

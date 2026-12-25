@@ -29,7 +29,17 @@ LogicalThreadContext.FreeNamedDataSlot("shop.user");
 ```
 <!-- endsnippet -->
 
-[`LogicalThreadContext`](api:Spring.Threading.LogicalThreadContext) is where Spring.NET keeps the current transaction. A value stays on its thread and is lost after an `await`. In new code, use [`AsyncLocal<T>`](https://learn.microsoft.com/dotnet/api/system.threading.asynclocal-1). [What differs on modern .NET](../upgrade/what-differs.md#ambient-state) has a switch that changes this.
+[`LogicalThreadContext`](api:Spring.Threading.LogicalThreadContext) is where Spring.NET keeps the current transaction. A value stays on its thread: the code after an `await` can run on another one, and finds nothing. In new code, use [`AsyncLocal<T>`](https://learn.microsoft.com/dotnet/api/system.threading.asynclocal-1).
+
+If your code keeps values here already, one line at the start of the program makes them follow the `await`:
+
+```csharp title="Program.cs"
+Spring.Threading.ThreadStaticStorage.UseAsyncLocal = true;
+```
+
+- On .NET Framework, call `LogicalThreadContext.SetStorage(new ThreadStaticStorage())` too. Not in a web application: `Spring.Web` sets a storage of its own.
+- The values also flow into tasks that you start and don't wait for. Test the setting with your application.
+- It doesn't make `[Transaction]` work on [async methods](../aspects/async.md).
 
 ## Share a few objects
 

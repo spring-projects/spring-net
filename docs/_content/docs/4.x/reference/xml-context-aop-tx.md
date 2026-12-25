@@ -19,14 +19,14 @@ Each of these namespaces is a short form for object definitions. Declare the one
 
 ## context
 
-| Element | |
+| Element | Meaning |
 |---|---|
 | `<context:attribute-config/>` | Switches on `[Autowired]`, `[Value]`, `[PostConstruct]` and [others](attributes.md) for the objects of the container |
 | `<context:component-scan>` | [Finds classes](../container/scanning.md) with `[Component]` and `[Configuration]` |
 
 `<context:component-scan>` has these attributes:
 
-| Attribute | Default | |
+| Attribute | Default | Meaning |
 |---|---|---|
 | **`base-assemblies`** | | Beginnings of assembly names, separated by commas without spaces. `""` scans all |
 | `attribute-config` | `true` | Also does what `<context:attribute-config/>` does |
@@ -49,27 +49,27 @@ The scan also follows `default-lazy-init` and `default-autowire` of its file.
 
 `<aop:config>` contains `<aop:advisor>` elements, and creates proxies for the objects they apply to:
 
-| Element | Attribute | Default | |
+| Element | Attribute | Default | Meaning |
 |---|---|---|---|
 | `<aop:config>` | `proxy-target-type` | `false` | `true`: the proxy [derives from the class](../aspects/proxies.md) |
 | `<aop:advisor>` | **`advice-ref`** | | The advice |
-| | **`pointcut-ref`** | | The [pointcut](../aspects/pointcuts.md). The schema doesn't require it, but the start fails without it |
-| | `order` | the highest number | The lowest runs first |
-| | `id` | | The name of the advisor |
+| `<aop:advisor>` | **`pointcut-ref`** | | The [pointcut](../aspects/pointcuts.md). The schema doesn't require it, but the start fails without it |
+| `<aop:advisor>` | `order` | the highest number | [The lowest is outermost](../aspects/auto-proxy.md#order) |
+| `<aop:advisor>` | `id` | | The name of the advisor |
 
 ## tx
 
-| Element | Attribute | Default | |
+| Element | Attribute | Default | Meaning |
 |---|---|---|---|
 | `<tx:attribute-driven>` | `transaction-manager` | `transactionManager` | Switches on [`[Transaction]`](../data/transactions.md) |
-| | `proxy-target-type` | `false` | As above |
-| | `order` | the highest number | As above |
+| `<tx:attribute-driven>` | `proxy-target-type` | `false` | `true`: the proxy [derives from the class](../aspects/proxies.md) |
+| `<tx:attribute-driven>` | `order` | the highest number | [The lowest is outermost](../aspects/auto-proxy.md#order) |
 | `<tx:advice>` | **`id`** | | An advice with [rules by method name](../data/transactions.md), for `advice-ref`. The schema doesn't require the `id`, but the start fails without it |
-| | `transaction-manager` | `transactionManager` | |
+| `<tx:advice>` | `transaction-manager` | `transactionManager` | The name of the transaction manager |
 
 `<tx:advice>` contains `<tx:attributes>` with a `<tx:method>` for each rule. Without `<tx:attributes>`, it reads `[Transaction]`. [Propagation, isolation and rollback rules](../data/transaction-settings.md) explains the values:
 
-| Attribute of `<tx:method>` | Default | |
+| Attribute of `<tx:method>` | Default | Meaning |
 |---|---|---|
 | **`name`** | | The method. `*` at the start or the end |
 | `isolation` | `ReadCommitted` | Or `Chaos`, `ReadUncommitted`, `RepeatableRead`, `Serializable`, `Snapshot`, `Unspecified` |
@@ -83,11 +83,11 @@ The case of the values matters.
 
 ## db
 
-| Element | Attribute | |
+| Element | Attribute | Meaning |
 |---|---|---|
 | `<db:provider>` | **`id`** | The name of the object |
-| | **`provider`** | A [provider name](providers.md). The editor suggests only some of them |
-| | **`connectionString`** | Can be a [setting](../container/settings.md): `${shop.connectionString}` |
+| `<db:provider>` | **`provider`** | A [provider name](providers.md). The editor suggests only some of them |
+| `<db:provider>` | **`connectionString`** | Can be a [setting](../container/settings.md): `${shop.connectionString}` |
 | `<db:additionalProviders>` | **`resource`** | A file with [providers of your own](../data/providers.md) |
 
 :::danger[Write `/database`, not `/db`]

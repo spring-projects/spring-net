@@ -37,7 +37,7 @@ public class OrderService(AdoTemplate ado) : IOrderService
 When the product is out of stock, the second statement fails, and the order disappears too. The caller gets the exception.
 
 :::danger[Not on async methods]
-On a method that returns a `Task`, the transaction commits at the first `await` that has to wait, and no later failure rolls it back. There is no warning. [Spring aspects and async methods](../upgrade/async.md) shows what to do instead.
+On a method that returns a `Task`, the transaction commits at the first `await` that has to wait, and no later failure rolls it back. There is no warning. [Spring aspects and async methods](../aspects/async.md) shows what to do instead.
 :::
 
 ## Switch it on
@@ -83,7 +83,7 @@ public class ShopConfiguration
 ```
 <!-- endsnippet -->
 
-No attribute switches transactions on, so the class imports a small XML file. It is in the folder `Data` of the project, and [the build copies it](../start/quick-start.md):
+No attribute switches transactions on, so the class imports a small XML file. [Three more methods](#without-xml) do it without one. The file is in the folder `Data` of the project, and [the build copies it](../start/quick-start.md):
 
 <!-- snippet: transactions-aspect title="transaction-aspect.xml" -->
 ```xml title="transaction-aspect.xml"
@@ -218,4 +218,8 @@ public virtual TransactionAttributeSourceAdvisor TransactionAdvisor() => new(Tra
 ```
 <!-- endsnippet -->
 
-Keep them in the class that has the transaction manager. `AutoProxy()` makes the container create this class early, before it can inject anything into it, so don't use `[Autowired]` in the same class.
+Keep them in the class that has the transaction manager. `AutoProxy()` makes the container create this class early, before it can inject anything into it, so don't use `[Autowired]` in the same class. With [NHibernate](nhibernate.md), that class needs `[Autowired]`: keep `[ImportResource]` with `<tx:attribute-driven>` there.
+
+## With other aspects
+
+A retry has to be outside of the transaction, so that each attempt has one of its own. [Transactions and other aspects](../aspects/auto-proxy.md#transactions-and-other-aspects) shows how.

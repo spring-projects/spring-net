@@ -114,7 +114,7 @@ public class DoneInterceptor : IMethodInterceptor
 
 The callback runs when the task fails, too. Look at its parameter to tell the difference. A `ValueTask` is not a `Task`, so this interceptor treats it as done.
 
-What the built-in aspects do is in [Spring aspects and async methods](../upgrade/async.md).
+What the built-in aspects do is in [Spring aspects and async methods](async.md).
 
 ## State and dependencies
 

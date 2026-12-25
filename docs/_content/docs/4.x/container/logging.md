@@ -18,15 +18,22 @@ Spring.LogManager.LoggerFactory = loggers;
 
 `AddConsole` is in the package `Microsoft.Extensions.Logging.Console`. Any other provider for `Microsoft.Extensions.Logging` works, too, such as Serilog or NLog.
 
-In a [Generic Host](host.md), take the `ILoggerFactory` of the host.
+Two kinds of application have a place for it:
 
-:::caution[The order matters]
-Many classes get their logger once per process. If you set the factory after the first container, they stay silent.
+- In a [Generic Host](host.md), take the `ILoggerFactory` of the host.
+- In a web application on .NET Framework, set it in the static constructor of the class in `Global.asax.cs`. That always runs before the container starts.
+
+:::caution[Order and lifetime]
+- Many classes get their logger once per process. If you set the factory after the first container, they stay silent.
+- Don't dispose the factory while a container can still be created. A container that is made after that fails with an `ObjectDisposedException`. A host disposes its factory at the end, so in tests that build several hosts, set `LogManager.LoggerFactory` to `null` after each.
 :::
 
 ## Choose the level
 
-The category is the full name of the class, so a filter for `Spring` covers the whole container.
+The category is the full name of the class, so a filter for `Spring` covers the whole container. Two aspects write elsewhere, and need a filter of their own:
+
+- The `log` rules of [`ExceptionHandlerAdvice`](../aspects/retry-and-exceptions.md#translate-exceptions) use the category `LogExceptionHandler`, or the one you set as `LogName`. Their level is `Trace`, unless you set `LogLevel`.
+- [`SimpleLoggingAdvice`](../aspects/logging-and-validation.md) with `useDynamicLogger` uses the class of your object.
 
 | Level | You see |
 |---|---|

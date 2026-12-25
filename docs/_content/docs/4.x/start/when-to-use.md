@@ -17,7 +17,7 @@ Spring.NET is worth it when you need what it has beside the container.
 | Objects described in XML that can change without a build | Spring.NET |
 | Transactions or other behaviour declared by attribute, on plain classes | Spring.NET |
 | NHibernate or ADO.NET with declared transactions | Spring.NET |
-| Database code that is `async` from end to end | Not Spring.NET: its transaction aspect [does not support async methods](../upgrade/async.md) |
+| Database code that is `async` from end to end | Not Spring.NET: its transaction aspect [does not support async methods](../aspects/async.md) |
 | Native AOT or trimming | Not Spring.NET: it creates types and proxies at run time |
 
 ## What each one has
@@ -27,7 +27,7 @@ Spring.NET is worth it when you need what it has beside the container.
 | Constructor injection | Yes | Yes |
 | Property injection | No | Yes |
 | Description of objects | C# | C#, attributes, XML |
-| Lifetimes | Singleton, scoped, transient | Singleton, prototype; request, session and application in Web Forms |
+| Lifetimes | Singleton, scoped, transient | Singleton, prototype; request, session and application in ASP.NET on .NET Framework |
 | Proxies and aspects | No | Yes |
 | Declared transactions | No | Yes |
 | Expressions in configuration | No | Yes |
@@ -36,7 +36,7 @@ Spring.NET is worth it when you need what it has beside the container.
 
 ## Use both
 
-They work side by side. In ASP.NET Core or a worker service, let the container of .NET run the application, and register the objects of Spring.NET that it needs. That takes about ten lines, and no extra package: see [Put the container into the Generic Host](../upgrade/to-modern-dotnet.md#put-the-container-into-the-generic-host).
+They work side by side. In ASP.NET Core or a worker service, let the container of .NET run the application, and register the objects of Spring.NET that it needs. That takes about ten lines, and no extra package: see [Use Spring.NET with the .NET Generic Host](../container/host.md).
 
 This is also a way to leave Spring.NET step by step: move one object at a time from its configuration to the other.
 

@@ -97,4 +97,4 @@ var book = context.GetObject<Product>("book");
 ```
 <!-- endsnippet -->
 
-The registration holds for the whole process. In `app.config`, [`parsers`](xml-app-config.md) does the same.
+The registration holds for the whole process. In `app.config`, [`parsers`](../reference/xml-app-config.md) does the same.

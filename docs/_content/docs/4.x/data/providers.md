@@ -28,6 +28,8 @@ public class DatabaseConfiguration
 ```
 <!-- endsnippet -->
 
+`AdoTemplate` is the one in the namespace `Spring.Data.Generic`. `DbProviderFactory` is in `Spring.Data.Common`; .NET has a class with the same name in `System.Data.Common`.
+
 :::
 
 :::tab[XML]
@@ -126,7 +128,7 @@ MultiDelegatingDbProvider.CurrentDbProviderName = "south";
 
 - Choose before the transaction starts. It keeps its connection.
 - An unknown name uses `DefaultDbProvider`. Without a default, it throws `InvalidDataAccessApiUsageException`.
-- The choice belongs to the current thread and can be lost after an `await`. See [ambient state](../upgrade/what-differs.md#ambient-state).
+- The choice belongs to the current thread and can be lost after an `await`. See [LogicalThreadContext](../reference/utilities.md#keep-a-value-for-the-thread).
 
 ## Another driver
 

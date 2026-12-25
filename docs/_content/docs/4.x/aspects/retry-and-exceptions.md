@@ -3,11 +3,11 @@ title: Retry and translate exceptions
 description: Call a method again when it fails, and turn its exceptions into others, with rules in one line of text.
 ---
 
-[`RetryAdvice`](api:Spring.Aspects.RetryAdvice) calls a method again when it throws a certain exception. [`ExceptionHandlerAdvice`](api:Spring.Aspects.Exceptions.ExceptionHandlerAdvice) logs or replaces exceptions. Both take rules as text, and neither works on [async methods](../upgrade/async.md).
+[`RetryAdvice`](api:Spring.Aspects.RetryAdvice) calls a method again when it throws a certain exception. [`ExceptionHandlerAdvice`](api:Spring.Aspects.Exceptions.ExceptionHandlerAdvice) logs or replaces exceptions. Both take rules as text, and neither works on [async methods](async.md).
 
 ## Retry
 
-Retry only what can be done twice: after a timeout, you don't know whether the payment went through.
+Retry only what can be done twice: after a timeout, you don't know whether the payment went through. A method with `[Transaction]` needs the retry [outside of the transaction](auto-proxy.md#transactions-and-other-aspects).
 
 ::::tabs[Configuration]
 
@@ -74,9 +74,9 @@ public class RetryConfiguration
 | Part of the rule | Forms |
 |---|---|
 | Which exceptions | `on exception name TimeoutException,IOException` |
-| | `on exception (#e is T(System.IO.IOException))` |
+| Which exceptions | `on exception (#e is T(System.IO.IOException))` |
 | How long to wait | `delay 100ms`, `delay 2s` |
-| | `rate (2 * #n)`: seconds, `#n` is the number of the failure |
+| How long to wait | `rate (2 * #n)`: seconds, `#n` is the number of the failure |
 
 :::caution[How names match]
 - Write class names without the namespace, and no space after the comma. Otherwise that name never matches.
@@ -129,7 +129,7 @@ In `InterceptorNames`, the outer advice comes first: the translation sees only w
 | `return -1` | The value, which must have the type of the method |
 | `swallow` | `null`, `0` or `false` |
 
-Apart from `log`, the first rule that matches ends the search. Texts are [expressions](../container/expressions.md) and know `#e`, `#method`, `#args` and `#target`. Without the dictionary entry, `log` writes at the level `Trace`.
+Apart from `log`, the first rule that matches ends the search. Texts are [expressions](../container/expressions.md) and know `#e`, `#method`, `#args` and `#target`. Without the dictionary entry, `log` writes to the category `LogExceptionHandler` at the level `Trace`.
 
 :::danger[A mistake in an action hides the exception]
 If `wrap`, `replace` or `translate` fails, only a warning is logged. The method returns `null` as if nothing had happened, or throws a `NullReferenceException` if it returns a value type. So test each rule, and check:
