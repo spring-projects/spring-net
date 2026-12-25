@@ -151,6 +151,24 @@ public sealed class ExclusiveValidatorGroupTests
     }
 
     [Test]
+    public void ExactlyOneValidatorMayReturnTrue([Values(1, 2, 3, 4, 5)] int count, [Values] bool fastValidate)
+    {
+        ExclusiveValidatorGroup vg = new ExclusiveValidatorGroup { FastValidate = fastValidate };
+        vg.Actions.Add(new ErrorMessageAction("exclusiveError", "exclusiveErrors"));
+        for (int i = 0; i < count; i++)
+        {
+            vg.Validators.Add(new TrueValidator());
+        }
+
+        IValidationErrors errors = new ValidationErrors();
+        bool valid = vg.Validate(new object(), errors);
+
+        Assert.That(valid, Is.EqualTo(count == 1));
+        Assert.That(errors.GetErrors("exclusiveErrors").Count, Is.EqualTo(count == 1 ? 0 : 1));
+        Assert.That(vg.Validators.Cast<BaseTestValidator>().Count(x => x.WasCalled), Is.EqualTo(fastValidate ? Math.Min(count, 2) : count));
+    }
+
+    [Test]
     public void WhenGroupIsNotValidatedBecauseWhenExpressionReturnsFalse()
     {
         ExclusiveValidatorGroup vg = new ExclusiveValidatorGroup("false");

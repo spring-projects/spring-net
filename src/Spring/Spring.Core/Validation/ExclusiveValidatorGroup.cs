@@ -28,7 +28,7 @@ namespace Spring.Validation;
 /// <p>
 /// <c>ValidationErrors</c> property will return a union of all validation error messages
 /// for the contained validators, but only if this validator is not valid (meaning, when none
-/// of the contained validators are valid).
+/// or several of the contained validators are valid).
 /// </p>
 /// <p>
 /// By default, this validator group uses <c><see cref="BaseValidatorGroup.FastValidate"/> == true</c> semantics.
@@ -76,24 +76,21 @@ public class ExclusiveValidatorGroup : BaseValidatorGroup
     protected override bool ValidateGroup(IDictionary<string, object> contextParams, IValidationErrors errors, object validationContext)
     {
         ValidationErrors tmpErrors = new ValidationErrors();
-        bool valid = false;
+        int validCount = 0;
         foreach (IValidator validator in Validators)
         {
-            bool tmpValid = validator.Validate(validationContext, contextParams, tmpErrors);
-            if (valid && tmpValid)
+            if (validator.Validate(validationContext, contextParams, tmpErrors))
             {
-                valid = false;
-                if (this.FastValidate)
-                {
-                    break;
-                }
+                validCount++;
             }
-            else if (tmpValid)
+
+            if (validCount > 1 && FastValidate)
             {
-                valid = true;
+                break;
             }
         }
 
+        bool valid = validCount == 1;
         if (!valid)
         {
             errors.MergeErrors(tmpErrors);

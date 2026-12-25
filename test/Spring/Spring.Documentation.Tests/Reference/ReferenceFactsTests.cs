@@ -398,7 +398,7 @@ namespace Shop.Tests
         [TestCase("<v:any>" + Skipped + Fail + "</v:any>", true)]
         [TestCase("<v:exclusive>" + Skipped + Pass + "</v:exclusive>", false)]
         [TestCase("<v:exclusive>" + Pass + Pass + Pass + "</v:exclusive>", false)]
-        [TestCase("<v:exclusive fast-validate='false'>" + Pass + Pass + Pass + "</v:exclusive>", true)]
+        [TestCase("<v:exclusive fast-validate='false'>" + Pass + Pass + Pass + "</v:exclusive>", false)]
         [TestCase("<v:regex test=\"''\"/>", true)]
         [TestCase("<v:regex test=\"'a'\"/>", false)]
         [TestCase("<v:regex test=\"'ab'\" expression='a'/>", false)]

@@ -239,6 +239,10 @@ Changes (3.1 to 4.0)
      subscription had no name before. The broker keeps messages for a durable subscription: remove the ones
      that you don't use any more there.
 
+24. An ExclusiveValidatorGroup (<v:exclusive>) with FastValidate set to false is valid only if exactly one of its
+   validators is. It was also valid with three of them, or any other odd number. With the default true, nothing
+   changes.
+
 Changes (3.0.x to 3.1)
 ========================
 
