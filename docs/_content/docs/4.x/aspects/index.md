@@ -165,4 +165,4 @@ No open orders
 | Try again, or translate exceptions | [`RetryAdvice`, `ExceptionHandlerAdvice`](retry-and-exceptions.md) |
 | Log calls, check arguments | [`SimpleLoggingAdvice`, `[Validated]`](logging-and-validation.md) |
 
-[Aspects step by step](../../3.x/aop-quickstart.md) builds a larger example.
+[Aspects step by step](../guides/aspects-step-by-step.md) builds a larger example.

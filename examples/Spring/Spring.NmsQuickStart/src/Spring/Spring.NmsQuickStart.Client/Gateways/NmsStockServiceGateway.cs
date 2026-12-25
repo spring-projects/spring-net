@@ -18,14 +18,16 @@ namespace Spring.NmsQuickStart.Client.Gateways
             set { defaultReplyToQueue = value; }
         }
 
+        #region nms-send
         public void Send(TradeRequest tradeRequest)
-        {            
+        {
             NmsTemplate.ConvertAndSendWithDelegate(tradeRequest, delegate(IMessage message)
-                                                                     {
-                                                                         message.NMSReplyTo = defaultReplyToQueue;
-                                                                         message.NMSCorrelationID = Guid.NewGuid().ToString();
-                                                                         return message;
-                                                                     });
+            {
+                message.NMSReplyTo = defaultReplyToQueue;
+                message.NMSCorrelationID = Guid.NewGuid().ToString();
+                return message;
+            });
         }        
+        #endregion
     }
 }

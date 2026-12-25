@@ -88,6 +88,18 @@
     - { label: Test with the container, link: /docs/4.x/testing/ }
     - { label: Roll back a test, link: /docs/4.x/testing/transactions/ }
     - { label: Without the container, link: /docs/4.x/testing/unit-tests/ }
+- label: Guides
+  items:
+    - { label: The examples, link: /docs/4.x/guides/ }
+    - { label: Movie finder, link: /docs/4.x/guides/movie-finder/ }
+    - { label: Application context, link: /docs/4.x/guides/application-context/ }
+    - { label: Event registry, link: /docs/4.x/guides/event-registry/ }
+    - { label: From XML to code, link: /docs/4.x/guides/xml-to-code/ }
+    - { label: Aspects step by step, link: /docs/4.x/guides/aspects-step-by-step/ }
+    - { label: ADO.NET, link: /docs/4.x/guides/ado-net/ }
+    - { label: Transactions, link: /docs/4.x/guides/transactions/ }
+    - { label: Messaging with NMS, link: /docs/4.x/guides/nms/ }
+    - { label: Quartz 3, link: /docs/4.x/guides/quartz/ }
 - label: Reference
   items:
     - { label: Overview, link: /docs/4.x/reference/ }

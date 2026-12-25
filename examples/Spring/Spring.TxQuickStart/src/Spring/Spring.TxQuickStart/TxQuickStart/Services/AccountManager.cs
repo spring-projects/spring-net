@@ -28,12 +28,13 @@ namespace Spring.TxQuickStart.Services
         }
 
 
-        // The following rollback rule will result in commiting of only work done
-        // by the CreateCreate DAO method.  The exception is still propagated out to the
+        // The following rollback rule commits only the work done
+        // by the CreateCredit DAO method.  The exception is still propagated out to the
         // calling code.
 
         // [Transaction(NoRollbackFor = new Type[] { typeof(ArithmeticException) })]
 
+        #region transactions-guide-transfer
         [Transaction(TransactionPropagation.Required)]
         public void DoTransfer(float creditAmount, float debitAmount)
         {
@@ -46,6 +47,7 @@ namespace Spring.TxQuickStart.Services
            
             accountDebitDao.DebitAccount(debitAmount);
         }
+        #endregion
         
     }
 

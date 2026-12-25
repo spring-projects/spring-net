@@ -28,11 +28,10 @@ Its documentation is published early so that you can plan the upgrade. The packa
 | Use a database, with transactions | [Data and transactions](data/index.md) |
 | Send messages, or run jobs on a schedule | [Messaging and scheduling](integration/index.md) |
 | Test classes that need the container | [Testing](testing/index.md) |
-| See complete applications | [Guides](../3.x/ioc-quickstarts.md) |
+| See complete applications | [Guides](guides/index.md) |
 | Look up an attribute, an XML element or an expression | [Reference](reference/index.md) |
 | Maintain a Web Forms, MVC 5 or MSMQ application | [.NET Framework only features](net-framework/index.md) |
 
-Topics without a page here lead to the 3.x manual. It was written for .NET Framework; where version 4 or modern .NET differs, the pages under [Upgrade](upgrade/index.md) say so.
 
 ## For AI tools
 

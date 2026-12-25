@@ -32,7 +32,7 @@
   <object id="MessageListenerAdapter" type="Spring.Messaging.Nms.Listener.Adapter.MessageListenerAdapter, Spring.Messaging.Nms">
     <property name="HandlerObject" ref="StockAppHandler"/>
     <property name="DefaultHandlerMethod" value="Handle"/>
-    <!-- converter from JMS object to plain object -->
+    <!-- converts between messages and objects -->
     <property name="MessageConverter" ref="XmlMessageConverter"/>
   </object>
 

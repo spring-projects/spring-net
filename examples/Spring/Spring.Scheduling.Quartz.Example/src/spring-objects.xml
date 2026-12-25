@@ -2,31 +2,35 @@
 <objects xmlns="http://www.springframework.net" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://www.springframework.net http://www.springframework.net/xsd/spring-objects.xsd">
 
+  <!-- #region quartz-job -->
   <object name="exampleJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz3">
     <property name="JobType" value="Spring.Scheduling.Quartz.Example.ExampleJob, Spring.Scheduling.Quartz.Example" />
-    <!-- We can inject values throgh JobDataMap -->
+    <!-- Each entry sets a property of the job -->
     <property name="JobDataAsMap">
       <dictionary>
         <entry key="UserName" value="Alexandre" />
       </dictionary>
     </property>
   </object>
+  <!-- #endregion -->
 
   <object id="adminService" type="Spring.Scheduling.Quartz.Example.AdminService, Spring.Scheduling.Quartz.Example">
     <!-- we inject straight to target object -->
     <property name="UserName" value="Gabriel" />
   </object>
   
+  <!-- #region quartz-method -->
   <object id="jobDetail" type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz3">
-    <!-- We don't actually need to implement IJob as we can use delegation -->
+    <!-- The class needs no interface: Quartz calls the method -->
     <property name="TargetObject" ref="adminService" />
     <property name="TargetMethod" value="DoAdminWork" />
   </object>
+  <!-- #endregion -->
 
   <object id="jobDetailNonConcurrent" type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz3">
     <property name="targetObject" ref="adminService" />
     <property name="targetMethod" value="DoAdminWork" />
-    <!-- Automatic IStatefulJob wrapping -->
+    <!-- A run waits until the one before it has ended -->
     <property name="concurrent" value="false" />
   </object>
 
@@ -40,11 +44,13 @@
   </object>
 
 
+  <!-- #region quartz-triggers -->
   <object id="cronTrigger" type="Spring.Scheduling.Quartz.CronTriggerObject, Spring.Scheduling.Quartz3">
     <property name="jobDetail" ref="exampleJob" />
-    <!-- run every 20 second of minute -->
+    <!-- at second 0, 20 and 40 of each minute -->
     <property name="cronExpressionString" value="0/20 * * * * ?" />
   </object>
+  <!-- #endregion -->
 
   <object type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz3">
     <property name="triggers">

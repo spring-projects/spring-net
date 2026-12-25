@@ -57,6 +57,7 @@ A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, wher
 ```
 
 - `a+b` puts two regions into one block. What follows the name goes to the first line of the code block; `{3}` highlights line 3 of the sample, so look at it again when the sample changes.
+- A guide about an example shows regions of the files in `examples/`. The build compiles them, but nothing runs them, so run the example after a change.
 - Edit the region, never the block in the page. The build server compares both and fails when they differ.
 - A sample that needs a message broker, MSMQ or a distributed transaction is only compiled.
 - Shell commands and small fragments that can't run by themselves are written in the page.

@@ -4,6 +4,7 @@ using Spring.DataQuickStart.Domain;
 
 namespace Spring.DataQuickStart.Dao.GenericTemplate
 {
+    #region ado-net-dao
     public class QueryForObjectDao : AdoDaoSupport
     {
         private string cmdText = "select Address, City, CompanyName, ContactName, " +
@@ -17,4 +18,5 @@ namespace Spring.DataQuickStart.Dao.GenericTemplate
                                               "ContactName", DbType.String, 30, contactName);
         }
     }
+    #endregion
 }

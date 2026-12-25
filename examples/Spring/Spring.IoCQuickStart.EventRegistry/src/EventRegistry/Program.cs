@@ -57,15 +57,19 @@ namespace Spring.IocQuickStart.EventRegistry
 				{
 					// gets the publisher from the application context...
 					MyEventPublisher publisher = (MyEventPublisher) ctx.GetObject("MyEventPublisher");
+					#region event-registry-publish
 					// publishes events to the context...
 					ctx.PublishEvents(publisher);
+					#endregion
 
 					// gets first instance of subscriber...
 					MyEventSubscriber subscriber = (MyEventSubscriber) ctx.GetObject("MyEventSubscriber");
 					// gets second instance of subscriber...
 					MyEventSubscriber subscriber2 = (MyEventSubscriber) ctx.GetObject("MyEventSubscriber");
+					#region event-registry-subscribe
 					// subscribes the first instance to any events published by the MyEventPublisher type...
 					ctx.Subscribe(subscriber, typeof (MyEventPublisher));
+					#endregion
 
 					Console.WriteLine("Publisher name: " + publisher.PublisherName);
 					// must be false for both subscribers as no event has yet been raised...

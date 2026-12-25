@@ -27,7 +27,7 @@
     <property name="AdoTemplate" ref="adoTemplate"/>
   </object>
 
-  <object id="queryForObjectDao" type="Spring.DataQuickStart.Dao.Template.QueryforObjectDao, Spring.DataQuickStart">
+  <object id="queryForObjectDao" type="Spring.DataQuickStart.Dao.Template.QueryForObjectDao, Spring.DataQuickStart">
     <property name="AdoTemplate" ref="adoTemplate"/>
   </object>
 

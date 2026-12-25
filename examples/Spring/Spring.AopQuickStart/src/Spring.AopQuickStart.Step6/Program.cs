@@ -72,12 +72,14 @@ namespace Spring.AopQuickStart
             target.FirstName = "Aleksandar";
             target.LastName = "Seovic";
 
+            #region aspects-step-by-step-introduction
             ProxyFactory pf = new ProxyFactory(target);
             pf.AddAdvisor(new ModificationAdvisor(target.GetType()));
             pf.AddIntroduction(new IsModifiedAdvisor());
             pf.ProxyTargetType = true;
 
             return (Contact)pf.GetProxy();
+            #endregion
         }
     }
 }

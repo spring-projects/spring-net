@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <objects xmlns="http://www.springframework.net">
 
+  <!-- #region xml-to-code-before -->
   <object name="ConsoleReport" type="Primes.ConsoleReport, Primes">
     <constructor-arg ref="PrimeGenerator"/>
     <constructor-arg ref="OutputFormatter"/>
@@ -14,6 +15,7 @@
   </object>
 
   <object name="OutputFormatter" type="Primes.OutputFormatter, Primes"/>
+  <!-- #endregion -->
 
 
 </objects>

@@ -34,19 +34,21 @@ namespace Spring.AopQuickStart.Aspects
     /// </summary>
     /// <author>Rick Evans</author>
     /// <version>$Id: ConsoleLoggingAroundAdvice.cs,v 1.2 2006/12/03 23:56:17 bbaia Exp $</version>
-	public class ConsoleLoggingAroundAdvice : IMethodInterceptor
-	{
-		public object Invoke(IMethodInvocation invocation)
-		{
+    #region aspects-step-by-step-advice
+    public class ConsoleLoggingAroundAdvice : IMethodInterceptor
+    {
+        public object Invoke(IMethodInvocation invocation)
+        {
             Console.Out.WriteLine(String.Format(
                 "Intercepted call : about to invoke method '{0}'", invocation.Method.Name));
 
-			object returnValue = invocation.Proceed();
+            object returnValue = invocation.Proceed();
 
-			Console.Out.WriteLine(String.Format(
+            Console.Out.WriteLine(String.Format(
                 "Intercepted call : returned '{0}'", returnValue));
 
-			return returnValue;
-		}
-	}
+            return returnValue;
+        }
+    }
+    #endregion
 }

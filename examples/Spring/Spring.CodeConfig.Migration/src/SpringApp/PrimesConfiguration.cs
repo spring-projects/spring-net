@@ -5,6 +5,7 @@ using Spring.Context.Attributes;
 
 namespace SpringApp
 {
+    #region xml-to-code-after
     [Configuration]
     public class PrimesConfiguration
     {
@@ -29,4 +30,5 @@ namespace SpringApp
             return new PrimeGenerator(new PrimeEvaluationEngine());
         }
     }
+    #endregion
 }

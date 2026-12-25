@@ -1,6 +1,8 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region nms-root -->
 <objects xmlns="http://www.springframework.net"
          xmlns:nms="http://www.springframework.net/nms">
+<!-- #endregion -->
 
 
 
@@ -30,19 +32,23 @@
   </object>
 
 
+  <!-- #region nms-listeners -->
   <nms:listener-container connection-factory="ConnectionFactory">
     <nms:listener ref="MessageListenerAdapter" destination="APP.STOCK.JOE" />
     <nms:listener ref="MessageListenerAdapter" destination="APP.STOCK.MARKETDATA" pubsub-domain="true"/>
   </nms:listener-container>
+  <!-- #endregion -->
 
   
   <!-- Plain object message handler -->
+  <!-- #region nms-adapter -->
   <object id="MessageListenerAdapter" type="Spring.Messaging.Nms.Listener.Adapter.MessageListenerAdapter, Spring.Messaging.Nms">
     <property name="HandlerObject" ref="StockAppHandler"/>
     <property name="DefaultHandlerMethod" value="Handle"/>
-    <!-- converter from JMS object to plain object -->
+    <!-- converts between messages and objects -->
     <property name="MessageConverter" ref="XmlMessageConverter"/>
   </object>
+  <!-- #endregion -->
 
 
   <object name="XmlMessageConverter" type="Spring.NmsQuickStart.Common.Converters.XmlMessageConverter, Spring.NmsQuickStart.Common">
@@ -56,4 +62,6 @@
   </object>
   
 
+<!-- #region nms-end -->
 </objects>
+<!-- #endregion -->

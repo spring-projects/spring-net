@@ -95,9 +95,11 @@ namespace Spring.IocQuickStart.AppContext
 
             write("Current culture resolved message = " + msg);
 
+            #region application-context-message
             string esMsg = ctx.GetMessage(Keys.HELLO_MESSAGE,
                                           spanishCultureInfo,
                                           "Mr.", "Anderson");
+            #endregion
             write("Spanish culture resolved message = " + esMsg);
 
 
@@ -105,17 +107,21 @@ namespace Spring.IocQuickStart.AppContext
             write("Now using message argument that itself implements IMessageSourceResolvable");
             write("--------------------------------------------------------------------------");
 
+            #region application-context-nested
             string[] codes = {Keys.FEMALE_GREETING};
             DefaultMessageSourceResolvable dmr = new DefaultMessageSourceResolvable(codes, null);
+            #endregion
 
             msg = ctx.GetMessage(Keys.HELLO_MESSAGE,
                                  CultureInfo.CurrentCulture,
                                  dmr, "Anderson");
             write("Current culture resolved message = " + msg);
 
+            #region application-context-nested-call
             esMsg = ctx.GetMessage(Keys.HELLO_MESSAGE,
                                    spanishCultureInfo,
                                    dmr, "Anderson");
+            #endregion
             write("Spanish culture resolved message = " + esMsg);
 
             Person p = new Person();
