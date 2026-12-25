@@ -37,7 +37,11 @@ s3-credentials.ps1
 ~$*
 
 #Documentation output
-doc/reference/target/
+/docs/_site/
+/docs/_api/
+/docs/.douze/
+# copied from src/Spring by the Docs target
+/docs/_content/xsd/
 
 #Packaging Output
 packages/

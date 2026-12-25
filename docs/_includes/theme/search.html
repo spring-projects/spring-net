@@ -1,0 +1,6 @@
+{%- comment -%} The theme's dialog, with the index of the version of the page. {%- endcomment -%}
+{%- assign v = page_versions[url] -%}
+<dialog class="search" aria-label="{{ text.search | default: en.search }}">
+  <div id="theme:search" data-base="/search/{% if url contains '/api/' %}api-{% endif %}{{ v.version.name | default: '3.x' }}/" data-label="{{ text.search | default: en.search }}" data-clear="{{ text.search_clear | default: en.search_clear }}" data-results="{{ text.search_results | default: en.search_results }}" data-empty="{{ text.search_empty | default: en.search_empty }}" data-error="{{ text.search_error | default: en.search_error }}"></div>
+  <p class="search__hint">{{ text.search_hint | default: en.search_hint }}</p>
+</dialog>

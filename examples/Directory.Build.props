@@ -24,9 +24,9 @@
     <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
 
     <Authors>SpringSource</Authors>
-    <PackageIconUrl>http://springframework.net/images/SpringSource_Leaves32x32.png</PackageIconUrl>
-    <PackageLicenseUrl>http://www.springframework.net/license.html</PackageLicenseUrl>
-    <PackageProjectUrl>http://www.springframework.net/</PackageProjectUrl>
+    <PackageIconUrl>https://springframework.net/images/SpringSource_Leaves32x32.png</PackageIconUrl>
+    <PackageLicenseUrl>https://github.com/spring-projects/spring-net/blob/main/license.txt</PackageLicenseUrl>
+    <PackageProjectUrl>https://springframework.net/</PackageProjectUrl>
     <PackageTags>Library</PackageTags>
 
     <NeutralLanguage>en-US</NeutralLanguage>

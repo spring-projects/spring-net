@@ -1,0 +1,2 @@
+- { name: "4.x", label: "4.x", folder: docs/4.x, status: unreleased }
+- { name: "3.x", label: "3.x", folder: docs/3.x, status: stable }

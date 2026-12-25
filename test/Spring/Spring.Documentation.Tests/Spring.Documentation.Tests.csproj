@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The samples of the documentation (docs/_content), compiled and run. DocsSnippets in build-support/build copies their
+       regions into the pages, so what a page shows is what runs here. -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;$(TargetFullFrameworkVersion)</TargetFrameworks>
+    <!-- The name of the application that the pages talk about: XML configuration names it, as in "Shop.OrderService, Shop". -->
+    <AssemblyName>Shop</AssemblyName>
+    <RootNamespace>Shop</RootNamespace>
+    <!-- The samples run as an application does: without the BinaryFormatter that the other tests bring back. -->
+    <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="System.Runtime.Serialization.Formatters" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Core\Spring.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Aop\Spring.Aop.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Data\Spring.Data.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Messaging\Spring.Messaging.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Messaging.Nms\Spring.Messaging.Nms.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Testing.NUnit\Spring.Testing.NUnit.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Scheduling.Quartz4\Spring.Scheduling.Quartz4.csproj" Condition=" '$(TargetFramework)' == 'net10.0' " />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Apache.NMS.ActiveMQ" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="System.Data.SQLite.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="**\*.xml" Exclude="bin\**;obj\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Quartz 4 has no .NET Framework build. The other two are about what modern .NET lacks. -->
+  <ItemGroup Condition=" '$(TargetFramework)' != 'net10.0' ">
+    <Compile Remove="Integration\SchedulingTests.cs" />
+    <Compile Remove="Integration\MsmqTests.cs" />
+    <Compile Remove="Data\DistributedTransactionTests.cs" />
+    <Reference Include="System.Configuration" />
+  </ItemGroup>
+</Project>

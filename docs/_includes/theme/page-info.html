@@ -1,0 +1,25 @@
+{%- comment -%}
+  The edit link (`edit` of _data/theme.yml, an address with {path}) and the date of the last update: `updated`, or `page.updated`, which a step sets.
+  Changed from the theme: a page of the 3.x manual ends with a link to its copyright and authors, on the start page of that manual.
+{%- endcomment -%}
+{%- assign last_update = updated | default: page.updated -%}
+{%- if theme.edit and edit != false -%}
+{%- assign source_url = original_url | default: url | replace: "index.html", "" -%}
+{%- assign source_path = collections.urls[source_url].inputPath | remove_first: "/" -%}
+{%- endif -%}
+{%- assign manual_url = url | replace: "index.html", "" -%}
+{%- if manual_url contains "/docs/3.x/" and manual_url != "/docs/3.x/" -%}
+{%- unless manual_url contains "/docs/3.x/api/" %}
+<p class="page-info manual-notice"><a href="{{ '/docs/3.x/#copyright' | nav_link }}">Copyright and authors of the 3.x manual</a></p>
+{%- endunless -%}
+{%- endif -%}
+{%- if source_path != blank or last_update %}
+<p class="page-info">
+  {%- if source_path != blank %}
+  <a href="{{ theme.edit | replace: '{path}', source_path }}">{{ text.edit | default: en.edit }}</a>
+  {%- endif %}
+  {%- if last_update %}
+  <span>{{ text.updated | default: en.updated }} <time datetime="{{ last_update | date: '%Y-%m-%d' }}">{{ last_update | date: "%Y-%m-%d" }}</time></span>
+  {%- endif %}
+</p>
+{%- endif %}

@@ -1,0 +1,252 @@
+using System.Data;
+using System.Transactions;
+using NUnit.Framework;
+using Spring.Aop.Framework;
+using Spring.Aspects;
+using Spring.Aspects.Cache;
+using Spring.Caching;
+using Spring.Context.Support;
+using Spring.Data.Common;
+using Spring.Data.Core;
+using Spring.Transaction.Interceptor;
+using AdoTemplate = Spring.Data.Generic.AdoTemplate;
+
+namespace Shop.Async
+{
+    public interface IPayments
+    {
+        Task Save(Task bankAnswer);
+    }
+
+    #region async-transaction
+    public class Payments(AdoTemplate ado) : IPayments
+    {
+        [Transaction]
+        public async Task Save(Task bankAnswer)
+        {
+            ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
+            await bankAnswer; // the transaction is committed here
+            throw new InvalidOperationException("nothing is rolled back");
+        }
+    }
+    #endregion
+
+    public interface IPaymentStore
+    {
+        void Save();
+    }
+
+    #region async-outside
+    public class PaymentStore(AdoTemplate ado) : IPaymentStore
+    {
+        [Transaction]
+        public void Save()
+        {
+            ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
+            ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (2)");
+        }
+    }
+
+    public class PaymentService(IPaymentStore store)
+    {
+        public async Task Pay(Task bankAnswer)
+        {
+            await bankAnswer; // no transaction is open while this waits
+            store.Save();     // all or nothing
+        }
+    }
+    #endregion
+
+    public class PaymentScope(AdoTemplate ado)
+    {
+        #region async-scope
+        public async Task Save(Task bankAnswer)
+        {
+            using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
+
+            ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
+            await bankAnswer;
+
+            scope.Complete(); // not reached when the bank refuses, and the insert is undone
+        }
+        #endregion
+    }
+
+    public interface ISupplier
+    {
+        Task Order();
+    }
+
+    public interface IRemoteCatalog
+    {
+        Task<string> Find(int id);
+    }
+
+    public class RemoteCatalog : IRemoteCatalog
+    {
+        public int Calls { get; private set; }
+
+        [CacheResult("cache", "#id")]
+        public async Task<string> Find(int id)
+        {
+            Calls++;
+            await Task.Yield();
+            throw new TimeoutException();
+        }
+    }
+
+    public class UnreliableSupplier : ISupplier
+    {
+        public int Calls { get; private set; }
+
+        public async Task Order()
+        {
+            Calls++;
+            await Task.Yield();
+            throw new TimeoutException();
+        }
+    }
+}
+
+namespace Shop.Tests
+{
+    using Shop.Async;
+
+    // What the aspects do with async methods today. A change of the libraries that makes one of these fail is good news:
+    // update docs/_content/docs/4.x/upgrade/async.md with it.
+    public class AsyncTests
+    {
+        [TearDown]
+        public void ResetStorage()
+        {
+            Spring.Threading.ThreadStaticStorage.UseAsyncLocal = false;
+#if NETFRAMEWORK
+            Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.CallContextStorage());
+#endif
+        }
+
+        [Test]
+        public void TransactionEndsAtTheFirstAwait()
+        {
+            var ado = CreateTable();
+            var payments = (IPayments) InTransactions(new Payments(ado), ado);
+            var bankAnswer = new TaskCompletionSource<bool>();
+
+            var saving = payments.Save(bankAnswer.Task);
+
+            Assert.That(CountPayments(ado), Is.EqualTo(1), "committed while the method still runs");
+            bankAnswer.SetResult(true);
+            Assert.That(async () => await saving, Throws.InvalidOperationException);
+            Assert.That(CountPayments(ado), Is.EqualTo(1), "not rolled back");
+        }
+
+        [Test]
+        public async Task WaitOutsideTheTransaction()
+        {
+            var ado = CreateTable();
+            var service = new PaymentService((IPaymentStore) InTransactions(new PaymentStore(ado), ado));
+
+            await service.Pay(Task.Delay(1));
+
+            Assert.That(CountPayments(ado), Is.EqualTo(2));
+            Assert.That(async () => await service.Pay(Task.FromException(new TimeoutException())), Throws.TypeOf<TimeoutException>());
+            Assert.That(CountPayments(ado), Is.EqualTo(2));
+
+            // The second insert fails, and takes the first one with it.
+            ado.ExecuteNonQuery(CommandType.Text, "delete from payment; insert into payment values (2); create unique index once on payment(id)");
+            Assert.That(async () => await service.Pay(Task.CompletedTask), Throws.Exception);
+            Assert.That(CountPayments(ado), Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task TransactionScopeAroundAnAwait()
+        {
+            var ado = CreateTable();
+            var payments = new PaymentScope(ado);
+
+            Assert.That(async () => await payments.Save(RefuseLater()), Throws.TypeOf<TimeoutException>());
+            Assert.That(CountPayments(ado), Is.Zero);
+
+            await payments.Save(Task.Delay(1));
+            Assert.That(CountPayments(ado), Is.EqualTo(1));
+
+            static async Task RefuseLater()
+            {
+                await Task.Delay(1);
+                throw new TimeoutException();
+            }
+        }
+
+        private static AdoTemplate CreateTable()
+        {
+            var provider = DbProviderFactory.GetDbProvider("SQLite");
+            provider.ConnectionString = "Data Source=async.db";
+            var ado = new AdoTemplate(provider);
+            ado.ExecuteNonQuery(CommandType.Text, "drop table if exists payment; create table payment(id integer)");
+            return ado;
+        }
+
+        private static object InTransactions(object target, AdoTemplate ado)
+        {
+            var factory = new ProxyFactory(target);
+            factory.AddAdvice(new TransactionInterceptor
+            {
+                TransactionManager = new AdoPlatformTransactionManager(ado.DbProvider),
+                TransactionAttributeSource = new AttributesTransactionAttributeSource()
+            });
+            return factory.GetProxy();
+        }
+
+        private static long CountPayments(AdoTemplate ado) => (long) ado.ExecuteScalar(CommandType.Text, "select count(*) from payment");
+
+        [Test]
+        public void RetryDoesNotSeeTheFailure()
+        {
+            var retry = new RetryAdvice { RetryExpression = "on exception name TimeoutException retry 3x delay 1ms" };
+            retry.AfterPropertiesSet();
+            var supplier = new UnreliableSupplier();
+            var factory = new ProxyFactory(supplier);
+            factory.AddAdvice(retry);
+
+            Assert.That(async () => await ((ISupplier) factory.GetProxy()).Order(), Throws.TypeOf<TimeoutException>());
+            Assert.That(supplier.Calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CacheKeepsATaskThatFailed()
+        {
+            using var context = new StaticApplicationContext();
+            context.ObjectFactory.RegisterSingleton("cache", new NonExpiringCache());
+            var aspect = new CacheAspect { ApplicationContext = context };
+            var catalog = new RemoteCatalog();
+            var factory = new ProxyFactory(catalog);
+            factory.AddAdvisors(aspect);
+            var cached = (IRemoteCatalog) factory.GetProxy();
+
+            Assert.That(async () => await cached.Find(1), Throws.TypeOf<TimeoutException>());
+            Assert.That(async () => await cached.Find(1), Throws.TypeOf<TimeoutException>());
+            Assert.That(catalog.Calls, Is.EqualTo(1));
+        }
+
+        [TestCase(false, null)]
+        [TestCase(true, "Ada")]
+        public async Task AmbientStateAfterAnAwait(bool useAsyncLocal, string expected)
+        {
+#if NETFRAMEWORK
+            if (useAsyncLocal)
+            {
+                Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.ThreadStaticStorage());
+            }
+#endif
+            Spring.Threading.ThreadStaticStorage.UseAsyncLocal = useAsyncLocal;
+
+            Spring.Threading.LogicalThreadContext.SetData("user", "Ada");
+            var afterwards = await OnAnotherThread(() => Spring.Threading.LogicalThreadContext.GetData("user"));
+
+            Assert.That(afterwards, Is.EqualTo(expected));
+        }
+
+        private static Task<object> OnAnotherThread(Func<object> read) =>
+            Task.Factory.StartNew(read, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+}

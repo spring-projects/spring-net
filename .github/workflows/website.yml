@@ -5,14 +5,28 @@ on:
     branches:
       - main
     paths:
-      - 'website/**'
+      - 'docs/**'
+      # The API reference and the XML schemas.
+      - 'src/Spring/**'
+      # The samples that the pages show.
+      - 'test/Spring/Spring.Documentation.Tests/**'
+      # The version of Douze, and the targets that build the site.
+      - '.config/dotnet-tools.json'
+      - 'build-support/build/**'
       - '.github/workflows/website.yml'
 
   pull_request:
     branches:
       - main
     paths:
-      - 'website/**'
+      - 'docs/**'
+      # The API reference and the XML schemas.
+      - 'src/Spring/**'
+      # The samples that the pages show.
+      - 'test/Spring/Spring.Documentation.Tests/**'
+      # The version of Douze, and the targets that build the site.
+      - '.config/dotnet-tools.json'
+      - 'build-support/build/**'
       - '.github/workflows/website.yml'
 
   # Allows you to run this workflow manually from the Actions tab
@@ -39,17 +53,37 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The API reference of 3.x is built from its tag.
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
 
       - name: Setup Pages
         uses: actions/configure-pages@v6
 
+      # The API of 3.x never changes, and Douze keeps what it downloaded and the results of its last run.
+      - name: Cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            docs/_api/3.x
+            docs/.douze
+          key: docs-${{ hashFiles('.config/dotnet-tools.json', 'docs/douze.yml', 'build-support/build/Build.Documentation.cs') }}-${{ github.sha }}
+          restore-keys: |
+            docs-${{ hashFiles('.config/dotnet-tools.json', 'docs/douze.yml', 'build-support/build/Build.Documentation.cs') }}-
+
+      # Fails on a broken link, anchor or API name, on a sample that differs from the tested one, and on any warning.
       - name: Build
-        run: ./build.sh website
+        run: ./build.sh Docs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: "./website/public"
+          path: "./docs/_site"
 
   # Deployment job
   deploy:
