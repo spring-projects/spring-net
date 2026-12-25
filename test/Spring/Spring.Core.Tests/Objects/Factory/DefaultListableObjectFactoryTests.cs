@@ -15,6 +15,7 @@
  */
 
 using System.Collections;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Serialization;
@@ -1817,33 +1818,37 @@ public sealed class DefaultListableObjectFactoryTests
         Assert.That(names[0], Is.EqualTo("&mod"));
     }
 
-    [Test, MaxTime(1000)]
+    [Test]
     public void TestRegistrationOfManyBeanDefinitionsIsFastEnough()
     {
-        var bf = new DefaultListableObjectFactory();
-        bf.RegisterObjectDefinition("b", new RootObjectDefinition(typeof(B)));
-
-        for (int i = 0; i < 100_000; i++)
+        AssertCostPerObjectDoesNotGrow(count =>
         {
-            bf.RegisterObjectDefinition("a" + i, new RootObjectDefinition(typeof(A)));
-        }
+            var bf = new DefaultListableObjectFactory();
+            bf.RegisterObjectDefinition("b", new RootObjectDefinition(typeof(B)));
+
+            for (int i = 0; i < count; i++)
+            {
+                bf.RegisterObjectDefinition("a" + i, new RootObjectDefinition(typeof(A)));
+            }
+        });
     }
 
-    [Test, MaxTime(1000)]
+    [Test]
     public void TestRegistrationOfManySingletonsIsFastEnough()
     {
-        // Assume.group(TestGroup.PERFORMANCE);
-        var bf = new DefaultListableObjectFactory();
-        bf.RegisterObjectDefinition("b", new RootObjectDefinition(typeof(B)));
-        // bf.getBean("b");
-
-        for (int i = 0; i < 100000; i++)
+        AssertCostPerObjectDoesNotGrow(count =>
         {
-            bf.RegisterSingleton("a" + i, new A());
-        }
+            var bf = new DefaultListableObjectFactory();
+            bf.RegisterObjectDefinition("b", new RootObjectDefinition(typeof(B)));
+
+            for (int i = 0; i < count; i++)
+            {
+                bf.RegisterSingleton("a" + i, new A());
+            }
+        });
     }
 
-    [Test, MaxTime(3000)]
+    [Test]
     public void TestPrototypeCreationIsFastEnough()
     {
         var lbf = new DefaultListableObjectFactory();
@@ -1851,11 +1856,53 @@ public sealed class DefaultListableObjectFactoryTests
         lbf.RegisterObjectDefinition("test", rbd);
         //lbf.FreezeConfiguration();
 
-        for (int i = 0; i < 100_000; i++)
+        AssertCostPerObjectDoesNotGrow(count =>
         {
-            lbf.GetObject("test");
-        }
+            for (int i = 0; i < count; i++)
+            {
+                lbf.GetObject("test");
+            }
+        });
     }
+
+    /// <summary>
+    /// Runs the action for a small and for a ten times larger number of objects and compares the times.
+    /// Both are measured on the same machine, so how fast or busy it is does not matter much.
+    /// </summary>
+    private static void AssertCostPerObjectDoesNotGrow(Action<int> handleObjects)
+    {
+        const int smallCount = 10_000;
+        const int largeCount = 10 * smallCount;
+
+        // JIT compilation and type loading happen here, outside the measured runs
+        handleObjects(smallCount);
+
+        // the best time of each counts, and they take turns, so that other work on the machine slows down both
+        TimeSpan small = TimeSpan.MaxValue;
+        TimeSpan large = TimeSpan.MaxValue;
+        for (int round = 0; round < 4; round++)
+        {
+            small = Min(small, TimeOf(() => handleObjects(smallCount)));
+            large = Min(large, TimeOf(() => handleObjects(largeCount)));
+        }
+
+        // about 10 when the cost per object is constant, about 100 when it grows with the number of objects
+        Assert.That(large.TotalMilliseconds / small.TotalMilliseconds, Is.LessThan(50),
+            $"{smallCount} objects took {small.TotalMilliseconds:F1} ms, {largeCount} took {large.TotalMilliseconds:F1} ms");
+    }
+
+    private static TimeSpan TimeOf(Action action)
+    {
+        // do not charge a run for the garbage of the previous one
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+
+        var stopwatch = Stopwatch.StartNew();
+        action();
+        return stopwatch.Elapsed;
+    }
+
+    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
 
     public class B
     {
