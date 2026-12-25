@@ -33,6 +33,10 @@ namespace Spring.Web.UI.Validation;
 /// appropriate renderer implementation into the validation errors controls using
 /// Spring.NET dependency injection.
 /// </para>
+/// <para>
+/// The controls pass each message as HTML: the parameters in it are encoded, and its text is as the message source has it.
+/// Encoding a message again would show the visitor <c>&amp;amp;</c> instead of <c>&amp;</c>.
+/// </para>
 /// </remarks>
 /// <author>Aleksandar Seovic</author>
 public interface IValidationErrorsRenderer
@@ -42,6 +46,6 @@ public interface IValidationErrorsRenderer
     /// </summary>
     /// <param name="page">Web form instance.</param>
     /// <param name="writer">An HTML writer to use.</param>
-    /// <param name="errors">The list of validation errors.</param>
+    /// <param name="errors">The list of validation errors, as HTML.</param>
     void RenderErrors(Page page, HtmlTextWriter writer, IList<string> errors);
 }
