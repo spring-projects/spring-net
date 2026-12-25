@@ -15,6 +15,15 @@
  */
 
 using System.Reflection;
+#if NETCOREAPP
+using System.Data;
+using System.Net;
+using System.Net.Sockets;
+using FirebirdSql.Data.FirebirdClient;
+using Npgsql;
+using Spring.Dao;
+using Spring.Data.Support;
+#endif
 using NUnit.Framework;
 using Spring.Context;
 using Spring.Context.Support;
@@ -99,6 +108,52 @@ public class DbProviderFactoryTests
         string errorCode = provider.ExtractError(new Exception("foo"));
         Assert.AreEqual("156", errorCode);
     }
+
+#if NETCOREAPP
+    [Test]
+    public void ErrorOfCurrentNpgsqlDriverIsTranslated()
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("Npgsql");
+        PostgresException duplicateKey = new PostgresException("duplicate key", "ERROR", "ERROR", "23505");
+
+        DataAccessException translated = new ErrorCodeExceptionTranslator(provider).Translate("task", "sql", duplicateKey);
+
+        Assert.That(translated, Is.InstanceOf<DataIntegrityViolationException>());
+        Assert.That(translated.InnerException, Is.SameAs(duplicateKey));
+    }
+
+    [Test]
+    public void ErrorOfCurrentNpgsqlDriverWithoutAnswerOfServerHasNoCode()
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("Npgsql");
+
+        Assert.That(provider.ExtractError(new NpgsqlException("connection lost")), Is.Empty);
+    }
+
+    [Test]
+    public void ErrorOfCurrentFirebirdDriverHasCode()
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("Firebird");
+        TcpListener server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        try
+        {
+            // FbException has no public constructor. A server that hangs up makes the driver throw one.
+            _ = server.AcceptTcpClientAsync().ContinueWith(client => client.Result.Close(), TaskContinuationOptions.OnlyOnRanToCompletion);
+            int port = ((IPEndPoint) server.LocalEndpoint).Port;
+            provider.ConnectionString = $"DataSource=127.0.0.1;Port={port};User=u;Password=p;Database=d;Pooling=false";
+            using IDbConnection connection = provider.CreateConnection();
+
+            FbException exception = Assert.Throws<FbException>(() => connection.Open());
+
+            Assert.That(provider.ExtractError(exception), Is.EqualTo(exception.ErrorCode.ToString()).And.Not.EqualTo("0"));
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+#endif
 
 #if !NETCOREAPP
     [Test]
