@@ -831,6 +831,65 @@
         </constructor-arg>
     </object>
 
+    <!-- The current managed driver, in the version that the application installed. -->
+    <object id="Oracle" type="Spring.Data.Common.DbProvider, Spring.Data" singleton="false">
+        <constructor-arg name="dbMetaData">
+            <object type="Spring.Data.Common.DbMetadata">
+                <constructor-arg name="productName" value="Oracle, Oracle Managed provider" />
+                <constructor-arg name="assemblyName" value="Oracle.ManagedDataAccess" />
+                <constructor-arg name="connectionType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleConnection, Oracle.ManagedDataAccess" />
+                <!-- No space after the comma. Spring.Data.NHibernate5 compares this text to find the provider of a session
+                     factory, and a patch release must not change which one it finds. -->
+                <constructor-arg name="commandType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleCommand,Oracle.ManagedDataAccess" />
+                <constructor-arg name="parameterType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleParameter, Oracle.ManagedDataAccess" />
+                <constructor-arg name="dataAdapterType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleDataAdapter, Oracle.ManagedDataAccess" />
+                <constructor-arg name="commandBuilderType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleCommandBuilder, Oracle.ManagedDataAccess" />
+                <constructor-arg name="commandBuilderDeriveParametersMethod" value="DeriveParameters" />
+                <constructor-arg name="parameterDbType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleDbType, Oracle.ManagedDataAccess" />
+                <constructor-arg name="parameterDbTypeProperty" value="OracleDbType" />
+                <constructor-arg name="parameterIsNullableProperty" value="IsNullable" />
+                <constructor-arg name="parameterNamePrefix" value=":" />
+                <constructor-arg name="exceptionType"
+                                 value="Oracle.ManagedDataAccess.Client.OracleException, Oracle.ManagedDataAccess" />
+                <constructor-arg name="useParameterNamePrefixInParameterCollection" value="false" />
+                <constructor-arg name="useParameterPrefixInSql" value="true" />
+                <constructor-arg name="bindByName" value="true" />
+                <constructor-arg name="errorCodeExceptionExpression" value="Number.ToString()" />
+
+                <property name="ErrorCodes.BadSqlGrammarCodes">
+                    <value>900,903,904,917,936,942,17006</value>
+                </property>
+                <property name="ErrorCodes.InvalidResultSetAccessCodes">
+                    <value>17003</value>
+                </property>
+                <property name="ErrorCodes.DuplicateKeyCodes">
+                    <value>1</value>
+                </property>
+                <property name="ErrorCodes.DataAccessResourceFailureCodes">
+                    <value>17002,17447</value>
+                </property>
+                <property name="ErrorCodes.DataIntegrityViolationCodes">
+                    <value>1,1400,1722,2291,2292</value>
+                </property>
+                <property name="ErrorCodes.CannotAcquireLockCodes">
+                    <value>54</value>
+                </property>
+                <property name="ErrorCodes.CannotSerializeTransactionCodes">
+                    <value>8177</value>
+                </property>
+                <property name="ErrorCodes.DeadlockLoserCodes">
+                    <value>60</value>
+                </property>
+            </object>
+        </constructor-arg>
+    </object>
+
 
     <!-- My Sql -->
 

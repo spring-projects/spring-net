@@ -19,9 +19,11 @@ using System.Reflection;
 using System.Data;
 using System.Net;
 using System.Net.Sockets;
+using FakeItEasy;
 using FirebirdSql.Data.FirebirdClient;
 using Npgsql;
 using Spring.Dao;
+using Spring.Data.Generic;
 using Spring.Data.Support;
 #endif
 using NUnit.Framework;
@@ -131,7 +133,7 @@ public class DbProviderFactoryTests
     }
 
     [Test]
-    public void ErrorOfCurrentFirebirdDriverHasCode()
+    public void ErrorOfCurrentFirebirdDriverIsTranslated()
     {
         IDbProvider provider = DbProviderFactory.GetDbProvider("Firebird");
         TcpListener server = new TcpListener(IPAddress.Loopback, 0);
@@ -146,11 +148,64 @@ public class DbProviderFactoryTests
 
             FbException exception = Assert.Throws<FbException>(() => connection.Open());
 
-            Assert.That(provider.ExtractError(exception), Is.EqualTo(exception.ErrorCode.ToString()).And.Not.EqualTo("0"));
+            DataAccessException translated = new ErrorCodeExceptionTranslator(provider).Translate("task", "sql", exception);
+            Assert.That(translated, Is.InstanceOf<DataAccessResourceFailureException>());
         }
         finally
         {
             server.Stop();
+        }
+    }
+
+    /// <summary>
+    /// The codes are the SQLSTATEs that Firebird 3 and 5 gave for these errors.
+    /// </summary>
+    [TestCase("42000", typeof(BadSqlGrammarException), Description = "syntax error, unknown table or column")]
+    [TestCase("23000", typeof(DataIntegrityViolationException), Description = "primary, unique or foreign key, not null, check")]
+    [TestCase("28000", typeof(PermissionDeniedDataAccessException), Description = "no permission for a table, wrong password")]
+    [TestCase("40001", typeof(DeadlockLoserDataAccessException), Description = "deadlock, conflict with a concurrent update")]
+    [TestCase("08001", typeof(DataAccessResourceFailureException), Description = "no such database")]
+    [TestCase("HY000", typeof(UncategorizedAdoException), Description = "exception of a stored procedure")]
+    public void SqlStateOfFirebirdIsTranslated(string sqlState, Type expected)
+    {
+        IDbProvider provider = A.Fake<IDbProvider>();
+        A.CallTo(() => provider.DbMetadata).Returns(DbProviderFactory.GetDbProvider("Firebird").DbMetadata);
+        A.CallTo(() => provider.IsDataAccessException(A<Exception>._)).Returns(true);
+        A.CallTo(() => provider.ExtractError(A<Exception>._)).Returns(sqlState);
+
+        DataAccessException translated = new ErrorCodeExceptionTranslator(provider).Translate("task", "sql", new Exception());
+
+        Assert.That(translated, Is.TypeOf(expected));
+    }
+
+    [TestCase("selec 1", typeof(BadSqlGrammarException))]
+    [TestCase("select * from Unknown", typeof(BadSqlGrammarException))]
+    [TestCase("create temp table T (Id integer primary key); insert into T values (1); insert into T values (1)", typeof(DataIntegrityViolationException))]
+    [TestCase("create temp table T (Name text not null); insert into T values (null)", typeof(DataIntegrityViolationException))]
+    public void ErrorOfSQLiteIsTranslated(string sql, Type expected)
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("SQLite");
+        provider.ConnectionString = "Data Source=:memory:";
+
+        Assert.That(() => new AdoTemplate(provider).ExecuteNonQuery(CommandType.Text, sql), Throws.TypeOf(expected));
+    }
+
+    [Test]
+    public void FileThatIsNoSQLiteDatabaseIsResourceFailure()
+    {
+        string file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, new string('x', 1024));
+            IDbProvider provider = DbProviderFactory.GetDbProvider("SQLite");
+            provider.ConnectionString = $"Data Source={file};Pooling=False";
+
+            Assert.That(() => new AdoTemplate(provider).ExecuteScalar(CommandType.Text, "select count(*) from sqlite_master"),
+                Throws.TypeOf<DataAccessResourceFailureException>());
+        }
+        finally
+        {
+            File.Delete(file);
         }
     }
 #endif

@@ -294,14 +294,15 @@
                      obtaining error codes-->
                 <constructor-arg name="errorCodeExceptionExpression" value="ErrorCode.ToString('D')" />
 
+                <!-- https://www.sqlite.org/rescode.html. 1 is a mistake in the statement: a syntax error, an unknown table. -->
                 <property name="ErrorCodes.badSqlGrammarCodes">
-                    <value></value>
-                </property>
-                <property name="ErrorCodes.DataAccessResourceFailureCodes">
                     <value>1</value>
                 </property>
+                <property name="ErrorCodes.DataAccessResourceFailureCodes">
+                    <value>10,11,13,14,26</value>
+                </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
-                    <value></value>
+                    <value>19</value>
                 </property>
                 <property name="ErrorCodes.CannotAcquireLockCodes">
                     <value>15</value>
@@ -346,20 +347,23 @@
                 <constructor-arg name="bindByName" value="true" />
                 <!-- this is only true for .net 1.1 kept it here just in case we want to revert back to this strategy for
                      obtaining error codes-->
-                <constructor-arg name="errorCodeExceptionExpression" value="ErrorCode.ToString()" />
+                <constructor-arg name="errorCodeExceptionExpression" value="SQLSTATE ?? ''" />
 
-                <!-- TODO select form system db all errors that have 'incorrect syntax' at the start of the error string-->
+                <!-- SQLSTATE and not ErrorCode, which is 335544569 for many different errors of a statement. -->
                 <property name="ErrorCodes.BadSqlGrammarCodes">
-                    <value>-104</value>
+                    <value>42000,42S02,42S22</value>
+                </property>
+                <property name="ErrorCodes.DataAccessResourceFailureCodes">
+                    <value>08001,08004,08006</value>
                 </property>
                 <property name="ErrorCodes.PermissionDeniedCodes">
-                    <value>-901</value>
+                    <value>28000</value>
                 </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
-                    <value>-530</value>
+                    <value>23000</value>
                 </property>
                 <property name="ErrorCodes.DeadlockLoserCodes">
-                    <value>-913</value>
+                    <value>40001</value>
                 </property>
             </object>
         </constructor-arg>

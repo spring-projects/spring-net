@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Data;
 using System.Data.SqlClient;
 using FakeItEasy;
 using NHibernate.Connection;
@@ -48,5 +49,24 @@ namespace Spring.Data.NHibernate
 
             Assert.AreEqual(typeof(SqlCommand), provider.DbMetadata.CommandType);
         }
+
+#if NETFRAMEWORK
+        /// <summary>
+        /// If GetDbProvider found it, that would change the exceptions and the transactions of an application that updates to a patch release.
+        /// </summary>
+        [Test]
+        public void ProviderOfCurrentOracleDriverIsOnlyFoundByName()
+        {
+            IDbCommand command = DbProviderFactory.GetDbProvider("Oracle").CreateCommand();
+            Assert.That(command, Is.InstanceOf<Oracle.ManagedDataAccess.Client.OracleCommand>());
+
+            DriverBase driver = A.Fake<DriverBase>();
+            A.CallTo(() => driver.CreateCommand()).Returns((System.Data.Common.DbCommand) command);
+            ISessionFactoryImplementor sessionFactory = A.Fake<ISessionFactoryImplementor>();
+            A.CallTo(() => sessionFactory.ConnectionProvider.Driver).Returns(driver);
+
+            Assert.That(SessionFactoryUtils.GetDbProvider(sessionFactory), Is.Null);
+        }
+#endif
     }
 }
