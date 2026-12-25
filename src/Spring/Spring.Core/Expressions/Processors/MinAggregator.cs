@@ -35,14 +35,14 @@ public class MinAggregator : ICollectionProcessor
     /// Ignored.
     /// </param>
     /// <returns>
-    /// The smallest item in the source collection.
+    /// The smallest item in the source collection that is not null, or null if there is none.
     /// </returns>
     public object Process(ICollection source, object[] args)
     {
         object minItem = null;
         foreach (object item in source)
         {
-            if ((minItem == null && item != null) || (CompareUtils.Compare(minItem, item) > 0))
+            if (item != null && (minItem == null || CompareUtils.Compare(minItem, item) > 0))
             {
                 minItem = item;
             }

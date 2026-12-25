@@ -197,20 +197,19 @@ namespace Shop.Tests
             Assert.That(() => ExpressionEvaluator.GetValue(null, "@('expression-language':customer)"), Throws.TypeOf<ApplicationContextException>());
         }
 
-        // `matches` keeps the first pattern of a parsed expression, `like` does not.
         [Test]
         public void PatternsFromVariables()
         {
-            static object[] Evaluate(string text)
+            static object[] Evaluate(string text, params string[] patterns)
             {
                 var expression = Expression.Parse(text);
-                return new[] { "A.*", "B.*" }
+                return patterns
                     .Select(pattern => expression.GetValue("Ada", new Dictionary<string, object> { ["pattern"] = pattern }))
                     .ToArray();
             }
 
-            Assert.That(Evaluate("#this matches #pattern"), Is.EqualTo(new[] { true, true }));
-            Assert.That(Evaluate("T(System.Text.RegularExpressions.Regex).IsMatch(#this, #pattern)"), Is.EqualTo(new[] { true, false }));
+            Assert.That(Evaluate("#this matches #pattern", "^A", "^B"), Is.EqualTo(new[] { true, false }));
+            Assert.That(Evaluate("#this like #pattern", "A*", "B*"), Is.EqualTo(new[] { true, false }));
         }
 
         [Test]

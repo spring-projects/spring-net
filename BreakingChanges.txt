@@ -221,6 +221,12 @@ Changes (3.1 to 4.0)
    - Error 2627 (a duplicate in a primary key or a unique constraint): DuplicateKeyException, where it was a
      DataIntegrityViolationException. A DuplicateKeyException is one too, so code that catches it still works.
 
+22. Three wrong results of expressions are corrected:
+   - matches uses the pattern of each call. A parsed expression such as "Name matches #pattern" kept the first
+     pattern it got, for all later calls.
+   - min() skips null, as max() and average() do. {4, null, 5}.min() was 5, and {3, null}.min() was null.
+   - != is the opposite of == between an enum and a name too: Status != 'Paid' threw an ArgumentException.
+
 Changes (3.0.x to 3.1)
 ========================
 

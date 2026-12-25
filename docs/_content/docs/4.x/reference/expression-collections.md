@@ -53,7 +53,7 @@ They need an array, a list or a dictionary. For a `HashSet` or the result of a L
 | `Lines.?{Count > 9}.!{Price}.sum()` | `0.0` | A `double` |
 | `Lines.?{Count > 9}.!{Price}.average()` | `NaN` | |
 | `{4, 1, 3}.max()` | `4` | `null` if it is empty |
-| `{4, 1, 3}.min()` | `1` | Unreliable with a `null` in it: use `nonNull()` first |
+| `{4, null, 1}.min()` | `1` | `null` doesn't count |
 | `{4, 1, 3}.sort()` | `{1, 3, 4}` | |
 | `{4, 1, 3}.sort(false)` | `{4, 3, 1}` | Descending |
 | `{4, 1.5}.sort()` | `InvalidOperationException` | All elements must have the same type |

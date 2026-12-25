@@ -1014,6 +1014,21 @@ public sealed class ExpressionEvaluatorTests
         Assert.That((bool) ExpressionEvaluator.GetValue(null, "date('1974-08-24') != date('1974-08-24')"), Is.False);
         Assert.That((bool) ExpressionEvaluator.GetValue(null, "DateTime.Today != DateTime.Today"), Is.False);
         Assert.That((bool) ExpressionEvaluator.GetValue(null, "DateTime.Today != date('1974-08-24')"), Is.True);
+
+        // Enums
+        Foo foo = new Foo(FooType.One);
+        TypeRegistry.RegisterType("FooType", typeof(FooType));
+        Assert.That((bool) ExpressionEvaluator.GetValue(foo, "Type != FooType.One"), Is.False);
+        Assert.That((bool) ExpressionEvaluator.GetValue(foo, "Type != 'One'"), Is.False);
+        Assert.That((bool) ExpressionEvaluator.GetValue(foo, "Type != 'Two'"), Is.True);
+        Assert.That((bool) ExpressionEvaluator.GetValue(foo, "'One' != Type"), Is.False);
+        Assert.That((bool) ExpressionEvaluator.GetValue(foo, "'Two' != Type"), Is.True);
+
+        // Arrays, and types that can't be compared
+        Assert.That((bool) ExpressionEvaluator.GetValue(null, "new int[] {1, 2} != new int[] {1, 2}"), Is.False);
+        Assert.That((bool) ExpressionEvaluator.GetValue(null, "new int[] {1, 2} != new int[] {1, 3}"), Is.True);
+        Assert.Throws<ArgumentException>(() => ExpressionEvaluator.GetValue(foo, "Type != 'Four'"));
+        Assert.Throws<ArgumentException>(() => ExpressionEvaluator.GetValue(null, "1 != '1'"));
     }
 
     /// <summary>
@@ -1229,6 +1244,67 @@ public sealed class ExpressionEvaluatorTests
         Assert.That((bool) ExpressionEvaluator.GetValue(emailCheck, "'aleks@seovic' matches #this"), Is.False);
         Assert.That((bool) ExpressionEvaluator.GetValue(null, "'5.0067' matches '^-?\\d+(\\.\\d{2})?$'"), Is.False);
         Assert.That((bool) ExpressionEvaluator.GetValue(null, @"'5.00' matches '^-?\d+(\.\d{2})?$'"), Is.True);
+    }
+
+    [Test]
+    public void MatchesOperatorUsesThePatternOfEachCall()
+    {
+        IExpression exp = Expression.Parse("#this matches #pattern");
+
+        Assert.That(exp.GetValue("Ada", Pattern("^A")), Is.True);
+        Assert.That(exp.GetValue("Ada", Pattern("^B")), Is.False);
+        Assert.That(exp.GetValue("Bob", Pattern("^B")), Is.True);
+        Assert.That(exp.GetValue("Ada", Pattern("^A")), Is.True);
+        Assert.Throws<ArgumentNullException>(() => exp.GetValue("Ada", Pattern(null)));
+    }
+
+    [Test]
+    public void MatchesOperatorIsThreadSafe()
+    {
+        IExpression exp = Expression.Parse("#this matches #pattern");
+
+        AsyncTestTask t1 = new AsyncTestExpressionEvaluation(2000, exp, "Ada", true, Pattern("^A")).Start();
+        AsyncTestTask t2 = new AsyncTestExpressionEvaluation(2000, exp, "Ada", false, Pattern("^B")).Start();
+        AsyncTestTask t3 = new AsyncTestExpressionEvaluation(2000, exp, "Bob", true, Pattern("^B")).Start();
+
+        t1.AssertNoException();
+        t2.AssertNoException();
+        t3.AssertNoException();
+    }
+
+    [TestCase("#this matches '^A'")]
+    [TestCase("#this matches ('^A')")]
+    public void MatchesOperatorEvaluatesALiteralPatternOnce(string expression)
+    {
+        OpMatches exp = (OpMatches) Expression.Parse(expression);
+        SpringAST parent = exp.Right;
+        while (parent.getFirstChild() is Expression)
+        {
+            parent = parent.getFirstChild();
+        }
+
+        CountingLiteral literal = new CountingLiteral(parent.getFirstChild().getText());
+        parent.setFirstChild(literal);
+
+        Assert.That(exp.GetValue("Ada"), Is.True);
+        Assert.That(exp.GetValue("Bob"), Is.False);
+        Assert.That(literal.Evaluations, Is.EqualTo(1));
+    }
+
+    private sealed class CountingLiteral(string text) : StringLiteralNode(text)
+    {
+        public int Evaluations { get; private set; }
+
+        protected override object Get(object context, EvaluationContext evalContext)
+        {
+            Evaluations++;
+            return base.Get(context, evalContext);
+        }
+    }
+
+    private static Dictionary<string, object> Pattern(string pattern)
+    {
+        return new Dictionary<string, object> { ["pattern"] = pattern };
     }
 
     /// <summary>
@@ -1722,6 +1798,18 @@ public sealed class ExpressionEvaluatorTests
         Assert.That(result, Is.EqualTo(1));
 
         Assert.That(ExpressionEvaluator.GetValue(ObjectUtils.EmptyObjects, "min()"), Is.Null);
+    }
+
+    [Test]
+    public void MinAndMaxAggregatorSkipNull()
+    {
+        Assert.That(ExpressionEvaluator.GetValue(null, "{4, null, 5}.min()"), Is.EqualTo(4));
+        Assert.That(ExpressionEvaluator.GetValue(null, "{null, 4, 5}.min()"), Is.EqualTo(4));
+        Assert.That(ExpressionEvaluator.GetValue(null, "{5, 4, null}.min()"), Is.EqualTo(4));
+        Assert.That(ExpressionEvaluator.GetValue(null, "{null, null}.min()"), Is.Null);
+
+        Assert.That(ExpressionEvaluator.GetValue(null, "{4, null, 5, null}.max()"), Is.EqualTo(5));
+        Assert.That(ExpressionEvaluator.GetValue(null, "{null, null}.max()"), Is.Null);
     }
 
     [Test]

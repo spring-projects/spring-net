@@ -26,7 +26,9 @@ namespace Spring.Expressions;
 [Serializable]
 public class OpMatches : BinaryOperator
 {
-    private Regex regex;
+    // The first pattern, compiled. It is the only one if the pattern is a string literal.
+    private volatile Regex _regex;
+    private bool _isConstant;
 
     /// <summary>
     /// Create a new instance
@@ -56,19 +58,35 @@ public class OpMatches : BinaryOperator
     /// </returns>
     protected override object Get(object context, EvaluationContext evalContext)
     {
-        if (regex == null)
+        string text = GetLeftValue(context, evalContext) as string;
+
+        Regex regex = _regex;
+        if (regex != null && _isConstant)
         {
-            lock (this)
-            {
-                if (regex == null)
-                {
-                    string pattern = GetRightValue(context, evalContext) as string;
-                    regex = new Regex(pattern, RegexOptions.Compiled);
-                }
-            }
+            return regex.IsMatch(text);
         }
 
-        string text = GetLeftValue(context, evalContext) as string;
-        return regex.IsMatch(text);
+        string pattern = GetRightValue(context, evalContext) as string;
+        if (regex == null)
+        {
+            regex = new Regex(pattern, RegexOptions.Compiled);
+            _isConstant = IsStringLiteral(Right);
+            _regex = regex; // last, for the other threads
+        }
+
+        // Compiling takes milliseconds. That pays off for a pattern that stays, but not for one that keeps changing:
+        // the static method has a cache for those.
+        return regex.ToString() == pattern ? regex.IsMatch(text) : Regex.IsMatch(text, pattern);
+    }
+
+    private static bool IsStringLiteral(SpringAST node)
+    {
+        // The parser puts each operand into an expression, and parentheses add another one.
+        while (node is Expression && node.getNumberOfChildren() == 1)
+        {
+            node = node.getFirstChild();
+        }
+
+        return node is StringLiteralNode;
     }
 }

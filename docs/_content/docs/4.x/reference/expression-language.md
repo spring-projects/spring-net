@@ -92,8 +92,8 @@ The words `and`, `between`, `false`, `in`, `is`, `like`, `matches`, `new`, `null
 | `Coupon == null` | `true` | |
 | `null < 1` | `true` | `null` is less than everything. Also `<=`, `>` and `>=` |
 | `Status == 'Paid'` | `true` | An enum and its name, in the exact case |
-| `Status != 'New'` | `ArgumentException` | Only `==` knows the names |
-| `!(Status == 'New')` | `true` | Write this in its place |
+| `Status != 'New'` | `true` | |
+| `Status == 'Lost'` | `ArgumentException` | The enum has no such name |
 | `2 between {1, 5}` | `true` | Both ends included |
 | `'gift' in Tags` | `true` | A list, an array, or the keys of a dictionary |
 | `Lines[0].Price in {7, 12.5}` | `false` | Unlike `==`, `in` needs the same type. With `12.5m`, it is `true` |
@@ -102,11 +102,9 @@ The words `and`, `between`, `false`, `in`, `is`, `like`, `matches`, `new`, `null
 | `Customer.Name like 'a*'` | `true` | Upper and lower case don't matter |
 | `Customer.Name matches 'd'` | `true` | A [regular expression](https://learn.microsoft.com/dotnet/standard/base-types/regular-expressions). Case matters, and a part is enough |
 
-In a pattern of `like`, `*` is any text, `?` one character, `#` one digit, `[a-c]` one of these, and `[!a]` one other. The whole text has to match. An empty text or `null` doesn't match `*`.
+A parsed expression compiles the first pattern that `matches` gets. A pattern that changes, as in `Name matches #pattern`, works too, but is slower.
 
-:::caution[`matches` keeps its first pattern]
-A parsed expression such as `Name matches #pattern` uses the first pattern it gets for all later calls. For a pattern that changes, call `T(System.Text.RegularExpressions.Regex).IsMatch(Name, #pattern)`.
-:::
+In a pattern of `like`, `*` is any text, `?` one character, `#` one digit, `[a-c]` one of these, and `[!a]` one other. The whole text has to match. An empty text or `null` doesn't match `*`.
 
 ## Combine and choose
 

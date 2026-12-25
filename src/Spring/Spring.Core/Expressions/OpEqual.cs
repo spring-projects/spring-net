@@ -52,9 +52,14 @@ public class OpEqual : BinaryOperator
     /// <returns>Node's value.</returns>
     protected override object Get(object context, EvaluationContext evalContext)
     {
-        object left = GetLeftValue(context, evalContext);
-        object right = GetRightValue(context, evalContext);
+        return AreEqual(GetLeftValue(context, evalContext), GetRightValue(context, evalContext));
+    }
 
+    /// <summary>
+    /// Compares two values, for this operator and for <see cref="OpNotEqual"/>.
+    /// </summary>
+    internal static bool AreEqual(object left, object right)
+    {
         if (left == null)
         {
             return (right == null);
