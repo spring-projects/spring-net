@@ -15,11 +15,13 @@
  */
 
 using System.Globalization;
+using System.Web;
 using System.Web.UI;
 using FakeItEasy;
 using NUnit.Framework;
 using Spring.Context;
 using Spring.Context.Support;
+using Spring.TestSupport;
 using Spring.Validation;
 using Spring.Web.UI.Validation;
 
@@ -260,6 +262,82 @@ public class AbstractValidationControlTests
         // test global name resolution
         outerVC.ValidationContainerName = "::userControl";
         Assert.That(outerVC.TheValidationContainer.ValidationErrors.GetErrors("provider").Count, Is.EqualTo(1));
+    }
+
+    private static readonly object[] Parameters =
+    {
+        new object[] { "<b>{0}</b>", "<i title='C'>A & B</i>", "<b>&lt;i title=&#39;C&#39;&gt;A &amp; B&lt;/i&gt;</b>" },
+        new object[] { "{0}", '<', "&lt;" },
+        new object[] { "{0}", new Customer("<i>Ada</i>"), "&lt;i&gt;Ada&lt;/i&gt;" },
+        new object[] { "{0}", new DefaultMessageSourceResolvable(new[] { "nested" }, new object[] { "<i>" }), "<u>&lt;i&gt;</u>" },
+        new object[] { "{0}", new HtmlString("<i>Ada</i>"), "<i>Ada</i>" },
+        new object[] { "{0:000}", 7, "007" },
+        new object[] { "{0:yyyy}", new DateTime(2004, 8, 14), "2004" },
+        new object[] { "{0:hh\\-mm}", new TimeSpan(3, 20, 0), "03-20" },
+        new object[] { "{0}", DayOfWeek.Friday, "Friday" },
+        new object[] { "[{0}]", null, "[]" }
+    };
+
+    [TestCaseSource(nameof(Parameters))]
+    public void ParametersAreEncodedAndTheTextIsNot(string text, object parameter, string expected)
+    {
+        TestValidationControl vc = new TestValidationControl();
+        SetMessage(vc, text, parameter);
+
+        vc.TestRender(null);
+
+        Assert.That(vc.LastErrorsRendered, Is.EqualTo(new[] { expected }));
+    }
+
+    [Test]
+    public void ControlsRenderAParameterAsText()
+    {
+        Assert.That(Render(new ValidationSummary(), "<b>{0}</b>", "A & <i>B</i>"), Does.Contain("<b>A &amp; &lt;i&gt;B&lt;/i&gt;</b>"));
+        Assert.That(Render(new ValidationError(), "<b>{0}</b>", "A & <i>B</i>"), Does.Contain("<b>A &amp; &lt;i&gt;B&lt;/i&gt;</b>"));
+    }
+
+    [Test]
+    public void IconShowsInputAsItIs()
+    {
+        ValidationError control = new ValidationError { Renderer = new IconValidationErrorsRenderer { IconSrc = "error.gif" } };
+        string html = Render(control, "{0} & Co.", "A & \"B\" &amp; <C>");
+
+        string title = html.Split(new[] { "title=\"" }, StringSplitOptions.None)[1].Split('"')[0];
+        Assert.That(HttpUtility.HtmlDecode(title), Is.EqualTo("A & \"B\" &amp; <C> & Co."));
+    }
+
+    private static string Render(AbstractValidationControl control, string text, object parameter)
+    {
+        SetMessage(control, text, parameter);
+        using (new TestWebContext("/shop", "SignUp.aspx"))
+        {
+            new TestPage(HttpContext.Current).Controls.Add(control);
+            StringWriter html = new StringWriter();
+            control.RenderControl(new HtmlTextWriter(html));
+            return html.ToString();
+        }
+    }
+
+    private static void SetMessage(AbstractValidationControl control, string text, object parameter)
+    {
+        StaticMessageSource messages = new StaticMessageSource();
+        messages.AddMessage("msgId", CultureInfo.CurrentUICulture, text);
+        messages.AddMessage("nested", CultureInfo.CurrentUICulture, "<u>{0}</u>");
+        control.MessageSource = messages;
+        control.ValidationErrors = new ValidationErrors();
+        control.ValidationErrors.AddError(control.Provider, new ErrorMessage("msgId", parameter));
+    }
+
+    private sealed class Customer
+    {
+        private readonly string _name;
+
+        public Customer(string name)
+        {
+            _name = name;
+        }
+
+        public override string ToString() => _name;
     }
 
     private class TestValidationControl : AbstractValidationControl

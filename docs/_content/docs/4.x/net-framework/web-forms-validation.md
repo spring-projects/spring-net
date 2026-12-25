@@ -55,8 +55,12 @@ A provider is the `ID` of a control: `ValidationError` for one place, `Validatio
 
 The page derives from `Spring.Web.UI.Page` and fills `Customer` by [data binding](web-forms-data-binding.md). The validator doesn't see input that couldn't be converted, so check `ValidationErrors.IsEmpty` too. The texts are in the resource file `App_LocalResources/SignUp.aspx.resx`, under the `id` of the message. A provider without a control is ignored.
 
-:::caution[Messages aren't encoded]
-The controls write a message as HTML. Don't put text from the user into it, such as the name: it could contain a script. To do it anyway, set their property `Renderer` to one of your own that encodes. None of those in `Spring.Web` does.
-:::
+## HTML in messages
+
+The controls write the text of a message as HTML, so `<b>{0}</b> is taken.` works. The value of a `<v:param>` is plain text, and the controls encode it: the name `A & B` appears as it was entered.
+
+- Bring input into a message only as a parameter. Never build the text of a message from it.
+- A parameter that is HTML on purpose must be an `IHtmlString`, such as a `System.Web.HtmlString`.
+- A class of your own for the property `Renderer` gets the messages with encoded parameters. Don't encode them again.
 
 On modern .NET, a controller can call [the same validator](../container/validation.md).

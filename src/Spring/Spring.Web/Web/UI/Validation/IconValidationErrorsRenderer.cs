@@ -15,6 +15,7 @@
  */
 
 using System.Text;
+using System.Web;
 using System.Web.UI;
 
 namespace Spring.Web.UI.Validation;
@@ -64,7 +65,8 @@ public class IconValidationErrorsRenderer : AbstractValidationErrorsRenderer
             string separator = "";
             foreach (string error in errors)
             {
-                sb.Append(separator).Append(error);
+                // The attribute is encoded below, and must not be encoded twice.
+                sb.Append(separator).Append(HttpUtility.HtmlDecode(error));
                 separator = "\n";
             }
 

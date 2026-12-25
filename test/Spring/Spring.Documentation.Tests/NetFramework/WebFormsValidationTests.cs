@@ -1,6 +1,9 @@
+using System.Globalization;
+using System.Web;
 using NUnit.Framework;
+using Spring.Context.Support;
 using Spring.Validation;
-using Spring.Web.UI.Validation;
+using Spring.Web.UI.Controls;
 using HtmlTextWriter = System.Web.UI.HtmlTextWriter;
 
 namespace Shop.WebFormsValidation
@@ -78,14 +81,24 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void MessagesAreNotEncoded()
+        public void ParametersAreEncodedAndTheTextIsNot()
         {
-            foreach (var renderer in new IValidationErrorsRenderer[] { new DivValidationErrorsRenderer(), new SpanValidationErrorsRenderer() })
-            {
-                var html = new StringWriter();
-                renderer.RenderErrors(null, new HtmlTextWriter(html), ["<b>A</b>"]);
-                Assert.That(html.ToString(), Does.Contain("<b>A</b>"));
-            }
+            Assert.That(Render(new ValidationSummary(), "A & <i>B</i>"), Does.Contain("<b>A &amp; &lt;i&gt;B&lt;/i&gt;</b> is taken."));
+            Assert.That(Render(new ValidationError(), "A & <i>B</i>"), Does.Contain("<b>A &amp; &lt;i&gt;B&lt;/i&gt;</b> is taken."));
+            Assert.That(Render(new ValidationError(), new HtmlString("A &amp; <i>B</i>")), Does.Contain("<b>A &amp; <i>B</i></b> is taken."));
+        }
+
+        private static string Render(AbstractValidationControl control, object name)
+        {
+            var messages = new StaticMessageSource();
+            messages.AddMessage("name.taken", CultureInfo.CurrentUICulture, "<b>{0}</b> is taken.");
+            control.MessageSource = messages;
+            control.ValidationErrors = new ValidationErrors();
+            control.ValidationErrors.AddError(control.Provider, new ErrorMessage("name.taken", name));
+
+            var html = new StringWriter();
+            control.RenderControl(new HtmlTextWriter(html));
+            return html.ToString();
         }
     }
 }
