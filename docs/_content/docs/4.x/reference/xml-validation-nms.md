@@ -17,7 +17,7 @@ description: The elements for validation rules and for listeners of NMS messages
 | `<v:validator>` | Your class says so | **`type`**, **`test`** |
 | `<v:group>` | All rules in it are | `fast-validate`: `false` |
 | `<v:any>` | At least one is | `fast-validate`: `true` |
-| `<v:exclusive>` | Exactly one is | `fast-validate`: `true`. Leave it: with `false`, three valid rules count as valid |
+| `<v:exclusive>` | Exactly one is | `fast-validate`: `true` |
 | `<v:collection>` | Each element is | `context`: the collection. `validate-all`: `false` stops at the first invalid element. `fast-validate` is the opposite, and `validate-all` decides if both are there. `include-element-errors`: `false` |
 | `<v:ref>` | Another validator is | **`name`**, `context`: the object to pass on |
 
