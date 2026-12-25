@@ -35,7 +35,7 @@ public class QuickStartTests
         {
             #region quick-start-program-xml
             #region home-start-xml
-            using var context = new XmlApplicationContext("file://objects.xml");
+            using var context = new XmlApplicationContext("file://~/objects.xml");
             #endregion
 
             var orders = context.GetObject<OrderService>();
@@ -49,7 +49,7 @@ public class QuickStartTests
     [Test]
     public void SameObjectForEachCaller()
     {
-        using var context = new XmlApplicationContext("file://objects.xml");
+        using var context = new XmlApplicationContext("file://~/objects.xml");
 
         Assert.That(context.GetObject<OrderService>(), Is.SameAs(context.GetObject("orderService")));
     }

@@ -129,14 +129,14 @@ Have the build copy the file beside the program:
 </ItemGroup>
 ```
 
-Start the container with that file, and ask for the service:
+Start the container with that file, and ask for the service. `~` is the folder of the program:
 
 <!-- snippet: quick-start-usings+quick-start-program-xml title="Program.cs" -->
 ```csharp title="Program.cs"
 using Shop;
 using Spring.Context.Support;
 
-using var context = new XmlApplicationContext("file://objects.xml");
+using var context = new XmlApplicationContext("file://~/objects.xml");
 
 var orders = context.GetObject<OrderService>();
 Console.WriteLine(orders.Report());

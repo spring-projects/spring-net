@@ -3,7 +3,7 @@ title: Replace what 4.0 removed
 description: The packages that have no version 4, how you notice that you use them, and what to use instead.
 ---
 
-Five packages end with version 3. Each one served a technology that .NET itself did not carry forward, or a library that nobody maintains. They keep working with Spring.NET 3.1, but cannot be mixed with version 4.
+Five packages have no version 4. Each one served a technology that .NET itself did not carry forward, or a library that nobody maintains. Four of them keep working with Spring.NET 3.1; `Spring.Messaging.Ems` already ended with 2.0.1. None can be mixed with version 4.
 
 ## At a glance
 
@@ -59,7 +59,7 @@ On modern .NET, use the `System.ServiceModel.Http` package for clients and [Core
 
 ### Web service clients and ASMX
 
-`WebServiceProxyFactory` created a client from a service description at run time. Generate the client at build time instead, with `dotnet-svcutil` or with Visual Studio, and describe it as an object.
+`WebServiceProxyFactory` created a client from a service description at run time. Generate the client at build time instead, with Visual Studio, `svcutil.exe` (.NET Framework) or `dotnet-svcutil` (modern .NET), and describe it as an object.
 
 `WebServiceExporter` turned an object into an ASMX service. Write the `.asmx` class by hand, and get the object from the container in it:
 

@@ -8,12 +8,12 @@ The base classes for tests kept their names and members. The test frameworks und
 | Package | Needs | Runs on |
 |---|---|---|
 | `Spring.Testing.NUnit` | NUnit 5.0.0 or later; it was 3.14 | .NET 10, .NET Framework 4.7.2 |
-| `Spring.Testing.Microsoft` | MSTest 4.5.2 or later; it was 3.4.3 | .NET 8 to 10, .NET Framework 4.7.2 |
+| `Spring.Testing.Microsoft` | MSTest 4.5.3 or later; it was 3.4.3 | .NET 8 to 10, .NET Framework 4.7.2 |
 
 ## NUnit
 
 1. Update `Spring.Testing.NUnit`, `NUnit` and `NUnit3TestAdapter` together.
-2. Move a test project on .NET 8 or 9 to .NET 10. NUnit 5 has no build for them that the package can use, and NuGet reports `NU1202`.
+2. Move a test project on .NET 8 or 9 to .NET 10. `Spring.Testing.NUnit` has no build for them, and NuGet reports `NU1202`.
 3. Correct the classic asserts. `Assert.AreEqual` and its relatives compile only with C# 14. With an older C# version, use `ClassicAssert.AreEqual` from `NUnit.Framework.Legacy`, or `Assert.That`:
 
 ```csharp del={1} ins={2}
@@ -30,7 +30,7 @@ This test ran on 3.x, and runs unchanged on 4.0:
 public class AccountsTests : AbstractTransactionalDbProviderSpringContextTests
 {
     // XML only: there is no way to name a [Configuration] class here.
-    protected override string[] ConfigLocations => ["file://Data/transactions.xml"];
+    protected override string[] ConfigLocations => ["file://~/Data/transactions.xml"];
 
     // Set by type before each test.
     public IAccounts Accounts { get; set; }
@@ -64,7 +64,7 @@ Write one test that creates the whole container with the real configuration. It 
 [Test]
 public void ContainerStarts()
 {
-    using var context = new XmlApplicationContext("file://objects.xml");
+    using var context = new XmlApplicationContext("file://~/objects.xml");
 }
 ```
 

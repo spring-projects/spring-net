@@ -19,11 +19,11 @@ The list of providers is another one. A name with a version, such as `SqlServer-
 | SQLite | `SQLite` | `System.Data.SQLite` | `System.Data.SQLite.Core` |
 | Firebird | `Firebird` | `FirebirdSql.Data.FirebirdClient` | `FirebirdSql.Data.FirebirdClient` |
 
-These names work on both, so one configuration file can serve both: `System.Data.SqlClient`, `System.Data.SQLite`, `MySql.Data.MySqlClient` and `FirebirdSql.Data.FirebirdClient`. For Oracle, the same name stands for another driver.
+One configuration file can serve both with these names: `System.Data.SqlClient`, `System.Data.SQLite`, `MySql.Data.MySqlClient` and `FirebirdSql.Data.FirebirdClient`. On .NET Framework, all but the first ask for an old version of the driver: add a [binding redirect](binding-redirects.md) to yours. For Oracle, the same name stands for another driver.
 
 `Microsoft.Data.SqlClient` encrypts the connection by default. If the server has no trusted certificate, the connection fails: install one, or set `Encrypt` in the connection string knowingly.
 
-ODBC, OLE DB, DB2, Informix and Sybase are not in the list of modern .NET. You can describe a provider yourself in a file `dbProviders.xml` beside the program, in the format of the [built-in list](https://github.com/spring-projects/spring-net/blob/main/src/Spring/Spring.Data/Data/Common/dbproviders_netcore.xml).
+ODBC, OLE DB, DB2, Informix and Sybase are not in the list of modern .NET. You can describe a provider yourself in a file `dbProviders.xml` in the current folder, in the format of the [built-in list](https://github.com/spring-projects/spring-net/blob/main/src/Spring/Spring.Data/Data/Common/dbproviders_netcore.xml).
 
 ## Ambient state
 
@@ -76,7 +76,7 @@ If you need a queue after the move, use [NMS with ActiveMQ](../../3.x/messaging-
 | `file://`, `assembly://`, `config://`, `http://`, `https://`, `ftp://` | Same |
 | `web://` | Unknown: it belongs to `Spring.Web` |
 
-`file://` paths are relative to the folder of the program, not to the current folder. On Linux, names of files are case-sensitive.
+`file://objects.xml` is relative to the current folder, and `file://~/objects.xml` to the folder of the program. Use the second: a service is started in another folder. On Linux, names of files are case-sensitive.
 
 ## Serialization
 

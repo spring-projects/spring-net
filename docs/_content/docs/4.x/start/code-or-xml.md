@@ -29,7 +29,7 @@ A configuration class can import an XML file, and get its objects through a prop
 <!-- snippet: mixing-code title="NewConfiguration.cs" {2} -->
 ```csharp title="NewConfiguration.cs" {2}
 [Configuration]
-[ImportResource("file://Start/repositories.xml")]
+[ImportResource("file://~/Start/repositories.xml")]
 public class NewConfiguration
 {
     // An object that the XML file describes.
@@ -77,7 +77,7 @@ Scanning skips assemblies whose names start with `Spring.`, `Quartz`, `NHibernat
 
 - The class is not `sealed`, and the methods are `public virtual` without parameters.
 - To use another object of the same class, call its method. To use one from elsewhere, take it through an `[Autowired]` property.
-- `[Import(typeof(OtherConfiguration))]` adds another class, and `[ImportResource("file://objects.xml")]` an XML file.
+- `[Import(typeof(OtherConfiguration))]` adds another class, and `[ImportResource("file://~/objects.xml")]` an XML file beside the program.
 
 ## What only XML can do
 

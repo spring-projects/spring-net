@@ -94,6 +94,7 @@ With Quartz3, `LocalDataSourceJobStore` wrote jobs in the current Spring.NET tra
 - A cron time that falls into the hour skipped by daylight saving time fires when that hour ends.
 - `EndTimeUtc` is inclusive: a trigger that ends at a fire time fires once more.
 - Cron expressions are read more strictly.
+- Your `QuartzProperties` are checked: the scheduler refuses to start with a key it does not know, and with `quartz.serializer.type` set to `binary`.
 - A second listener with the same name replaces the first.
 
 The [README of the package](https://github.com/spring-projects/spring-net/blob/main/src/Spring/Spring.Scheduling.Quartz4/README.md) has every detail, and Quartz.NET has a [migration guide](https://www.quartz-scheduler.net/documentation/quartz-4.x/migration-guide.html) of its own.

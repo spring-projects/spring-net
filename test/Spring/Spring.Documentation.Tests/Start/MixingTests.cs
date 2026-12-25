@@ -7,7 +7,7 @@ namespace Shop.Mixing
 {
     #region mixing-code
     [Configuration]
-    [ImportResource("file://Start/repositories.xml")]
+    [ImportResource("file://~/Start/repositories.xml")]
     public class NewConfiguration
     {
         // An object that the XML file describes.
@@ -49,7 +49,7 @@ namespace Shop.Tests
         [Test]
         public void XmlThatScansForCode()
         {
-            using var context = new XmlApplicationContext("file://Start/scanning.xml");
+            using var context = new XmlApplicationContext("file://~/Start/scanning.xml");
 
             Assert.That(context.GetObject<OrderService>().Report(), Is.EqualTo("Open orders: books, coffee"));
         }

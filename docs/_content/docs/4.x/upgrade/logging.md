@@ -22,7 +22,7 @@ Spring.LogManager.LoggerFactory = loggers;
 
 `AddConsole` is in the package `Microsoft.Extensions.Logging.Console`. Serilog, NLog, log4net and others have a provider for `Microsoft.Extensions.Logging`, so your log files stay as they are.
 
-The category of a message is the full name of the class that writes it. `AddFilter("Spring", …)` covers them all.
+The category of a message is the full name of the class that writes it, so `AddFilter("Spring", …)` covers them. `LogExceptionHandler`, and the `log` statements of `ExceptionHandlerAdvice` with it, are the exception: they write to the category `LogExceptionHandler`, or the one you set as `LogName`, at the level `Trace` unless you set `LogLevel`. Give that category a filter of its own.
 
 :::caution[Order and lifetime]
 - A logger that was created before the factory was set stays silent.
@@ -72,4 +72,4 @@ Then remove the `Common.Logging` packages, unless your own code uses them. Both 
 
 ## What the messages look like
 
-Messages are templates with named values, such as `Creating object '{ObjectName}'`, so a structured log can search by object name. Since 3.1, connection strings are no longer written to the log.
+Messages are templates with named values, such as `Creating instance of Object '{ObjectName}'`, so a structured log can search by object name. Since 3.1, connection strings are no longer written to the log.

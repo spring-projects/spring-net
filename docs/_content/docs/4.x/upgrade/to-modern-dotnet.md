@@ -38,7 +38,7 @@ Microsoft's [porting guide](https://learn.microsoft.com/dotnet/core/porting/) co
 | MSMQ | Move to another broker, or keep that part on .NET Framework: [MSMQ](what-differs.md#msmq) |
 | Transactions over several databases | Avoid them, or turn them on, on Windows only: [Distributed transactions](what-differs.md#distributed-transactions) |
 | `ServiceDomainPlatformTransactionManager` | `TxScopeTransactionManager` |
-| `web://` in resource names | `file://` or `assembly://` |
+| `web://` in resource names | `file://~/` or `assembly://` |
 
 ## Build for both
 
@@ -163,9 +163,11 @@ builder.Services.AddSingleton(services => services.GetRequiredService<IApplicati
 
 - `RegisterSingleton` offers an object of the host to Spring.NET. Do it before `Refresh()`.
 - The last line offers an object of Spring.NET to the host. A controller or a `BackgroundService` can then ask for `IPricing` in its constructor.
-- The host disposes the container when it stops.
+- The container starts when something first asks for it. If it only has listeners or a scheduler, call `app.Services.GetRequiredService<IApplicationContext>()` before `Run()`.
+- When the host is disposed, which `Run()` does at its end, it disposes the container.
+- Each side disposes what it got from the other, too. The `Dispose` of a shared object must allow a second call.
 
-An application with XML calls `new XmlApplicationContext("file://objects.xml")` in the same place. That constructor starts the container at once, so set the logger factory before it.
+An application with XML calls `new XmlApplicationContext("file://~/objects.xml")` in the same place. That constructor starts the container at once, so set the logger factory before it.
 
 :::caution[Singletons only]
 Offer singletons in both directions. A *scoped* service of the host, such as a `DbContext`, must not go into the container: it would live forever.

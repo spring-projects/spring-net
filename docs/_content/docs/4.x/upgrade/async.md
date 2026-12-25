@@ -4,14 +4,14 @@ description: Why a transaction, retry or cache aspect does not work on an async 
 ---
 
 :::danger[A transaction on an async method commits too early]
-`[Transaction]` on a method that returns a `Task` commits at the first `await` that has to wait. What fails after it is not rolled back. There is no error and no warning.
+`[Transaction]` on a method that returns a `Task` commits when the method returns the `Task`: at the first `await` that has to wait, or at its end. No exception of the method rolls it back. There is no error and no warning.
 :::
 
 This is the same in 3.x and 4.0. It is worth a search before you upgrade, because more code becomes async on modern .NET.
 
 ## What happens
 
-An aspect runs around the *call* of a method. An async method returns its `Task` at the first `await`, long before the work is done. For the aspect, the method has then ended well:
+An aspect runs around the *call* of a method. An async method returns its `Task` at the first `await`, long before the work is done, and every exception goes into the `Task`. For the aspect, the method has always ended well:
 
 <!-- snippet: async-transaction title="Payments.cs" {8} -->
 ```csharp title="Payments.cs" {8}
@@ -32,7 +32,7 @@ The row stays in the database.
 
 | Aspect | On an async method |
 |---|---|
-| `[Transaction]` | Commits at the first `await`; a later failure is not rolled back |
+| `[Transaction]` | Commits at the first `await`; no failure is rolled back |
 | `RetryAdvice` | Does not retry: the failure is in the `Task`, which it does not look at |
 | `CacheAspect` | Stores the `Task`, also one that fails later |
 | `ExceptionHandlerAdvice` | Does not see the exception |
@@ -45,6 +45,8 @@ Search for methods that have both, in your classes and in the names that your `<
 ```text
 \[Transaction[^\]]*\]\s*public\s+(override\s+|virtual\s+)?(async|Task|ValueTask)
 ```
+
+This finds the attribute on methods. It can also be on a class: check the async methods of those classes, too.
 
 ## What to do instead
 
@@ -96,6 +98,8 @@ public async Task Save(Task bankAnswer)
 <!-- endsnippet -->
 
 `AdoTemplate` works inside it. Do not put `[Transaction]` on the same method.
+
+This scope runs at the isolation level `Serializable`, and `[Transaction]` at `ReadCommitted`. Pass `TransactionOptions` to the constructor to keep `ReadCommitted`, which locks less.
 
 :::caution[One connection at a time]
 Each call of `AdoTemplate` opens a connection. Two that are open together need a [distributed transaction](what-differs.md#distributed-transactions).

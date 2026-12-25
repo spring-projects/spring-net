@@ -11,7 +11,7 @@ namespace Shop.Tests;
 public class AccountsTests : AbstractTransactionalDbProviderSpringContextTests
 {
     // XML only: there is no way to name a [Configuration] class here.
-    protected override string[] ConfigLocations => ["file://Data/transactions.xml"];
+    protected override string[] ConfigLocations => ["file://~/Data/transactions.xml"];
 
     // Set by type before each test.
     public IAccounts Accounts { get; set; }

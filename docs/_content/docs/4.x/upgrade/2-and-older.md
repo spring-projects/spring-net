@@ -3,7 +3,7 @@ title: Upgrade from 2.x or older
 description: Go to 3.1 first. These packages and behaviours changed on the way.
 ---
 
-Go to 3.1 before you go to 4.0. It still has the packages that 4.0 removed, so you can change one thing at a time.
+Go to 3.1 before you go to 4.0. It still has the packages that 4.0 removed, except TIBCO EMS, so you can change one thing at a time.
 
 ## 1. Raise the target framework
 

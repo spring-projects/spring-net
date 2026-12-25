@@ -79,7 +79,7 @@ context.Refresh();
 
 <!-- snippet: home-start-xml -->
 ```csharp
-using var context = new XmlApplicationContext("file://objects.xml");
+using var context = new XmlApplicationContext("file://~/objects.xml");
 ```
 <!-- endsnippet -->
 
