@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region expressions-xml -->
+  <object id="book" type="Shop.Expressions.Prices, Shop">
+    <property name="Net" value="10" />
+    <property name="Gross" expression="10m * 1.25m" />
+  </object>
+
+  <object id="sale" type="Shop.Expressions.Prices, Shop">
+    <property name="Net" expression="@(book).Net / 2" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

@@ -58,6 +58,29 @@ public class AssemblyObjectDefinitionScanner : RequiredConstraintAssemblyTypeSca
     }
 
     /// <summary>
+    /// Registers the given types as a scan registers those it finds, but looks for no assembly.
+    /// </summary>
+    /// <param name="registry">The registry.</param>
+    /// <param name="types">The types to register.</param>
+    /// <exception cref="ArgumentException">
+    /// A scan would leave out one of the types. None of them is registered then.
+    /// </exception>
+    internal void RegisterTypes(IObjectDefinitionRegistry registry, Type[] types)
+    {
+        foreach (Type type in types)
+        {
+            if (!IsRequiredConstraintSatisfiedBy(type))
+            {
+                throw new ArgumentException(
+                    $"Cannot register '{type}': it must be a class that is not abstract, with exactly one attribute that is [Component] or derives from it, such as [Configuration].",
+                    nameof(types));
+            }
+        }
+
+        RegisterDefinitionsForTypes(registry, types);
+    }
+
+    /// <summary>
     /// Registers the defintions for types.
     /// </summary>
     /// <param name="registry">The registry.</param>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<hibernate-mapping xmlns="urn:nhibernate-mapping-2.2" assembly="Shop" namespace="Shop.Hibernate">
+  <class name="Customer" table="customer">
+    <id name="Id"><generator class="assigned" /></id>
+    <property name="Name" not-null="true" unique="true" />
+  </class>
+</hibernate-mapping>

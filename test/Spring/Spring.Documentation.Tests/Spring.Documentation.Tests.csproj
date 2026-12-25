@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\..\src\Spring\Spring.Core\Spring.Core.csproj" />
     <ProjectReference Include="..\..\..\src\Spring\Spring.Aop\Spring.Aop.csproj" />
     <ProjectReference Include="..\..\..\src\Spring\Spring.Data\Spring.Data.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Data.NHibernate5\Spring.Data.NHibernate5.csproj" />
     <ProjectReference Include="..\..\..\src\Spring\Spring.Messaging\Spring.Messaging.csproj" />
     <ProjectReference Include="..\..\..\src\Spring\Spring.Messaging.Nms\Spring.Messaging.Nms.csproj" />
     <ProjectReference Include="..\..\..\src\Spring\Spring.Testing.NUnit\Spring.Testing.NUnit.csproj" />
@@ -32,6 +33,7 @@
   <!-- Quartz 4 has no .NET Framework build. The other two are about what modern .NET lacks. -->
   <ItemGroup Condition=" '$(TargetFramework)' != 'net10.0' ">
     <Compile Remove="Integration\SchedulingTests.cs" />
+    <Compile Remove="Integration\JobTests.cs" />
     <Compile Remove="Integration\MsmqTests.cs" />
     <Compile Remove="Data\DistributedTransactionTests.cs" />
     <Reference Include="System.Configuration" />

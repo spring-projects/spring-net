@@ -333,8 +333,8 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
     {
         HibernateTransactionObject txObject = (HibernateTransactionObject) transaction;
 
-        if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider)
-                               && !txObject.ConnectionHolder.SynchronizedWithTransaction)
+        // Connections that can be suspended are unbound by now. Any other one makes it impossible to bind ours below.
+        if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider))
         {
             throw new IllegalTransactionStateException(
                 "Pre-bound ADO.NET Connection found - HibernateTransactionManager does not support " +

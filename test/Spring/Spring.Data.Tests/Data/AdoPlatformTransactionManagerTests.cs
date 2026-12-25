@@ -511,6 +511,73 @@ public class AdoPlatformTransactionManagerTests
         Assert.That(!TransactionSynchronizationManager.HasResource(dbProvider), Is.True, "Hasn't thread db provider");
     }
 
+    [Test]
+    public void ConnectionIsDisposedWhenOpenFails()
+    {
+        IDbConnection connection = A.Fake<IDbConnection>();
+        Exception failure = new TestSqlException("Cannot open", "314");
+        A.CallTo(() => connection.Open()).Throws(failure);
+
+        AssertFailedBeginDisposesConnection(connection, IsolationLevel.ReadCommitted, failure);
+    }
+
+    [Test]
+    public void ConnectionIsDisposedWhenDriverRefusesIsolationLevel()
+    {
+        IDbConnection connection = A.Fake<IDbConnection>();
+        Exception failure = new ArgumentException("Isolation level not supported");
+        A.CallTo(() => connection.BeginTransaction(IsolationLevel.Chaos)).Throws(failure);
+
+        AssertFailedBeginDisposesConnection(connection, IsolationLevel.Chaos, failure);
+    }
+
+    private static void AssertFailedBeginDisposesConnection(IDbConnection connection, IsolationLevel isolationLevel, Exception failure)
+    {
+        IDbProvider dbProvider = A.Fake<IDbProvider>();
+        A.CallTo(() => dbProvider.CreateConnection()).Returns(connection);
+
+        AdoPlatformTransactionManager tm = new AdoPlatformTransactionManager(dbProvider);
+        DefaultTransactionDefinition definition = new DefaultTransactionDefinition();
+        definition.TransactionIsolationLevel = isolationLevel;
+
+        Assert.That(
+            () => tm.GetTransaction(definition),
+            Throws.TypeOf<CannotCreateTransactionException>().With.InnerException.SameAs(failure));
+
+        A.CallTo(() => connection.Dispose()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void OuterTransactionContinuesWhenInnerRequiresNewFailsToBegin()
+    {
+        IDbProvider dbProvider = A.Fake<IDbProvider>();
+        IDbConnection outerConnection = A.Fake<IDbConnection>();
+        IDbTransaction outerTransaction = A.Fake<IDbTransaction>();
+        IDbConnection innerConnection = A.Fake<IDbConnection>();
+        Exception failure = new ArgumentException("Isolation level not supported");
+        A.CallTo(() => dbProvider.CreateConnection()).Returns(outerConnection).Once().Then.Returns(innerConnection);
+        A.CallTo(() => outerConnection.BeginTransaction(DefaultIsolationLevel)).Returns(outerTransaction);
+        A.CallTo(() => innerConnection.BeginTransaction(DefaultIsolationLevel)).Throws(failure);
+
+        AdoPlatformTransactionManager tm = new AdoPlatformTransactionManager(dbProvider);
+        tm.TransactionSynchronization = TransactionSynchronizationState.Always;
+
+        ITransactionStatus outerStatus = tm.GetTransaction(new DefaultTransactionDefinition());
+        ITransactionSynchronization outerSynchronization = A.Fake<ITransactionSynchronization>();
+        TransactionSynchronizationManager.RegisterSynchronization(outerSynchronization);
+
+        Assert.That(
+            () => tm.GetTransaction(new DefaultTransactionDefinition(TransactionPropagation.RequiresNew)),
+            Throws.TypeOf<CannotCreateTransactionException>().With.InnerException.SameAs(failure));
+
+        tm.Commit(outerStatus);
+
+        A.CallTo(() => outerTransaction.Commit()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => outerSynchronization.BeforeCommit(false)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => outerSynchronization.AfterCompletion(TransactionSynchronizationStatus.Committed)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => innerConnection.Dispose()).MustHaveHappenedOnceExactly();
+    }
+
     private object TransactionWithExceptionNoOp(ITransactionStatus status)
     {
         return null;

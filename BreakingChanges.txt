@@ -39,18 +39,13 @@ Changes (3.1 to 4.0)
    .asmx class by hand and resolve the object from the application context, or move to
    WCF/CoreWCF or ASP.NET Core.
 
-5. Dependency floors were raised: Microsoft.Extensions.Logging.Abstractions 8.0.3,
-   Microsoft.Bcl.HashCode 6.0.0, Microsoft.Win32.Registry 5.0.0, System.CodeDom 8.0.0,
-   NHibernate 5.7.1, Quartz 3.22.9, and Microsoft.AspNet.Mvc and Microsoft.AspNet.WebApi.WebHost
-   5.3.0 (Mvc/WebApi 5.3.0 brings Newtonsoft.Json 13 in place of the vulnerable 6.0.4).
+5. Dependency floors were raised: System.CodeDom 8.0.0, and Microsoft.AspNet.Mvc and
+   Microsoft.AspNet.WebApi.WebHost 5.3.0 (Mvc/WebApi 5.3.0 brings Newtonsoft.Json 13 in place of
+   the vulnerable 6.0.4).
    Several assembly versions moved with these floors:
 
    | Assembly                                  | 3.1      | 4.0      |
    |-------------------------------------------|----------|----------|
-   | Microsoft.Bcl.HashCode                    | 1.0.0.0  | 6.0.0.0  |
-   | Microsoft.Extensions.Logging.Abstractions | 8.0.0.0  | 8.0.0.3  |
-   | Quartz                                    | 3.12.0.0 | 3.22.9.0 |
-   | NHibernate                                | 5.6.0.0  | 5.7.0.0  |
    | System.Web.Mvc, System.Web.Http(.WebHost) | 5.2.7.0  | 5.3.0.0  |
    | System.Net.Http.Formatting                | 5.2.7.0  | 6.0.0.0  |
    | Newtonsoft.Json (via WebApi)              | 6.0.0.0  | 13.0.0.0 |
@@ -99,7 +94,8 @@ Changes (3.1 to 4.0)
 9. The test-framework packages moved up a major version:
    - Spring.Testing.NUnit requires NUnit 5.0.0 or later (was NUnit 3.14). Its netstandard2.0 build is
      gone, because NUnit 5 has none: the package now targets net10.0 and net472, so test projects on
-     .NET 8 or .NET 9 can no longer reference it (NU1202). The base classes
+     .NET 8 or .NET 9 have to move to .NET 10: NuGet gives them the .NET Framework build, with the
+     warning NU1701, and that isn't supported. The base classes
      (AbstractSpringContextTests, AbstractDependencyInjectionSpringContextTests,
      AbstractTransactionalSpringContextTests and AbstractTransactionalDbProviderSpringContextTests)
      are source compatible: no member, signature or attribute changed, and they still use [SetUp]
@@ -202,6 +198,16 @@ Changes (3.1 to 4.0)
 
 17. A violated check constraint in Oracle (ORA-02290) is a DataIntegrityViolationException, as for the other
    constraints, where it was an UncategorizedAdoException. This applies to all Oracle providers.
+
+18. The constructors of CollectionValidator that take validateAll now honour it. They did the opposite: true
+   stopped at the first wrong element, and false validated all of them. Code that passed the inverted value
+   to get the behaviour it wanted has to pass the other one. The ValidateAll and FastValidate properties, the
+   parameterless constructor and the validate-all attribute of the XML configuration are unchanged.
+
+19. fast-validate="false" on a collection validator of the XML configuration (<v:collection>) now works: all
+   elements are validated. It was ignored, because the schema's default validate-all="false" overrode it, so
+   the validator stopped at the first wrong element. Remove the attribute to keep that. A collection with
+   neither attribute still stops at the first wrong element, and validate-all still wins when both are given.
 
 Changes (3.0.x to 3.1)
 ========================

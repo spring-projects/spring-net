@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region collections-and-values-xml -->
+  <object id="weightCheck" type="Shop.Values.WeightCheck, Shop" />
+
+  <object id="shipping" type="Shop.Values.Shipping, Shop">
+    <property name="Carriers">
+      <list>
+        <value>Post</value>
+        <value>Courier</value>
+      </list>
+    </property>
+    <property name="Prices">
+      <dictionary>
+        <entry key="FI" value="4.90" />
+        <entry key="SE" value="7.50" />
+      </dictionary>
+    </property>
+    <property name="Checks">
+      <list>
+        <ref object="weightCheck" />
+        <object type="Shop.Values.AddressCheck, Shop" />
+      </list>
+    </property>
+    <property name="Timeout" value="30s" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

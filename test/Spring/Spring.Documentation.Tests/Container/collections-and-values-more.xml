@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+  <object id="everything" type="Shop.Values.Everything, Shop">
+    <property name="Array" value="a,b" />
+    <property name="List"><list><value>1</value><value>2</value></list></property>
+    <property name="Enumerable"><list><value>1</value><value>2</value></list></property>
+    <property name="Collection"><list><value>1</value><value>2</value></list></property>
+    <property name="Dictionary"><dictionary><entry key="a" value="1" /></dictionary></property>
+    <property name="ReadOnlyDictionary"><dictionary key-type="string" value-type="int"><entry key="a" value="1" /></dictionary></property>
+    <property name="Names"><name-values><add key="theme" value="dark" /></name-values></property>
+    <!-- #region collections-and-values-set -->
+    <property name="Countries">
+      <object type="System.Collections.Generic.HashSet&lt;string>, System.Core">
+        <constructor-arg name="collection">
+          <list element-type="string">
+            <value>FI</value>
+            <value>SE</value>
+          </list>
+        </constructor-arg>
+      </object>
+    </property>
+    <!-- #endregion -->
+    <property name="GetOnly"><list element-type="int"><value>2</value></list></property>
+    <property name="Nothing"><null /></property>
+    <property name="Empty" value="" />
+    <property name="Speed" value="express" />
+    <property name="Speeds" value="Normal,Express" />
+    <property name="Price" value="4.90" />
+    <property name="Day" value="2026-12-25" />
+    <property name="Days" value="30" />
+    <property name="Type" value="Shop.Values.WeightCheck, Shop" />
+    <property name="Address" value="https://example.com" />
+    <property name="Calculated" expression="6 * 7" />
+  </object>
+</objects>

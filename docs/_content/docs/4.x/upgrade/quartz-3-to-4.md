@@ -86,7 +86,7 @@ Skip this if your jobs are kept in memory, which is the default.
 - Job data is stored as JSON. `MethodInvokingJobDetailFactoryObject` puts an object into it that cannot be stored, so it works in memory only. Write a job class instead.
 
 :::caution[Spring transactions]
-With Quartz3, `LocalDataSourceJobStore` wrote jobs in the current Spring.NET transaction. Quartz4 cannot do that yet. If you depend on it, stay on Quartz3.
+With Quartz3 and `TxScopeTransactionManager`, jobs were stored in the current Spring.NET transaction. Quartz4 cannot do that yet. If you depend on it, stay on Quartz3.
 :::
 
 ## 5. Know what behaves differently

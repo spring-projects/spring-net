@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net"
+         xmlns:v="http://www.springframework.net/validation">
+
+  <v:any id="contactValidator">
+    <v:required test="Customer">
+      <v:message id="customer.required" providers="order" />
+    </v:required>
+    <v:required test="Email">
+      <v:message id="email.required" providers="order" />
+    </v:required>
+  </v:any>
+
+  <v:exclusive id="exclusiveValidator">
+    <v:message id="contact.both" providers="order" />
+    <v:required test="Customer" />
+    <v:required test="Email" />
+  </v:exclusive>
+
+  <v:group id="fastValidator" fast-validate="true">
+    <v:required test="Customer">
+      <v:message id="customer.required" providers="order" />
+    </v:required>
+    <v:required test="Email">
+      <v:message id="email.required" providers="order" />
+    </v:required>
+  </v:group>
+
+  <v:group id="strictValidator">
+    <v:exception throw="null" />
+    <v:required test="Customer">
+      <v:message id="customer.required" providers="order" />
+    </v:required>
+  </v:group>
+
+  <v:collection id="defaultLinesValidator" context="Lines" include-element-errors="true">
+    <v:condition test="Count > 0">
+      <v:message id="line.count" providers="lines" />
+    </v:condition>
+  </v:collection>
+
+  <v:group id="nestedValidator">
+    <v:ref name="orderValidator" />
+    <v:ref name="linesValidator" />
+  </v:group>
+
+  <v:regex id="codeValidator" test="Product" expression="[A-Z]{2}-[0-9]{2}">
+    <v:message id="line.code" providers="lines" />
+  </v:regex>
+
+  <v:condition id="limitValidator" test="Lines.Count &lt;= #maxLines" />
+
+</objects>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region validation-own-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:v="http://www.springframework.net/validation">
+
+  <v:validator id="pairsValidator" type="Shop.Validation.EvenNumberValidator, Shop" test="Count">
+    <v:message id="line.pairs" providers="lines" />
+  </v:validator>
+
+</objects>
+<!-- #endregion -->

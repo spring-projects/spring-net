@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region messages-xml -->
+  <!-- The id matters: the container looks for an object called messageSource. -->
+  <object id="messageSource" type="Spring.Context.Support.ResourceSetMessageSource, Spring.Core">
+    <property name="ResourceManagers">
+      <list>
+        <value>Shop.Container.MessagesTexts, Shop</value>
+      </list>
+    </property>
+  </object>
+
+  <object id="shippingMail" type="Shop.Messages.ShippingMail, Shop">
+    <constructor-arg ref="messageSource" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

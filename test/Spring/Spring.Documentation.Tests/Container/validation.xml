@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region validation-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:v="http://www.springframework.net/validation">
+
+  <v:group id="orderValidator">
+    <v:required test="Customer">
+      <v:message id="customer.required" providers="order" />
+    </v:required>
+    <v:condition test="Ships >= Placed" when="Ships != null">
+      <v:message id="ships.tooEarly" providers="order" />
+    </v:condition>
+  </v:group>
+
+  <object id="orderService" type="Shop.Validation.OrderService, Shop">
+    <constructor-arg ref="orderValidator" />
+  </object>
+
+</objects>
+<!-- #endregion -->

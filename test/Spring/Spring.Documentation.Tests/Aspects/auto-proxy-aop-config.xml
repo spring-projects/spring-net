@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net"
+         xmlns:aop="http://www.springframework.net/aop">
+
+  <object id="orderStore" type="Shop.AutoProxy.OrderStore, Shop" />
+
+  <object id="note" type="Shop.AutoProxy.NoteInterceptor, Shop">
+    <constructor-arg value="called" />
+  </object>
+
+  <!-- aop:config takes the advisors of its own elements only, not this one. -->
+  <object type="Spring.Aop.Support.DefaultPointcutAdvisor, Spring.Aop">
+    <constructor-arg ref="note" />
+  </object>
+
+  <aop:config />
+
+</objects>

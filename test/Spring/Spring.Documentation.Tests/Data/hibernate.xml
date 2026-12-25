@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region nhibernate-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:db="http://www.springframework.net/database"
+         xmlns:tx="http://www.springframework.net/tx">
+
+  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=hibernate.db" />
+
+  <object id="sessionFactory" type="Spring.Data.NHibernate.LocalSessionFactoryObject, Spring.Data.NHibernate5">
+    <property name="DbProvider" ref="dbProvider" />
+    <property name="MappingResources" value="file://~/Data/customer.hbm.xml" />
+    <property name="HibernateProperties">
+      <dictionary>
+        <entry key="dialect" value="NHibernate.Dialect.SQLiteDialect" />
+        <entry key="connection.driver_class" value="NHibernate.Driver.SQLite20Driver" />
+      </dictionary>
+    </property>
+    <!-- for GetCurrentSession() -->
+    <property name="ExposeTransactionAwareSessionFactory" value="true" />
+  </object>
+
+  <object id="transactionManager" type="Spring.Data.NHibernate.HibernateTransactionManager, Spring.Data.NHibernate5">
+    <property name="SessionFactory" ref="sessionFactory" />
+    <property name="DbProvider" ref="dbProvider" />
+  </object>
+
+  <object id="customerDao" type="Shop.Hibernate.CustomerDao, Shop">
+    <constructor-arg ref="sessionFactory" />
+  </object>
+
+  <!-- Translates the exceptions of classes with [Repository]. -->
+  <object type="Spring.Dao.Attributes.PersistenceExceptionTranslationPostProcessor, Spring.Data" />
+
+  <tx:attribute-driven transaction-manager="transactionManager" />
+
+</objects>
+<!-- #endregion -->

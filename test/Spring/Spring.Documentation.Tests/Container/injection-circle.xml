@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+  <object id="buyer" type="Shop.Receipts.Buyer, Shop">
+    <constructor-arg name="seller" ref="seller" />
+  </object>
+  <object id="seller" type="Shop.Receipts.Seller, Shop">
+    <constructor-arg name="buyer" ref="buyer" />
+  </object>
+</objects>

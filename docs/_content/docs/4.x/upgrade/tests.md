@@ -13,7 +13,7 @@ The base classes for tests kept their names and members. The test frameworks und
 ## NUnit
 
 1. Update `Spring.Testing.NUnit`, `NUnit` and `NUnit3TestAdapter` together.
-2. Move a test project on .NET 8 or 9 to .NET 10. `Spring.Testing.NUnit` has no build for them, and NuGet reports `NU1202`.
+2. Move a test project on .NET 8 or 9 to .NET 10. `Spring.Testing.NUnit` has no build for them: NuGet takes the one for .NET Framework and warns with `NU1701`. Simple tests may run, but this is not supported.
 3. Correct the classic asserts. `Assert.AreEqual` and its relatives compile only with C# 14. With an older C# version, use `ClassicAssert.AreEqual` from `NUnit.Framework.Legacy`, or `Assert.That`:
 
 ```csharp del={1} ins={2}
@@ -21,36 +21,9 @@ Assert.AreEqual(1, accounts.Count());
 Assert.That(accounts.Count(), Is.EqualTo(1));
 ```
 
-This test ran on 3.x, and runs unchanged on 4.0:
+4. Turn messages with placeholders into interpolated strings: `"row {0}", i` becomes `$"row {i}"`. The old form gives `CS1503`.
 
-<!-- snippet: transactional-test title="AccountsTests.cs" -->
-```csharp title="AccountsTests.cs"
-// Each test runs in a transaction that is rolled back.
-[TestFixture]
-public class AccountsTests : AbstractTransactionalDbProviderSpringContextTests
-{
-    // XML only: there is no way to name a [Configuration] class here.
-    protected override string[] ConfigLocations => ["file://~/Data/transactions.xml"];
-
-    // Set by type before each test.
-    public IAccounts Accounts { get; set; }
-
-    protected override void OnSetUpBeforeTransaction() =>
-        AdoTemplate.ExecuteNonQuery(CommandType.Text, "create table if not exists account(name text); delete from account");
-
-    [Test, Repeat(2)]
-    public void AddsAnAccount()
-    {
-        Accounts.Add("in a test", fail: false);
-
-        Assert.That(Accounts.Count(), Is.EqualTo(1));
-    }
-
-    [Test]
-    public void EarlierTestsLeftNothing() => Assert.That(Accounts.Count(), Is.Zero);
-}
-```
-<!-- endsnippet -->
+The Spring.NET part of the test classes needs no change. For the rest, see the [breaking changes of NUnit](https://docs.nunit.org/articles/nunit/release-notes/breaking-changes.html).
 
 ## MSTest
 
@@ -68,4 +41,6 @@ public void ContainerStarts()
 }
 ```
 
-More about these classes is in the [3.x manual](../../3.x/testing.md).
+It doesn't look at objects with `singleton="false"` or `lazy-init="true"`: get each of those once with `GetObject`.
+
+More about these classes: [Test with the container](../testing/index.md).

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region host-xml -->
+  <object id="pricing" type="Shop.Hosted.Pricing, Shop">
+    <constructor-arg ref="settings" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

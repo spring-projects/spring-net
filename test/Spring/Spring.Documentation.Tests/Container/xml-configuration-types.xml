@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+  <object id="own" type="Shop.XmlConfiguration.Store&lt;Shop.XmlConfiguration.PaymentService>, Shop" />
+  <object id="list" type="System.Collections.Generic.List&lt;string>" />
+  <object id="mscorlib" type="System.Collections.Generic.List&lt;string>, mscorlib" />
+  <object id="brackets" type="System.Collections.Generic.List&lt;[Shop.XmlConfiguration.PaymentService, Shop]>, mscorlib" />
+  <object id="nested" type="Shop.XmlConfiguration.Outer+Inner, Shop" />
+  <object id="short" type="Shop.XmlConfiguration.PaymentService" />
+  <object type="Shop.XmlConfiguration.PaymentService, Shop" />
+</objects>

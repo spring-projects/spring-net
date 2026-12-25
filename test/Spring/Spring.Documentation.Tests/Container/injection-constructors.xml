@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+  <object id="unnamed" type="Shop.Receipts.Label, Shop">
+    <constructor-arg value="5" />
+  </object>
+  <object id="named" type="Shop.Receipts.Label, Shop">
+    <constructor-arg name="number" value="5" />
+  </object>
+  <object id="customer" type="Shop.Receipts.Customer, Shop">
+    <property name="Invoice" ref="invoice" />
+  </object>
+  <object id="invoice" type="Shop.Receipts.Invoice, Shop">
+    <property name="Customer" ref="customer" />
+  </object>
+</objects>

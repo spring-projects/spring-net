@@ -9,7 +9,7 @@ dotnet add package Spring.Web.Conversation.NHibernate5
 ```
 
 Target framework: net472 (ASP.NET on .NET Framework). Depends on Spring.Core, Spring.Data, Spring.Data.NHibernate5 and
-NHibernate 5.7.1 or later. Install Spring.Web as well: it is not a package dependency, but session-scoped objects
+NHibernate 5.6.0 or later. Install Spring.Web as well: it is not a package dependency, but session-scoped objects
 (`scope="session"`) and `HttpApplicationConfigurer` come from it.
 
 ## Usage

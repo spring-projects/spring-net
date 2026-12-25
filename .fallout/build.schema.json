@@ -24,6 +24,7 @@
     "ExecutableTarget": {
       "type": "string",
       "enum": [
+        "AuditPackages",
         "Ci",
         "Clean",
         "Compile",

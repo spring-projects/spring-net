@@ -9,7 +9,7 @@ transactions. `SessionScope` shares a session across a block of code, and `OpenS
 dotnet add package Spring.Data.NHibernate5
 ```
 
-Target frameworks: netstandard2.0, net472, net10.0. Depends on Spring.Core, Spring.Aop, Spring.Data and NHibernate 5.7.1 or later.
+Target frameworks: netstandard2.0, net472, net10.0. Depends on Spring.Core, Spring.Aop, Spring.Data and NHibernate 5.6.0 or later.
 
 ## Usage
 

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region transactions-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:db="http://www.springframework.net/database"
+         xmlns:tx="http://www.springframework.net/tx">
+
+  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=shop.db" />
+
+  <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
+    <property name="DbProvider" ref="dbProvider" />
+  </object>
+
+  <object id="transactionManager" type="Spring.Data.Core.AdoPlatformTransactionManager, Spring.Data">
+    <property name="DbProvider" ref="dbProvider" />
+  </object>
+
+  <object id="orderService" type="Shop.Purchases.OrderService, Shop">
+    <constructor-arg ref="adoTemplate" />
+  </object>
+
+  <tx:attribute-driven transaction-manager="transactionManager" />
+
+</objects>
+<!-- #endregion -->

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region settings-xml -->
+<objects xmlns="http://www.springframework.net">
+
+  <object type="Spring.Objects.Factory.Config.VariablePlaceholderConfigurer, Spring.Core">
+    <property name="VariableSources">
+      <list>
+        <object type="Spring.Objects.Factory.Config.EnvironmentVariableSource, Spring.Core" />
+        <object type="Spring.Objects.Factory.Config.PropertyFileVariableSource, Spring.Core">
+          <property name="Location" value="file://~/settings.properties" />
+        </object>
+      </list>
+    </property>
+  </object>
+
+  <object id="mailer" type="Shop.Settings.Mailer, Shop">
+    <constructor-arg name="server" value="${MailServer}" />
+    <constructor-arg name="retries" value="${MailRetries}" />
+  </object>
+
+</objects>
+<!-- #endregion -->
