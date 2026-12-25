@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Web;
 using System.Web.UI;
 using Spring.Context;
 using Spring.Util;
@@ -244,6 +245,9 @@ public abstract class AbstractValidationControl : Control
     /// Error Messages are resolved using either an explicitely specified <see cref="MessageSource"/> or the
     /// <see cref="IMessageSource"/> obtained from the validation container.
     /// </para>
+    /// <para>
+    /// The parameters of a message are HTML-encoded, except an <see cref="IHtmlString"/>. The text of the message is not.
+    /// </para>
     /// </remarks>
     /// <returns>a list containing <see cref="string"/> elements. May return <c>null</c></returns>
     protected virtual IList<string> ResolveErrorMessages()
@@ -265,7 +269,12 @@ public abstract class AbstractValidationControl : Control
 
         IMessageSource messageSource = this.ResolveMessageSource();
 
-        errorMessages = validationErrors.GetResolvedErrors(this.Provider, messageSource);
+        errorMessages = new List<string>();
+        foreach (ErrorMessage error in validationErrors.GetErrors(this.Provider))
+        {
+            errorMessages.Add(new ErrorMessage(error.Id, HtmlMessageParameters.Encode(error.Parameters)).GetMessage(messageSource));
+        }
+
         return errorMessages;
     }
 

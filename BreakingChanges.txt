@@ -1,3 +1,13 @@
+Changes (3.1.1 to 3.1.2)
+========================
+
+1. The Web Forms controls ValidationSummary and ValidationError treat the parameters of a message (<v:param>) as plain
+   text, and HTML-encode them. The text of the message may still contain HTML.
+   - A parameter that is HTML on purpose has to be a System.Web.IHtmlString, such as an HtmlString.
+   - An IValidationErrorsRenderer of your own gets the messages with encoded parameters. If it encodes the messages
+     itself, remove that.
+   - The controls read an IValidationErrors of your own with GetErrors, where they called GetResolvedErrors.
+
 Changes (3.1.0 to 3.1.1)
 ========================
 
