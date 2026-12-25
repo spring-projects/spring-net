@@ -101,7 +101,9 @@ public sealed class MethodMatchers
 
         public bool Matches(MethodInfo m, Type targetType, object[] args)
         {
-            return a.Matches(m, targetType, args) || b.Matches(m, targetType, args);
+            // a half that does not match the method has no say, and only a runtime half is asked about the arguments
+            bool aMatches = a.Matches(m, targetType) && (!a.IsRuntime || a.Matches(m, targetType, args));
+            return aMatches || (b.Matches(m, targetType) && (!b.IsRuntime || b.Matches(m, targetType, args)));
         }
     }
 
