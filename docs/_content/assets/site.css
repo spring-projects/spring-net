@@ -42,7 +42,7 @@
 .code .line.del { background: light-dark(#fbdedb, #4d2623); }
 /* Code in a tab fills it, without a second frame. */
 .douze-tabs__panel > .code { margin-inline: calc(-1 * var(--douze-tabs-padding, 1rem)); border-width: 0 0 1px; border-radius: 0; }
-.douze-tabs__panel > .code:first-child { margin-block-start: calc(-1 * var(--douze-tabs-padding, 1rem)); }
+.douze-tabs__label + .code { margin-block-start: calc(-1 * var(--douze-tabs-padding, 1rem)); }
 .douze-tabs__panel > .code:last-child { margin-block-end: calc(-1 * var(--douze-tabs-padding, 1rem)); border: 0; }
 .douze-tabs { overflow: hidden; }
 :root .code pre { background: var(--code-bg); }
@@ -61,6 +61,7 @@
 .home h1 { font-size: clamp(2.1rem, 3.7vw, 3.1rem); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; }
 .hero .hero__text p { font-size: 1.15rem; }
 .hero__code { margin: 0; }
+.hero__code .code pre code { padding-inline-end: 0; } /* the first lines are short enough for the copy button */
 .hero__code > :last-child { margin-block-end: 0; }
 .hero__code .douze-tabs { background: var(--background); }
 .strip { display: block; width: 100%; height: 12px; object-fit: cover; }
