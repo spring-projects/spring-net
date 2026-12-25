@@ -211,25 +211,55 @@ public class DbProviderFactoryTests
         Assert.That(translated, Is.TypeOf(expected));
     }
 
-    /// <summary>
-    /// Creating the providers would need their drivers, so this reads the definitions.
-    /// </summary>
     [Test]
     public void EveryViolatedConstraintOfOracleIsTranslated()
     {
-        IConfigurableListableObjectFactory factory = ((IConfigurableApplicationContext) DbProviderFactory.ApplicationContext).ObjectFactory;
-        string[] names = factory.GetObjectDefinitionNames().Where(name => name.StartsWith("Oracle", StringComparison.Ordinal)).ToArray();
+        string[] names = NamesOfDefinitions(name => name.StartsWith("Oracle", StringComparison.Ordinal));
 
         Assert.That(names, Does.Contain("Oracle"));
         foreach (string name in names)
         {
-            ConstructorArgumentValues arguments = factory.GetObjectDefinition(name).ConstructorArgumentValues;
-            IObjectDefinition metadata = ((ObjectDefinitionHolder) arguments.GetNamedArgumentValue("dbMetaData").Value).ObjectDefinition;
-            string codes = (string) metadata.PropertyValues.GetPropertyValue("ErrorCodes.DataIntegrityViolationCodes").Value;
-
             // not null, check, foreign key without its parent, foreign key with children
-            Assert.That(codes.Split(','), Is.SupersetOf(new[] { "1400", "2290", "2291", "2292" }), name);
+            Assert.That(CodesOfDefinition(name, "DataIntegrityViolationCodes"), Is.SupersetOf(new[] { "1400", "2290", "2291", "2292" }), name);
         }
+    }
+
+    /// <summary>
+    /// SqlServerConstraintTests in Spring.Data.Integration.Tests gets these codes from a server.
+    /// </summary>
+    [Test]
+    public void EveryViolatedConstraintOfSqlServerIsTranslated()
+    {
+        // SQL Server Compact is another database, and its definition has no codes.
+        string[] names = NamesOfDefinitions(name => name == "MicrosoftSqlServer"
+            || (name.StartsWith("SqlServer", StringComparison.Ordinal) && !name.StartsWith("SqlServerCe", StringComparison.Ordinal)));
+
+        Assert.That(names, Does.Contain("MicrosoftSqlServer").And.Some.StartsWith("SqlServer"));
+        foreach (string name in names)
+        {
+            // not null, foreign key or check
+            Assert.That(CodesOfDefinition(name, "DataIntegrityViolationCodes"), Is.SupersetOf(new[] { "515", "547" }), name);
+            // unique index, primary key or unique constraint
+            Assert.That(CodesOfDefinition(name, "DuplicateKeyCodes"), Is.EquivalentTo(new[] { "2601", "2627" }), name);
+        }
+    }
+
+    private static IConfigurableListableObjectFactory Definitions =>
+        ((IConfigurableApplicationContext) DbProviderFactory.ApplicationContext).ObjectFactory;
+
+    private static string[] NamesOfDefinitions(Func<string, bool> predicate) =>
+        Definitions.GetObjectDefinitionNames().Where(predicate).ToArray();
+
+    /// <summary>
+    /// Creating the provider would need its driver, so this reads the definition.
+    /// </summary>
+    private static string[] CodesOfDefinition(string name, string property)
+    {
+        ConstructorArgumentValues arguments = Definitions.GetObjectDefinition(name).ConstructorArgumentValues;
+        IObjectDefinition metadata = ((ObjectDefinitionHolder) arguments.GetNamedArgumentValue("dbMetaData").Value).ObjectDefinition;
+        string codes = (string) metadata.PropertyValues.GetPropertyValue("ErrorCodes." + property)?.Value;
+
+        return codes?.Split(',') ?? [];
     }
 
     [TestCase("selec 1", typeof(BadSqlGrammarException))]

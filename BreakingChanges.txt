@@ -214,6 +214,13 @@ Changes (3.1 to 4.0)
    ApplicationContextException, disposed none of the objects and left the context unusable. Code that caught this
    exception finds it in the log.
 
+21. More violated constraints of SQL Server are translated, with all SQL Server providers:
+   - Errors 515 (NULL in a column that doesn't allow it) and 547 (a foreign key or a check constraint):
+     DataIntegrityViolationException, where they were an UncategorizedAdoException.
+   - Error 2601 (a duplicate in a unique index): DuplicateKeyException, where it was an UncategorizedAdoException.
+   - Error 2627 (a duplicate in a primary key or a unique constraint): DuplicateKeyException, where it was a
+     DataIntegrityViolationException. A DuplicateKeyException is one too, so code that catches it still works.
+
 Changes (3.0.x to 3.1)
 ========================
 

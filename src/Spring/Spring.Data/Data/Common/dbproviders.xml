@@ -52,8 +52,11 @@
                 <property name="ErrorCodes.PermissionDeniedCodes">
                     <value>229</value>
                 </property>
+                <property name="ErrorCodes.DuplicateKeyCodes">
+                    <value>2601,2627</value>
+                </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
-                    <value>544,2627,8114,8115</value>
+                    <value>515,544,547,8114,8115</value>
                 </property>
                 <property name="ErrorCodes.DeadlockLoserCodes">
                     <value>1205</value>
@@ -335,8 +338,11 @@
                 <property name="ErrorCodes.PermissionDeniedCodes">
                     <value>229</value>
                 </property>
+                <property name="ErrorCodes.DuplicateKeyCodes">
+                    <value>2601,2627</value>
+                </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
-                    <value>544,2627,8114,8115</value>
+                    <value>515,544,547,8114,8115</value>
                 </property>
                 <property name="ErrorCodes.DeadlockLoserCodes">
                     <value>1205</value>
@@ -385,8 +391,11 @@
                 <property name="ErrorCodes.PermissionDeniedCodes">
                     <value>229</value>
                 </property>
+                <property name="ErrorCodes.DuplicateKeyCodes">
+                    <value>2601,2627</value>
+                </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
-                    <value>544,2627,8114,8115</value>
+                    <value>515,544,547,8114,8115</value>
                 </property>
                 <property name="ErrorCodes.DeadlockLoserCodes">
                     <value>1205</value>
@@ -435,8 +444,11 @@
                 <property name="ErrorCodes.PermissionDeniedCodes">
                     <value>229</value>
                 </property>
+                <property name="ErrorCodes.DuplicateKeyCodes">
+                    <value>2601,2627</value>
+                </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
-                    <value>544,2627,8114,8115</value>
+                    <value>515,544,547,8114,8115</value>
                 </property>
                 <property name="ErrorCodes.DeadlockLoserCodes">
                     <value>1205</value>
