@@ -135,6 +135,103 @@ public sealed class MethodReplacerTests
         manager.DoSomething();
     }
 
+    private static readonly object[] ReturnValues =
+    {
+        new object[] { nameof(ReturnsAllKinds.Int), 42 },
+        new object[] { nameof(ReturnsAllKinds.Struct), new Price { Amount = 12.5m, Currency = "EUR" } },
+        new object[] { nameof(ReturnsAllKinds.Enum), DayOfWeek.Friday },
+        new object[] { nameof(ReturnsAllKinds.NullableInt), 42 },
+        new object[] { nameof(ReturnsAllKinds.NullableInt), null },
+        new object[] { nameof(ReturnsAllKinds.Class), "text" },
+        new object[] { nameof(ReturnsAllKinds.Class), null }
+    };
+
+    [TestCaseSource(nameof(ReturnValues))]
+    public void ReplacedMethodReturnsWhatTheReplacerReturns(string method, object value)
+    {
+        Assert.That(Call(ReplaceAll(value), method), Is.EqualTo(value));
+    }
+
+    [TestCase(nameof(ReturnsAllKinds.Int))]
+    [TestCase(nameof(ReturnsAllKinds.Struct))]
+    [TestCase(nameof(ReturnsAllKinds.Enum))]
+    public void ReplacerThatReturnsNullForAValueType(string method)
+    {
+        Assert.That(() => Call(ReplaceAll(null), method), Throws.TargetInvocationException
+            .With.InnerException.TypeOf<InvalidOperationException>()
+            .And.InnerException.Message.Contains(typeof(ReturnsAllKinds).FullName + "." + method));
+    }
+
+    [Test]
+    public void ReplacerThatReturnsAnotherType()
+    {
+        Assert.That(() => ReplaceAll(42L).Int(), Throws.TypeOf<InvalidCastException>());
+        Assert.That(() => ReplaceAll(42).Class(), Throws.TypeOf<InvalidCastException>());
+    }
+
+    [Test]
+    public void LookupMethodReturnsAStruct()
+    {
+        Price price = new Price { Amount = 12.5m, Currency = "EUR" };
+        RootObjectDefinition definition = new RootObjectDefinition(typeof(ReturnsAllKinds));
+        definition.MethodOverrides.Add(new LookupMethodOverride("Struct", "price"));
+        DefaultListableObjectFactory factory = new DefaultListableObjectFactory();
+        factory.RegisterObjectDefinition("target", definition);
+        factory.RegisterSingleton("price", price);
+
+        Assert.That(((ReturnsAllKinds) factory.GetObject("target")).Struct(), Is.EqualTo(price));
+    }
+
+    private static object Call(ReturnsAllKinds target, string method)
+    {
+        return typeof(ReturnsAllKinds).GetMethod(method).Invoke(target, null);
+    }
+
+    private static ReturnsAllKinds ReplaceAll(object value)
+    {
+        RootObjectDefinition definition = new RootObjectDefinition(typeof(ReturnsAllKinds));
+        foreach (string method in new[] { "Int", "Struct", "Enum", "NullableInt", "Class" })
+        {
+            definition.MethodOverrides.Add(new ReplacedMethodOverride(method, "replacer"));
+        }
+
+        DefaultListableObjectFactory factory = new DefaultListableObjectFactory();
+        factory.RegisterObjectDefinition("target", definition);
+        factory.RegisterSingleton("replacer", new ValueReplacer(value));
+        return (ReturnsAllKinds) factory.GetObject("target");
+    }
+
+    public class ReturnsAllKinds
+    {
+        public virtual int Int() => 0;
+
+        public virtual Price Struct() => default;
+
+        public virtual DayOfWeek Enum() => default;
+
+        public virtual int? NullableInt() => 0;
+
+        public virtual string Class() => "";
+    }
+
+    public struct Price
+    {
+        public decimal Amount;
+        public string Currency;
+    }
+
+    private sealed class ValueReplacer : IMethodReplacer
+    {
+        private readonly object _value;
+
+        public ValueReplacer(object value)
+        {
+            _value = value;
+        }
+
+        public object Implement(object target, MethodInfo method, object[] arguments) => _value;
+    }
+
     /// <summary>
     /// We don't specify any type fragments, so the method overload check will never pass.
     /// </summary>
