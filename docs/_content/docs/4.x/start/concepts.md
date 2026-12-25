@@ -33,7 +33,7 @@ flowchart LR
 ```
 
 1. The container reads all definitions.
-2. It creates every singleton, each one after what it needs. A type that does not exist or a dependency that is missing stops the application here, and not later in production.
+2. It creates every singleton that is not lazy, each one after what it needs. If the type or a dependency of one is missing, the application stops here, and not later in production. A mistake in a prototype or a lazy object shows when somebody first asks for it.
 3. The application asks for its first object, and gets it with everything behind it.
 4. When the container is disposed, it disposes the singletons that implement `IDisposable`.
 

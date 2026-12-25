@@ -106,7 +106,7 @@ Version 4 is in development. Its packages support these frameworks:
 | Testing.NUnit | Yes | Yes | No |
 | Web, Web.Mvc5, Web.Conversation.<wbr>NHibernate5 | No | Yes | No |
 
-.NET 8 and .NET 9 use the .NET Standard 2.0 packages.
+.NET 11 uses the builds for .NET 10. .NET 8 and .NET 9 use those for .NET Standard 2.0.
 
 ## Which documentation to read
 

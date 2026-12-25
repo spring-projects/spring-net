@@ -97,7 +97,7 @@ Console.WriteLine(orders.Report());
 ```
 <!-- endsnippet -->
 
-`Refresh()` starts the container. Nothing can be added after it.
+`Refresh()` starts the container, once. Add every configuration class before it: one that comes later is ignored without an error.
 
 :::
 

@@ -47,7 +47,7 @@ public partial class Build
                 .ToList();
             Assert.Empty(warnings, "The website has warnings:" + Environment.NewLine + string.Join(Environment.NewLine, warnings));
 
-            LinkMarkdownCopies();
+            FinishMarkdownCopies();
 
             Log.Information("The website is in {Directory}. 'dotnet douze serve -s docs' shows it while you write", DocsSiteDirectory);
         });

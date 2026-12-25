@@ -42,7 +42,7 @@ public class NewConfiguration
 ```
 <!-- endsnippet -->
 
-The property is there because an `[ObjectDef]` method cannot have parameters.
+The property is there because an `[ObjectDef]` method cannot have parameters. `[Configuration]` is in the namespace `Spring.Context.Attributes`, and `[Autowired]` in `Spring.Objects.Factory.Attributes`.
 
 ### Use code from XML
 
@@ -64,6 +64,10 @@ An application that starts from XML can look for configuration classes in its as
 <!-- endsnippet -->
 
 This takes the classes with `[Configuration]` or `[Component]` from one namespace. Without the filter, it takes them from every assembly whose name starts with `Shop`.
+
+:::caution[`[Autowired]` needs a line of XML]
+Without `<context:component-scan>` or `<context:attribute-config/>` in the file, `[Autowired]` does nothing: the property stays `null`, and there is no error.
+:::
 
 :::caution[Names that are never scanned]
 Scanning skips assemblies whose names start with `Spring.`, `Quartz`, `NHibernate.` and some others. An application called `Spring.Shop` finds nothing.

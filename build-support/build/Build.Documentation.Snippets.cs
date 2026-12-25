@@ -119,13 +119,14 @@ public partial class Build
         return string.Join('\n', lines.Select(x => x.Length < indent ? "" : x[indent..].TrimEnd())).Trim('\n');
     }
 
+    static readonly Regex s_snippetMarker = new(@"^<!-- (?:snippet: [^\n]*|endsnippet) -->\n", RegexOptions.Multiline);
     static readonly Regex s_markdownLink = new(@"\]\((?!https?:|mailto:|#)(?<target>[^)\s]+)");
     static readonly Regex s_apiAutoLink = new(@"\[\]\(api:(?<name>[^)\s]+)\)");
 
-    // Douze writes a Markdown copy of each page, for AI tools, with the links as they are in the source: relative to a source
-    // file that the site doesn't have. This makes them lead to the copies of the other pages.
-    // Remove it when Douze does that by itself.
-    void LinkMarkdownCopies()
+    // Douze writes a Markdown copy of each page, for AI tools. This removes the markers of the samples from it, and makes its
+    // links lead to the copies of the other pages: Douze leaves them as they are in the source, relative to a source file that
+    // the site doesn't have. The second part can go when Douze does that by itself.
+    void FinishMarkdownCopies()
     {
         const string site = "https://springframework.net";
         var broken = new List<string>();
@@ -137,7 +138,7 @@ public partial class Build
             var source = (DocsContentDirectory / folder / "index.md").FileExists() ? $"/{folder}/" : $"/{folder[..folder.LastIndexOf('/')]}/";
             var version = folder.Split('/')[1];
 
-            var text = s_apiAutoLink.Replace(File.ReadAllText(copy), match => $"[`{match.Groups["name"].Value}`](api:{match.Groups["name"].Value})");
+            var text = s_apiAutoLink.Replace(s_snippetMarker.Replace(File.ReadAllText(copy), ""), match => $"[`{match.Groups["name"].Value}`](api:{match.Groups["name"].Value})");
             text = s_markdownLink.Replace(text, match =>
             {
                 var link = match.Groups["target"].Value;

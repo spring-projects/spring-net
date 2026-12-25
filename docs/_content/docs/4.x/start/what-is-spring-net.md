@@ -20,7 +20,7 @@ It began as a port of the Java Spring Framework; version 1.0 came out in 2005. T
 | Tests | Load the container in NUnit and MSTest, and roll back the database |
 | Web | Web Forms, MVC 5 and Web API 2 on .NET Framework |
 
-Each part is a [package of its own](packages.md).
+The parts come in several packages, so you install only [what you need](packages.md).
 
 ## Its status
 
@@ -30,8 +30,8 @@ Version 3 is the current release. Version 4 adds builds for .NET 10 and drops pa
 
 ## Where it runs
 
-- **.NET 10** has builds of its own, except for the web packages.
-- **.NET 8 and 9** use the .NET Standard 2.0 builds.
+- **.NET 10** has builds of its own, except for the web packages. .NET 11 uses them too.
+- **.NET 8 and 9** use the .NET Standard 2.0 builds. NUnit support, Quartz4 and the web packages have none.
 - **.NET Framework** 4.7.2 or later runs every package except Quartz4.
 
 It runs on Windows, Linux and macOS. The web packages and MSMQ need Windows.

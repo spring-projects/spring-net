@@ -34,4 +34,4 @@ That manual was written for .NET Framework. Where version 4 or modern .NET diffe
 
 ## For AI tools
 
-Every page has a Markdown copy at its own address followed by `index.html.md`. [`/llms.txt`](/llms.txt) lists those of version 4.
+Every page of the documentation, except the API reference, has a Markdown copy at its own address followed by `index.html.md`. [`/llms.txt`](/llms.txt) lists those of version 4.

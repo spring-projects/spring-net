@@ -65,7 +65,7 @@ A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, wher
 
 Read the release notes, run `Docs`, and look at the home page, a long page and an API page in light and dark. Then remove what the new version makes unnecessary:
 
-- `LinkMarkdownCopies()` in `build-support/build/Build.Documentation.Snippets.cs`: 0.6.1 copies the links of a page into its Markdown copy as they are in the source.
+- The links part of `FinishMarkdownCopies()` in `build-support/build/Build.Documentation.Snippets.cs`: 0.6.1 copies the links of a page into its Markdown copy as they are in the source.
 - `.code .line.*` in `site.css`: 0.6.1 doesn't write the colours of marked lines to the stylesheet.
 - `aliases` of the `highlight` step in `douze.yml`: 0.6.1 doesn't know the language `C#`, which examples in XML comments use.
 
