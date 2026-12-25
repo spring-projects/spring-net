@@ -47,7 +47,6 @@ public class MethodInvokingJob : QuartzJobObject
     /// <summary>
     /// Invoke the method via the MethodInvoker.
     /// </summary>
-    /// <param name="context"></param>
 #if QUARTZ4
     protected override ValueTask ExecuteInternal(IJobExecutionContext context, CancellationToken cancellationToken)
 #else

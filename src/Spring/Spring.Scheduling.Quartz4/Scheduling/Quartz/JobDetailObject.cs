@@ -44,7 +44,6 @@ namespace Spring.Scheduling.Quartz;
 /// </remarks>
 /// <author>Juergen Hoeller</author>
 /// <seealso cref="IJobDetail.Key" />
-/// <seealso cref="JobKey.DefaultGroup" />
 public class JobDetailObject : IJobDetail, IObjectNameAware, IApplicationContextAware, IInitializingObject
 {
     private Type jobType;
@@ -81,7 +80,7 @@ public class JobDetailObject : IJobDetail, IObjectNameAware, IApplicationContext
     }
 
     /// <summary>
-    /// Sets the group of the job. Default is <see cref="JobKey.DefaultGroup"/>.
+    /// Sets the group of the job. Default is <c>JobKey.DefaultGroup</c>.
     /// </summary>
     public virtual string Group
     {

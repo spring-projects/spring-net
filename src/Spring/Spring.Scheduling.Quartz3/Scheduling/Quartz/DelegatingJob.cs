@@ -31,7 +31,7 @@ namespace Spring.Scheduling.Quartz;
 /// <author>Juergen Hoeller</author>
 /// <author>Marko Lahma (.NET)</author>
 /// <seealso cref="SpringObjectJobFactory" />
-/// <seealso cref="IJob.Execute(IJobExecutionContext)" />
+/// <seealso cref="IJob" />
 public class DelegatingJob : IJob
 {
     private readonly ThreadStart delegateInstance;

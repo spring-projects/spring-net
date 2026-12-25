@@ -23,8 +23,9 @@ public partial class Build
 
     // The warnings that the site may print. Any other one fails Docs.
     static readonly Regex s_toleratedDocsWarning = new(
-        // XML comments that name something the compiler can't find. The name is shown without a link.
-        "^warning: api-[34]: the documentation references '.+', which the compiler could not resolve");
+        // XML comments of 3.x that name something the compiler can't find. The name is shown without a link. In 4.x such a
+        // comment fails the build.
+        "^warning: api-3: the documentation references '.+', which the compiler could not resolve");
 
     static readonly Regex s_ansiEscapeSequence = new(@"\x1B\[[0-?]*[ -/]*[@-~]");
 
@@ -152,8 +153,8 @@ public partial class Build
             .SetAssemblyVersion(assemblyVersion)
             .SetFileVersion(versionPrefix)
             .SetVersionPrefix(versionPrefix)
+            // The projects of 3.x write no XML files by themselves, and their comments have mistakes.
             .SetProperty("GenerateDocumentationFile", true)
-            // Comments of members without documentation, and those that name something that is gone.
             .SetProperty("TreatWarningsAsErrors", false)
             .SetVerbosity(DotNetVerbosity.quiet)
             .AddProcessAdditionalArguments("-consoleLoggerParameters:ErrorsOnly"));

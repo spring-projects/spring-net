@@ -3,7 +3,7 @@ title: Choose the packages
 description: What each NuGet package of version 4 does, and where it runs.
 ---
 
-Start with `Spring.Core`. Add another package when you need what it does; each one brings the Spring.NET packages it depends on.
+Start with `Spring.Core`. Add another package when you need what it does; each one brings the Spring.NET packages it depends on. The packages of version 4 also contain the documentation of their types, which your editor shows while you type.
 
 :::caution[Until version 4 is released]
 NuGet installs 3.1. `Spring.Scheduling.Quartz4` doesn't exist there, and a container in code has no `context.Register`: the [quick start](quick-start.md) has the line to use instead.

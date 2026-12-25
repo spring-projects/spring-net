@@ -29,7 +29,7 @@ namespace Spring.Scheduling.Quartz;
 /// that are passed in via Spring's SchedulerFactoryObject.
 /// </remarks>
 /// <author>Juergen Hoeller</author>
-/// <seealso cref="IJobFactory" />
+/// <seealso cref="SpringObjectJobFactory" />
 /// <seealso cref="SchedulerFactoryObject.JobFactory" />
 public interface ISchedulerContextAware
 {
