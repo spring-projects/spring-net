@@ -15,7 +15,6 @@
  */
 
 using System.Runtime.Serialization;
-using Spring.Util;
 
 namespace Spring.Expressions;
 
@@ -52,31 +51,6 @@ public class OpNotEqual : BinaryOperator
     /// <returns>Node's value.</returns>
     protected override object Get(object context, EvaluationContext evalContext)
     {
-        object leftVal = GetLeftValue(context, evalContext);
-        object rightVal = GetRightValue(context, evalContext);
-
-        if (leftVal == null)
-        {
-            return (rightVal != null);
-        }
-        else if (rightVal == null)
-        {
-            return true;
-        }
-        else if (leftVal.GetType() == rightVal.GetType())
-        {
-            if (leftVal is Array)
-            {
-                return !ArrayUtils.AreEqual(leftVal as Array, rightVal as Array);
-            }
-            else
-            {
-                return !leftVal.Equals(rightVal);
-            }
-        }
-        else
-        {
-            return CompareUtils.Compare(leftVal, rightVal) != 0;
-        }
+        return !OpEqual.AreEqual(GetLeftValue(context, evalContext), GetRightValue(context, evalContext));
     }
 }
