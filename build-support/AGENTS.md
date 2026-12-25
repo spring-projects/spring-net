@@ -24,6 +24,10 @@ The git tag is the version authority (`v3.1.0` gives 3.1.0). `DetermineVersion()
 
 Every packable project under `src/Spring` has a `README.md` next to its csproj, which `src/Directory.Build.props` packs as the NuGet readme. A new package needs one: what it does, `dotnet add package`, target frameworks, a minimal snippet whose types, members and XML are checked against the code, and links.
 
+## XML documentation
+
+Every package contains the XML files of its assemblies, which editors and the website show. `src/Directory.Build.props` turns them on, so a comment that isn't well-formed or names something that doesn't exist fails the build. So does a public member without a comment, except in the projects that suppress `CS1591` because they still have such members: Spring.Core, Spring.Data, Spring.Messaging.Nms and Spring.Testing.NUnit. Don't add it to another project.
+
 ## Package audit
 
 `AuditPackages`, part of `Ci`, restores each packed package in a new project for each framework, as an application would, and fails when that brings a package with a known vulnerability. `build/Build.PackageAudit.cs` says what an audit of the solution misses.

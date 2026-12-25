@@ -88,7 +88,6 @@ public class MethodInvokingJobDetailFactoryObject : ArgumentConvertingMethodInvo
     /// Default is the default group of the Scheduler.
     /// </summary>
     /// <seealso cref="Group" />
-    /// <seealso cref="JobKey.DefaultGroup" />
     public virtual string Group
     {
         set => group = value;

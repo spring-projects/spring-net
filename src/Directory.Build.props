@@ -32,6 +32,8 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- The package contains the XML file, from which the editor shows the comments. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
 

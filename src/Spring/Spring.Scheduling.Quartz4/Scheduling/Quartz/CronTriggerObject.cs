@@ -160,7 +160,7 @@ public class CronTriggerObject : CronTriggerImpl, IJobDetailAwareTrigger, IObjec
     /// after it has injected all of an object's dependencies.
     /// </summary>
     /// <remarks>
-    /// The trigger key defaults to the Spring object name in <see cref="TriggerKey.DefaultGroup"/> unless
+    /// The trigger key defaults to the Spring object name in <c>TriggerKey.DefaultGroup</c> unless
     /// <see cref="TriggerBase.Key"/> was set, and the job key comes from <see cref="JobDetail"/> if that is set.
     /// </remarks>
     /// <exception cref="System.Exception">

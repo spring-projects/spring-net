@@ -393,7 +393,9 @@ public class CachedSession : IDecoratorSession
     /// <param name="selector">The selector.</param>
     /// <param name="noLocal">if set to <c>true</c> [no local].</param>
     /// <param name="subscriptionName">The durable or shared subscription name.</param>
-    /// <returns></returns>
+    /// <param name="shared">if set to <c>true</c>, several consumers can share the subscription.</param>
+    /// <param name="durable">if set to <c>true</c>, the subscription keeps messages while it has no consumer.</param>
+    /// <returns>The consumer, which returns to the cache when it is closed.</returns>
     protected async Task<IMessageConsumer> CreateConsumerInternalAsync(IDestination destination, string selector, bool noLocal, string subscriptionName, bool shared, bool durable)
     {
         transactionOpen = true;

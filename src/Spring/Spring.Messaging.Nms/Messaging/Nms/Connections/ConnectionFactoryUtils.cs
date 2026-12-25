@@ -181,6 +181,7 @@ public abstract class ConnectionFactoryUtils
     /// <param name="startConnection">whether the underlying Connection approach should be
     /// started in order to allow for receiving messages. Note that a reused Connection
     /// may already have been started before, even if this flag is <code>false</code>.</param>
+    /// <param name="sync">whether to start the connection with its synchronous method</param>
     /// <returns>
     /// the transactional Session, or <code>null</code> if none found
     /// </returns>

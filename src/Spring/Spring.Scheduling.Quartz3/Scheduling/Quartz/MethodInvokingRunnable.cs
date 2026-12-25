@@ -32,7 +32,7 @@ namespace Spring.Scheduling.Quartz;
 /// </p>
 /// </remarks>
 /// <author>Juergen Hoeller</author>
-/// <seealso cref="MethodInvoker" />
+/// <seealso cref="Spring.Objects.Support.MethodInvoker" />
 /// <seealso cref="ArgumentConvertingMethodInvoker" />
 public class MethodInvokingRunnable : ArgumentConvertingMethodInvoker, IInitializingObject, IThreadRunnable
 {

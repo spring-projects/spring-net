@@ -167,8 +167,8 @@ public class SchedulerFactoryObject : SchedulerAccessor, IFactoryObject, IObject
     /// If not specified, the default Scheduler will be used.
     /// </summary>
     /// <value>The name of the scheduler.</value>
-    /// <seealso cref="ISchedulerFactory.GetScheduler(string)"/>
-    /// <seealso cref="ISchedulerFactory.GetScheduler()"/>
+    /// <seealso cref="ISchedulerFactory.GetScheduler(string, CancellationToken)"/>
+    /// <seealso cref="ISchedulerFactory.GetScheduler(CancellationToken)"/>
     public virtual string SchedulerName
     {
         set => schedulerName = value;
@@ -339,7 +339,7 @@ public class SchedulerFactoryObject : SchedulerAccessor, IFactoryObject, IObject
     /// <value>
     /// 	<c>true</c> if [wait for jobs to complete on Shutdown]; otherwise, <c>false</c>.
     /// </value>
-    /// <seealso cref="IScheduler.Shutdown(bool)"/>
+    /// <seealso cref="IScheduler.Shutdown(bool, CancellationToken)"/>
     public virtual bool WaitForJobsToCompleteOnShutdown
     {
         set => waitForJobsToCompleteOnShutdown = value;
@@ -698,7 +698,7 @@ public class SchedulerFactoryObject : SchedulerAccessor, IFactoryObject, IObject
     /// <param name="schedName">the name of the scheduler to create</param>
     /// <returns>the Scheduler instance</returns>
     /// <seealso cref="AfterPropertiesSet"/>
-    /// <seealso cref="ISchedulerFactory.GetScheduler()"/>
+    /// <seealso cref="ISchedulerFactory.GetScheduler(CancellationToken)"/>
     protected virtual IScheduler CreateScheduler(ISchedulerFactory schedulerFactory, string schedName)
     {
         SchedulerRepository repository = SchedulerRepository.Instance;

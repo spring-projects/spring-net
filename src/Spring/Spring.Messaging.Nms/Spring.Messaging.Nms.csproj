@@ -4,6 +4,7 @@
     <TargetFrameworks>netstandard2.0;$(TargetFullFrameworkVersion);$(TargetModernFrameworkVersion)</TargetFrameworks>
     <Description>Apache NMS (ActiveMQ) messaging support in Spring.Net</Description>
     <PackageTags>$(PackageTags);nms;activemq;messaging</PackageTags>
+    <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

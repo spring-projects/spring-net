@@ -487,6 +487,7 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     /// ConnectionFactory.
     /// </summary>
     /// <param name="target">The original connection to wrap.</param>
+    /// <param name="acquireLock">whether to take the lock of the connection; <c>false</c> if the caller holds it</param>
     /// <returns>the wrapped connection</returns>
     protected virtual IConnection GetSharedConnection(IConnection target, bool acquireLock = true)
     {
