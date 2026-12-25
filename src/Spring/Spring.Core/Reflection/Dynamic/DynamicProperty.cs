@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Spring.Util;
 
@@ -83,7 +84,7 @@ public class SafeProperty : IDynamicProperty
 {
     private readonly PropertyInfo propertyInfo;
 
-    private static readonly IDictionary<PropertyInfo, DynamicPropertyCacheEntry> propertyCache = new Dictionary<PropertyInfo, DynamicPropertyCacheEntry>();
+    private static readonly ConcurrentDictionary<PropertyInfo, DynamicPropertyCacheEntry> propertyCache = new();
 
     /// <summary>
     /// Holds cached Getter/Setter delegates for a Property
@@ -105,17 +106,9 @@ public class SafeProperty : IDynamicProperty
     /// </summary>
     private static DynamicPropertyCacheEntry GetOrCreateDynamicProperty(PropertyInfo property)
     {
-        DynamicPropertyCacheEntry propertyInfo;
-        if (!propertyCache.TryGetValue(property, out propertyInfo))
-        {
-            propertyInfo = new DynamicPropertyCacheEntry(DynamicReflectionManager.CreatePropertyGetter(property), DynamicReflectionManager.CreatePropertySetter(property));
-            lock (propertyCache)
-            {
-                propertyCache[property] = propertyInfo;
-            }
-        }
-
-        return propertyInfo;
+        // read without a lock, also while another thread adds to the cache
+        return propertyCache.GetOrAdd(property, static key => new DynamicPropertyCacheEntry(
+            DynamicReflectionManager.CreatePropertyGetter(key), DynamicReflectionManager.CreatePropertySetter(key)));
     }
 
     private readonly PropertyGetterDelegate getter;

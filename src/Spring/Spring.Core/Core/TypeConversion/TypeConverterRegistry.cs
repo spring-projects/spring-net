@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Drawing;
@@ -39,7 +40,7 @@ public class TypeConverterRegistry
     private const string TypeConvertersSectionName = "spring/typeConverters";
 
     private static readonly object syncRoot = new object();
-    private static IDictionary<Type, TypeConverter> converters = new Dictionary<Type, TypeConverter>();
+    private static readonly ConcurrentDictionary<Type, TypeConverter> converters = new();
 
     /// <summary>
     /// Registers standard and configured type converters.

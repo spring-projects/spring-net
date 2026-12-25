@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Spring.Context.Support;
 using Spring.Core.TypeResolution;
@@ -95,7 +96,7 @@ public class ResourceHandlerRegistry
     private const string ResourcesSectionName = "spring/resourceHandlers";
 
     private static object syncRoot = new object();
-    private static IDictionary<string, IDynamicConstructor> resourceHandlers = new Dictionary<string, IDynamicConstructor>();
+    private static readonly ConcurrentDictionary<string, IDynamicConstructor> resourceHandlers = new();
 
     /// <summary>
     /// Registers standard and user-configured resource handlers.
