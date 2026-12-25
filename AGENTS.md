@@ -64,7 +64,7 @@ Look further where a green suite proves little:
 
 ### Integration tests
 
-`Test` leaves out every `*.Integration.Tests` project, `Spring.Web.Conversation.NHibernate5.Tests` and `Spring.Messaging.Tests`, so a green run says nothing about the code only they cover.
+`Test` leaves out every `*.Integration.Tests` project and `Spring.Messaging.Tests`, so a green run says nothing about the code only they cover.
 
 - `./build.cmd IntegrationTest` runs the SQL Server and ActiveMQ projects. They start their own containers through `test/Shared/`, so a running Docker daemon is all they need. CI runs their `net10.0` builds on Linux only: run it on Windows when a change matters to `net472`, or to `Spring.Data.NHibernate5.NestedTxSuspension.Integration.Tests`, which has no other build.
 - `--test-integration-data`, `--test-integration-nms`, `--test-integration-ms-mq` (needs MSMQ) and `--test-full` add projects to `Test`.
