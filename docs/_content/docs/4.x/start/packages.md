@@ -33,12 +33,12 @@ Spring.NET does not choose a driver for you. Some packages need one more:
 
 | With | Add |
 |---|---|
-| `Spring.Data` | The driver of your database: on modern .NET for example `Microsoft.Data.SqlClient` or `Npgsql`. For .NET Framework, see below |
+| `Spring.Data` | The driver of your database, for example `Microsoft.Data.SqlClient` or `Npgsql` |
 | `Spring.Data.NHibernate5` | The same driver |
 | `Spring.Messaging.Nms` | The client of your broker, such as `Apache.NMS.ActiveMQ` |
 | Any | A logging provider, such as `Microsoft.Extensions.Logging.Console` |
 
-On .NET Framework, the driver for SQL Server is part of the framework (`System.Data.SqlClient`). `Microsoft.Data.SqlClient` and current versions of Npgsql are not in the list of providers there: [describe them yourself](../upgrade/what-differs.md#database-providers) in a file `dbProviders.xml`.
+[Database providers](../upgrade/what-differs.md#database-providers) lists the drivers and the names they have in the configuration. On .NET Framework, the older driver for SQL Server, `System.Data.SqlClient`, needs no package.
 
 ## Use one version
 

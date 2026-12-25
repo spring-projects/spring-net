@@ -44,7 +44,7 @@ namespace Shop.Transactions
         [ObjectDef]
         public virtual IDbProvider DbProvider()
         {
-            var provider = DbProviderFactory.GetDbProvider("System.Data.SQLite");
+            var provider = DbProviderFactory.GetDbProvider("SQLite");
             provider.ConnectionString = "Data Source=transactions-code.db";
             return provider;
         }

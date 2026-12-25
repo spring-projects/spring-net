@@ -29,14 +29,11 @@
   <ItemGroup>
     <Content Include="**\*.xml" Exclude="bin\**;obj\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- Quartz 4 has no .NET Framework build, the SQLite samples use the provider names of modern .NET, and MsmqTests is about
-       what modern .NET lacks. -->
+  <!-- Quartz 4 has no .NET Framework build. The other two are about what modern .NET lacks. -->
   <ItemGroup Condition=" '$(TargetFramework)' != 'net10.0' ">
     <Compile Remove="Integration\SchedulingTests.cs" />
     <Compile Remove="Integration\MsmqTests.cs" />
-    <Compile Remove="Data\**" />
-    <Compile Remove="Testing\**" />
-    <Compile Remove="Upgrade\AsyncTests.cs" />
+    <Compile Remove="Data\DistributedTransactionTests.cs" />
     <Reference Include="System.Configuration" />
   </ItemGroup>
 </Project>

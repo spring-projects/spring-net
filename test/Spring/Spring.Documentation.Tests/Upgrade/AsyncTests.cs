@@ -117,19 +117,25 @@ namespace Shop.Tests
     public class AsyncTests
     {
         [TearDown]
-        public void ResetStorage() => Spring.Threading.ThreadStaticStorage.UseAsyncLocal = false;
+        public void ResetStorage()
+        {
+            Spring.Threading.ThreadStaticStorage.UseAsyncLocal = false;
+#if NETFRAMEWORK
+            Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.CallContextStorage());
+#endif
+        }
 
         [Test]
         public void TransactionEndsAtTheFirstAwait()
         {
             var ado = CreateTable();
             var payments = (IPayments) InTransactions(new Payments(ado), ado);
-            var bankAnswer = new TaskCompletionSource();
+            var bankAnswer = new TaskCompletionSource<bool>();
 
             var saving = payments.Save(bankAnswer.Task);
 
             Assert.That(CountPayments(ado), Is.EqualTo(1), "committed while the method still runs");
-            bankAnswer.SetResult();
+            bankAnswer.SetResult(true);
             Assert.That(async () => await saving, Throws.InvalidOperationException);
             Assert.That(CountPayments(ado), Is.EqualTo(1), "not rolled back");
         }
@@ -173,7 +179,7 @@ namespace Shop.Tests
 
         private static AdoTemplate CreateTable()
         {
-            var provider = DbProviderFactory.GetDbProvider("System.Data.SQLite");
+            var provider = DbProviderFactory.GetDbProvider("SQLite");
             provider.ConnectionString = "Data Source=async.db";
             var ado = new AdoTemplate(provider);
             ado.ExecuteNonQuery(CommandType.Text, "drop table if exists payment; create table payment(id integer)");
@@ -226,6 +232,12 @@ namespace Shop.Tests
         [TestCase(true, "Ada")]
         public async Task AmbientStateAfterAnAwait(bool useAsyncLocal, string expected)
         {
+#if NETFRAMEWORK
+            if (useAsyncLocal)
+            {
+                Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.ThreadStaticStorage());
+            }
+#endif
             Spring.Threading.ThreadStaticStorage.UseAsyncLocal = useAsyncLocal;
 
             Spring.Threading.LogicalThreadContext.SetData("user", "Ada");

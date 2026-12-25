@@ -3,7 +3,7 @@
          xmlns:db="http://www.springframework.net/database"
          xmlns:tx="http://www.springframework.net/tx">
 
-  <db:provider id="dbProvider" provider="System.Data.SQLite" connectionString="Data Source=transactions-xml.db" />
+  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=transactions-xml.db" />
 
   <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
     <property name="DbProvider" ref="dbProvider" />

@@ -7,19 +7,22 @@ Most of Spring.NET behaves the same on .NET Framework and on modern .NET. This p
 
 ## Database providers
 
-The list of providers is another one. A name with a version, such as `SqlServer-2.0`, is unknown on modern .NET.
+These names mean the same on both. Each stands for the driver in the version that you installed, so one configuration file can serve both:
 
-| Database | Name on modern .NET | Also as | Driver package |
-|---|---|---|---|
-| SQL Server | `MicrosoftSqlServer` | `Microsoft.Data.SqlClient` | `Microsoft.Data.SqlClient` |
-| SQL Server, old driver | `SqlServer` | `System.Data.SqlClient` | `System.Data.SqlClient` |
-| Oracle | `Oracle` | `System.Data.OracleClient` | `Oracle.ManagedDataAccess.Core` |
-| MySQL | `MySql` | `MySql.Data.MySqlClient` | `MySql.Data` |
-| PostgreSQL | `Npgsql` | | `Npgsql` |
-| SQLite | `SQLite` | `System.Data.SQLite` | `System.Data.SQLite.Core` |
-| Firebird | `Firebird` | `FirebirdSql.Data.FirebirdClient` | `FirebirdSql.Data.FirebirdClient` |
+| Database | Name | Driver package |
+|---|---|---|
+| SQL Server | `MicrosoftSqlServer` or `Microsoft.Data.SqlClient` | `Microsoft.Data.SqlClient` |
+| SQL Server, old driver | `System.Data.SqlClient` | `System.Data.SqlClient`; part of .NET Framework |
+| MySQL | `MySql.Data` | `MySql.Data` |
+| PostgreSQL | `Npgsql` | `Npgsql`; on .NET Framework up to version 8 |
+| SQLite | `SQLite` | `System.Data.SQLite.Core` |
+| Firebird | `Firebird` | `FirebirdSql.Data.FirebirdClient` |
 
-One configuration file can serve both with these names: `System.Data.SqlClient`, `System.Data.SQLite`, `MySql.Data.MySqlClient` and `FirebirdSql.Data.FirebirdClient`. On .NET Framework, all but the first ask for an old version of the driver: add a [binding redirect](binding-redirects.md) to yours. For Oracle, the same name stands for another driver.
+Other names differ:
+
+- A name with a version, such as `SqlServer-2.0` or `Npgsql-2.0`, is unknown on modern .NET.
+- `MySql`, `MySql.Data.MySqlClient`, `System.Data.SQLite` and `FirebirdSql.Data.FirebirdClient` ask for an old version of the driver on .NET Framework. A newer one needs a [binding redirect](binding-redirects.md), or the name from the table.
+- `System.Data.OracleClient` stands for another driver on each. On modern .NET it is the one of the package `Oracle.ManagedDataAccess.Core`, which also has the name `Oracle`.
 
 `Microsoft.Data.SqlClient` encrypts the connection by default. If the server has no trusted certificate, the connection fails: install one, or set `Encrypt` in the connection string knowingly.
 

@@ -42,7 +42,7 @@ namespace Shop.Tests
         [Test]
         public void Code()
         {
-            var provider = DbProviderFactory.GetDbProvider("System.Data.SQLite");
+            var provider = DbProviderFactory.GetDbProvider("SQLite");
             provider.ConnectionString = "Data Source=ado-code.db";
 
             Check(new CustomerDao(new AdoTemplate(provider)));
@@ -56,10 +56,23 @@ namespace Shop.Tests
             Check(context.GetObject<CustomerDao>("customerDao"));
         }
 
+        // The names in upgrade/what-differs.md.
+        [TestCase("MicrosoftSqlServer")]
+        [TestCase("Microsoft.Data.SqlClient")]
+        [TestCase("System.Data.SqlClient")]
+        [TestCase("MySql.Data")]
+        [TestCase("Npgsql")]
+        [TestCase("SQLite")]
+        [TestCase("Firebird")]
+        public void ProvidersOnBothRuntimes(string name) =>
+            Assert.That(DbProviderFactory.ApplicationContext.ContainsObject(name));
+
+#if !NETFRAMEWORK
         [Test]
         public void ProvidersOnModernDotNet() =>
             Assert.That(DbProviderFactory.ApplicationContext.GetObjectNamesForType(typeof(IDbProvider)),
-                Is.EquivalentTo(new[] { "SqlServer", "MicrosoftSqlServer", "Oracle", "MySql", "Npgsql", "SQLite", "Firebird" }));
+                Is.EquivalentTo(new[] { "SqlServer", "MicrosoftSqlServer", "Oracle", "MySql", "MySql.Data", "Npgsql", "SQLite", "Firebird" }));
+#endif
 
         private static void Check(CustomerDao dao)
         {

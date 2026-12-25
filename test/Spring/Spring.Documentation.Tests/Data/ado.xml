@@ -2,7 +2,7 @@
 <objects xmlns="http://www.springframework.net"
          xmlns:db="http://www.springframework.net/database">
 
-  <db:provider id="dbProvider" provider="System.Data.SQLite" connectionString="Data Source=ado-xml.db" />
+  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=ado-xml.db" />
 
   <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
     <property name="DbProvider" ref="dbProvider" />

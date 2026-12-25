@@ -27,7 +27,7 @@ Microsoft's [porting guide](https://learn.microsoft.com/dotnet/core/porting/) co
 | `ContextRegistry.GetContext()` | Same |
 | `[Configuration]` classes and scanning | Same |
 | Expressions, validation, aspects | Same |
-| `AdoTemplate`, `[Transaction]`, NHibernate 5 | Same, with other [provider names](what-differs.md#database-providers) |
+| `AdoTemplate`, `[Transaction]`, NHibernate 5 | Same; some [provider names](what-differs.md#database-providers) change |
 | NMS and Quartz3 | Same |
 
 ## What does not come along
@@ -73,7 +73,7 @@ This file is from an application of 3.x, and runs on .NET 10 without a change:
   </appSettings>
 
   <connectionStrings>
-    <add name="shop" connectionString="Data Source=shop.db" providerName="System.Data.SQLite" />
+    <add name="shop" connectionString="Data Source=shop.db" providerName="SQLite" />
   </connectionStrings>
 
   <spring>
