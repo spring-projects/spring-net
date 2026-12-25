@@ -27,7 +27,7 @@ A web application is the exception: the build does not write to `web.config`. Vi
 | `Spring.*` | 3.1.0.0 | 4.0.0.0 |
 | `System.Web.Mvc`, `System.Web.Http`, `System.Web.Http.WebHost` | 5.2.7.0 | 5.3.0.0 |
 | `System.Net.Http.Formatting` | 5.2.7.0 | 6.0.0.0 |
-| `Newtonsoft.Json`, through Web API | 6.0.0.0 | 13.0.0.0 |
+| `Newtonsoft.Json`, through `Spring.Web.Mvc5` | 6.0.0.0, and 13.0.0.0 from 3.1.1 on | 13.0.0.0 |
 
 ## Write one by hand
 

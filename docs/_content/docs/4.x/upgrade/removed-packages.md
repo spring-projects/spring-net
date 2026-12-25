@@ -9,11 +9,11 @@ Five packages have no version 4. Each one served a technology that .NET itself d
 
 | Package | Last version | What it was for |
 |---|---|---|
-| `Spring.Services` | 3.1.0 | .NET Remoting, WCF, web service proxies, Enterprise Services, Windows services |
+| `Spring.Services` | 3.1.1 | .NET Remoting, WCF, web service proxies, Enterprise Services, Windows services |
 | `Spring.Messaging.Ems` | 2.0.1 | TIBCO EMS |
-| `Spring.Web.Extensions` | 3.1.0 | ASP.NET AJAX |
-| `Spring.Template.Velocity` | 3.1.0 | NVelocity templates |
-| `Spring.Template.Velocity.Castle` | 3.1.0 | The same, with Castle's NVelocity |
+| `Spring.Web.Extensions` | 3.1.1 | ASP.NET AJAX |
+| `Spring.Template.Velocity` | 3.1.1 | NVelocity templates |
+| `Spring.Template.Velocity.Castle` | 3.1.1 | The same, with Castle's NVelocity |
 
 ## How you notice
 

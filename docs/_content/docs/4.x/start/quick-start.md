@@ -3,7 +3,7 @@ title: Quick start
 description: Create a console application whose objects are created and connected by Spring.NET.
 ---
 
-You need the .NET 10 SDK. This page builds a console application with two classes, and lets Spring.NET connect them. It also works with the packages of version 3.1, with the two changes below.
+You need the .NET 10 SDK. This page builds a console application with two classes, and lets Spring.NET connect them. It also works with the packages of version 3.1, with the change below.
 
 ## Create the project
 
@@ -16,19 +16,11 @@ dotnet add package Spring.Core
 ```
 
 :::caution[Until version 4 is released, this installs 3.1]
-Version 3.1 needs two changes:
+Version 3.1 has no `context.Register`. If you configure in code, write this line in its place:
 
-- It brings `System.Drawing.Common` 4.7.0, which is vulnerable, and the build shows `NU1904`. One more line removes it:
-
-  ```sh
-  dotnet add package System.Configuration.ConfigurationManager
-  ```
-
-- It has no `context.Register`. If you configure in code, write this line in its place:
-
-  ```csharp
-  context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
-  ```
+```csharp
+context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
+```
 :::
 
 ## Write the classes

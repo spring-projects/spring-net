@@ -28,7 +28,7 @@ You can stop at any of them.
 
 ## Stay on 3.1
 
-That is a valid choice for an application that is itself near its end, or that depends on .NET Remoting or WCF exporters. It keeps working. The [3.x manual](../../3.x/index.md) stays online.
+That is a valid choice for an application that is itself near its end, or that depends on .NET Remoting or WCF exporters. It keeps working. Use 3.1.1 or later: 3.1.0 brings packages with known vulnerabilities into your application. The [3.x manual](../../3.x/index.md) stays online.
 
 Fixes and security updates go to version 4.
 
