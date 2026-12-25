@@ -31,7 +31,10 @@ namespace Spring.Validation;
 /// You can specify if you want to validate all of the collection elements regardless of the errors by
 /// setting the <see cref="BaseValidatorGroup.FastValidate"/> property to <c>false</c>.
 /// </p>
-/// <p><b>Note</b>, that <see cref="BaseValidatorGroup.FastValidate"/> defaults to <c>true</c> for this validator type!</p>
+/// <p>
+/// <b>Note</b>, that <see cref="BaseValidatorGroup.FastValidate"/> defaults to <c>false</c> for a validator created
+/// in code, but to <c>true</c> for a <c>collection</c> element of the XML configuration!
+/// </p>
 /// <p>
 /// If you set the <c>IncludeElementErrors</c> property to <c>true</c>,
 /// <c>ValidationErrors</c> collection will contain a union of all validation error messages

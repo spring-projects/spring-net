@@ -170,6 +170,31 @@ public class CollectionValidatorTests
         Assert.That(errors.GetErrors("errors"), Has.Count.EqualTo(expectedErrors));
     }
 
+    [TestCase("", true)]
+    [TestCase("fast-validate='false'", false)]
+    [TestCase("fast-validate='true'", true)]
+    [TestCase("validate-all='false'", true)]
+    [TestCase("validate-all='true'", false)]
+    [TestCase("fast-validate='true' validate-all='false'", true)]
+    [TestCase("fast-validate='false' validate-all='true'", false)]
+    [TestCase("fast-validate='false' validate-all='false'", true, Description = "validate-all wins")]
+    [TestCase("fast-validate='true' validate-all='true'", false, Description = "validate-all wins")]
+    public void FastValidateFromXmlAttributes(string attributes, bool expectedFastValidate)
+    {
+        string xml = $@"<?xml version='1.0' encoding='UTF-8' ?>
+            <objects xmlns='http://www.springframework.net' xmlns:v='http://www.springframework.net/validation'>
+              <v:collection id='collectionValidator' {attributes}>
+                <v:required test='Name'/>
+              </v:collection>
+            </objects>";
+
+        MemoryStream stream = new MemoryStream(new UTF8Encoding().GetBytes(xml));
+        XmlObjectFactory objectFactory = new XmlObjectFactory(new InputStreamResource(stream, "collectionValidator"), null);
+        CollectionValidator validator = (CollectionValidator) objectFactory.GetObject("collectionValidator");
+
+        Assert.That(validator.FastValidate, Is.EqualTo(expectedFastValidate));
+    }
+
     [Test]
     public void TestWithNull()
     {
