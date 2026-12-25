@@ -31,7 +31,7 @@ Inside a rule stands what to do. In a group, write it before the nested rules:
 
 | Element | When | Attributes |
 |---|---|---|
-| `<v:message>` | Invalid | **`id`** of the [text](../container/messages.md), **`providers`**: names of error lists, `when`. `<v:param value="…"/>`: an expression for `{0}` and so on. A comment inside it stops the start |
+| `<v:message>` | Invalid | **`id`** of the [text](../container/messages.md), **`providers`**: names of error lists, `when`. `<v:param value="…"/>`: an expression for `{0}` and so on |
 | `<v:exception>` | Invalid | **`throw`**: an expression such as `new System.ArgumentException('…')`, `when`. It can't use the properties of the object: a `ValidationException` is thrown instead |
 | `<v:action>` | As your class decides | **`type`**: a class that derives from [`BaseValidationAction`](api:Spring.Validation.BaseValidationAction), `when`. `<v:property>` sets its properties |
 
