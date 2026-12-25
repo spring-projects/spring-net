@@ -14,10 +14,19 @@
  * limitations under the License.
  */
 
+using System.Data;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
+using FirebirdSql.Data.FirebirdClient;
+using Npgsql;
 using NUnit.Framework;
 using Spring.Context;
 using Spring.Context.Support;
+using Spring.Dao;
+using Spring.Data.Generic;
+using Spring.Data.Support;
+using Spring.Objects.Factory;
 using Spring.Threading;
 
 namespace Spring.Data.Common;
@@ -55,11 +64,7 @@ public class DbProviderFactoryTests
         //Reset it back to null so that tests for specifying additional database providers will be able 're-initialize'
         //the internal Context of DbProviderFactory.
         //Spring.Objects.Factory.Xml.NamespaceParserRegistry.RegisterParser(typeof(Spring.Data.Config.DatabaseNamespaceParser));
-        if (DbProviderFactory.ApplicationContext != null)
-        {
-            FieldInfo fieldInfo = typeof(DbProviderFactory).GetField("ctx", BindingFlags.NonPublic | BindingFlags.Static);
-            fieldInfo.SetValue(null, null);
-        }
+        ResetProviders();
 
         ctx = new XmlApplicationContext("assembly://Spring.Data.Tests/Spring.Data.Common/DbProviderFactoryTests.xml");
     }
@@ -68,6 +73,12 @@ public class DbProviderFactoryTests
     public void TearDown()
     {
         ctx?.Dispose();
+    }
+
+    private static void ResetProviders()
+    {
+        FieldInfo fieldInfo = typeof(DbProviderFactory).GetField("ctx", BindingFlags.NonPublic | BindingFlags.Static);
+        fieldInfo.SetValue(null, null);
     }
 
     [Test]
@@ -104,6 +115,107 @@ public class DbProviderFactoryTests
         Assert.That(provider, Is.Not.Null);
         string errorCode = provider.ExtractError(new Exception("foo"));
         Assert.That(errorCode, Is.EqualTo("156"));
+    }
+
+    /// <summary>
+    /// With these names, one configuration file can serve .NET Framework and modern .NET.
+    /// </summary>
+    [TestCase("MicrosoftSqlServer")]
+    [TestCase("Microsoft.Data.SqlClient")]
+    [TestCase("MySql.Data")]
+    [TestCase("Npgsql")]
+    [TestCase("SQLite")]
+    [TestCase("Firebird")]
+    public void NameOfCurrentDriverIsInBothLists(string name)
+    {
+        Assert.That(DbProviderFactory.ApplicationContext.ContainsObject(name), Is.True);
+    }
+
+    [Test]
+    public void CurrentSQLiteDriverNeedsNoBindingRedirect()
+    {
+#if NETFRAMEWORK
+        // This name asks for 1.0.80.0. As long as it fails, no redirect helps the other one.
+        Assert.That(() => DbProviderFactory.GetDbProvider("System.Data.SQLite"), Throws.InstanceOf<UnsatisfiedDependencyException>());
+#endif
+
+        IDbProvider provider = DbProviderFactory.GetDbProvider("SQLite");
+        provider.ConnectionString = "Data Source=:memory:";
+        IDbParameters parameters = new DbParameters(provider);
+        parameters.Add("Answer", DbType.Int32).Value = 42;
+
+        object answer = new AdoTemplate(provider).ExecuteScalar(CommandType.Text, "select :Answer", parameters);
+
+        Assert.That(answer, Is.EqualTo(42));
+    }
+
+    [Test]
+    public void ErrorOfCurrentNpgsqlDriverIsTranslated()
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("Npgsql");
+        PostgresException duplicateKey = new PostgresException("duplicate key", "ERROR", "ERROR", "23505");
+
+        DataAccessException translated = new ErrorCodeExceptionTranslator(provider).Translate("task", "sql", duplicateKey);
+
+        Assert.That(translated, Is.InstanceOf<DataIntegrityViolationException>());
+        Assert.That(translated.InnerException, Is.SameAs(duplicateKey));
+    }
+
+    [Test]
+    public void ErrorOfCurrentNpgsqlDriverWithoutAnswerOfServerHasNoCode()
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("Npgsql");
+
+        Assert.That(provider.ExtractError(new NpgsqlException("connection lost")), Is.Empty);
+    }
+
+    [Test]
+    public void ErrorOfCurrentFirebirdDriverHasCode()
+    {
+        IDbProvider provider = DbProviderFactory.GetDbProvider("Firebird");
+        TcpListener server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        try
+        {
+            // FbException has no public constructor. A server that hangs up makes the driver throw one.
+            _ = server.AcceptTcpClientAsync().ContinueWith(client => client.Result.Close(), TaskContinuationOptions.OnlyOnRanToCompletion);
+            int port = ((IPEndPoint) server.LocalEndpoint).Port;
+            provider.ConnectionString = $"DataSource=127.0.0.1;Port={port};User=u;Password=p;Database=d;Pooling=false";
+            using IDbConnection connection = provider.CreateConnection();
+
+            FbException exception = Assert.Throws<FbException>(() => connection.Open());
+
+            Assert.That(provider.ExtractError(exception), Is.EqualTo(exception.ErrorCode.ToString()).And.Not.EqualTo("0"));
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
+    /// <summary>
+    /// An application may have described a driver itself, under a name that the built-in list didn't have then.
+    /// On modern .NET, Microsoft.Data.SqlClient is an alias in the list, which such a description can't replace.
+    /// </summary>
+#if NETFRAMEWORK
+    [TestCase("Microsoft.Data.SqlClient")]
+#endif
+    [TestCase("MySql.Data")]
+    [TestCase("Npgsql")]
+    public void OwnDescriptionReplacesNameOfCurrentDriver(string name)
+    {
+        string additionalResourceName = DbProviderFactory.DBPROVIDER_ADDITIONAL_RESOURCE_NAME;
+        DbProviderFactory.DBPROVIDER_ADDITIONAL_RESOURCE_NAME = "assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriverDescriptions.xml";
+        ResetProviders();
+        try
+        {
+            Assert.That(DbProviderFactory.GetDbProvider(name).DbMetadata.ProductName, Is.EqualTo("Own description"));
+        }
+        finally
+        {
+            DbProviderFactory.DBPROVIDER_ADDITIONAL_RESOURCE_NAME = additionalResourceName;
+            ResetProviders();
+        }
     }
 
 #if !NETCOREAPP
