@@ -18,7 +18,7 @@
     <PackageVersion Include="Microsoft.AspNet.WebApi.WebHost" Version="5.3.0" />
     <!-- Not used directly: Testcontainers brings a vulnerable 10.0.10 to the net472 tests through SSH.NET (GHSA-jhxf-6qff-p2jg).
          Drop it, and its references in the test projects, once Testcontainers brings 10.0.16 or later. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
     <PackageVersion Include="Microsoft.CSharp" Version="4.7.0" />
     <!-- The documentation samples only. -->
