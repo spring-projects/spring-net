@@ -107,7 +107,7 @@ Changes (3.1 to 4.0)
      Assert.AreEqual family compiles only on C# 14, through NUnit's ClassicAssertExtensions. On older
      C# versions use NUnit.Framework.Legacy.ClassicAssert or Assert.That. StringAssert,
      CollectionAssert, FileAssert and DirectoryAssert remain in NUnit.Framework.
-   - Spring.Testing.Microsoft requires MSTest.TestFramework 4.5.2 or later (was 3.4.3). The base classes
+   - Spring.Testing.Microsoft requires MSTest.TestFramework 4.5.3 or later (was 3.4.3). The base classes
      are source compatible with it, and build for netstandard2.0, net472 and net10.0.
 
 10. LogExceptionHandler.ActionExpressionText is now the message expression only. The level and the

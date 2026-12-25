@@ -7,7 +7,7 @@ dependencies into the test class, and (in the transactional variants) roll back 
 dotnet add package Spring.Testing.Microsoft
 ```
 
-Target frameworks: netstandard2.0, net472, net10.0. Depends on Spring.Core, Spring.Data and MSTest.TestFramework 4.5.2 or later.
+Target frameworks: netstandard2.0, net472, net10.0. Depends on Spring.Core, Spring.Data and MSTest.TestFramework 4.5.3 or later.
 
 ## Usage
 
