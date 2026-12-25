@@ -15,7 +15,9 @@
  */
 
 using FakeItEasy;
+using Microsoft.Extensions.Logging;
 using NUnit.Framework;
+using Spring.Context.Events;
 using Spring.Core;
 using Spring.Core.IO;
 using Spring.Objects;
@@ -24,6 +26,7 @@ using Spring.Objects.Factory;
 using Spring.Objects.Factory.Config;
 using Spring.Objects.Factory.Support;
 using Spring.Objects.Factory.Xml;
+using Spring.Util;
 
 namespace Spring.Context.Support;
 
@@ -79,6 +82,133 @@ public class AbstractApplicationContextTests
 
         Assert.That(resultException.Message, Is.EqualTo("dummy"));
         Assert.That(secondHandlerExecuted, Is.True);
+    }
+
+    [Test]
+    public void DisposeDestroysTheSingletonsWhenAListenerOfTheClosedEventThrows()
+    {
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.RegisterObjectDefinition("listener", new RootObjectDefinition(typeof(ListenerFailingOnClose)));
+        context.Refresh();
+        ListenerFailingOnClose listener = (ListenerFailingOnClose) context.GetObject("listener");
+
+        Assert.That(context.Dispose, Throws.Nothing);
+
+        Assert.That(listener.ClosedEvents, Is.EqualTo(1));
+        Assert.That(listener.Disposed, Is.True);
+        Assert.That(() => context.ContainsObject("listener"), Throws.Nothing, "still in the state of being disposed");
+    }
+
+    // Only the context can log this exception: unlike the default EventRaiser, this one logs nothing itself.
+    [Test]
+    public void DisposeLogsTheExceptionOfAListenerOfTheClosedEvent()
+    {
+        using RecordingLoggerFactory loggerFactory = new RecordingLoggerFactory();
+        GenericApplicationContext context = new GenericApplicationContext { EventRaiser = new EventRaiser() };
+        InvalidOperationException failure = new InvalidOperationException("too late");
+        context.ContextEvent += (sender, e) => throw failure;
+
+        Assert.That(context.Dispose, Throws.Nothing);
+
+        Assert.That(loggerFactory.Warnings, Is.EqualTo(new[] { failure }));
+    }
+
+    [Test]
+    public void StartThrowsTheExceptionOfAComponentAndLeavesTheContextUsable()
+    {
+        InvalidOperationException failure = new InvalidOperationException("no connection");
+        ILifecycle failing = A.Fake<ILifecycle>();
+        A.CallTo(() => failing.Start()).Throws(failure);
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.ObjectFactory.RegisterSingleton("failing", failing);
+
+        Assert.That(context.Start, Throws.Exception.SameAs(failure));
+
+        Assert.That(() => context.GetObject("failing"), Is.SameAs(failing));
+    }
+
+    [Test]
+    public void StopStopsTheOtherComponentsWhenOneFailsAndLeavesTheContextUsable()
+    {
+        using RecordingLoggerFactory loggerFactory = new RecordingLoggerFactory();
+        InvalidOperationException firstFailure = new InvalidOperationException("first");
+        InvalidOperationException secondFailure = new InvalidOperationException("second");
+        ILifecycle failingFirst = RunningComponent();
+        ILifecycle failingSecond = RunningComponent();
+        ILifecycle last = RunningComponent();
+        A.CallTo(() => failingFirst.Stop()).Throws(firstFailure);
+        A.CallTo(() => failingSecond.Stop()).Throws(secondFailure);
+        GenericApplicationContext context = new GenericApplicationContext();
+        context.ObjectFactory.RegisterSingleton("failingFirst", failingFirst);
+        context.ObjectFactory.RegisterSingleton("failingSecond", failingSecond);
+        context.ObjectFactory.RegisterSingleton("last", last);
+
+        Assert.That(context.Stop, Throws.Exception.SameAs(firstFailure));
+
+        A.CallTo(() => last.Stop()).MustHaveHappenedOnceExactly();
+        Assert.That(loggerFactory.Warnings, Is.EqualTo(new[] { firstFailure, secondFailure }));
+        Assert.That(() => context.GetObject("last"), Is.SameAs(last));
+    }
+
+    private static ILifecycle RunningComponent()
+    {
+        ILifecycle component = A.Fake<ILifecycle>();
+        A.CallTo(() => component.IsRunning).Returns(true);
+        return component;
+    }
+
+    private class ListenerFailingOnClose : IApplicationEventListener, IDisposable
+    {
+        public int ClosedEvents { get; private set; }
+
+        public bool Disposed { get; private set; }
+
+        public void HandleApplicationEvent(object sender, ApplicationEventArgs e)
+        {
+            if (e is ContextClosedEventArgs)
+            {
+                ClosedEvents++;
+                throw new InvalidOperationException("too late");
+            }
+        }
+
+        public void Dispose() => Disposed = true;
+    }
+
+    // Takes the place of LogManager.LoggerFactory until it is disposed.
+    private sealed class RecordingLoggerFactory : ILoggerFactory, ILogger
+    {
+        private readonly ILoggerFactory _originalFactory = LogManager.LoggerFactory;
+
+        public RecordingLoggerFactory()
+        {
+            LogManager.LoggerFactory = this;
+        }
+
+        public List<Exception> Warnings { get; } = new List<Exception>();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+        }
+
+        public IDisposable BeginScope<TState>(TState state) => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+            {
+                Warnings.Add(exception);
+            }
+        }
+
+        public void Dispose()
+        {
+            LogManager.LoggerFactory = _originalFactory;
+        }
     }
 
     [Test]
