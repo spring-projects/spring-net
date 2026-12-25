@@ -294,12 +294,13 @@
                      obtaining error codes-->
                 <constructor-arg name="errorCodeExceptionExpression" value="ErrorCode.ToString('D')" />
 
-                <!-- https://www.sqlite.org/rescode.html. 1 is a mistake in the statement: a syntax error, an unknown table. -->
+                <!-- https://www.sqlite.org/rescode.html. 1 is a mistake in the statement, but stays a
+                     resource failure in 3.x, because an application may catch that. -->
                 <property name="ErrorCodes.badSqlGrammarCodes">
-                    <value>1</value>
+                    <value></value>
                 </property>
                 <property name="ErrorCodes.DataAccessResourceFailureCodes">
-                    <value>10,11,13,14,26</value>
+                    <value>1,10,11,13,14,26</value>
                 </property>
                 <property name="ErrorCodes.DataIntegrityViolationCodes">
                     <value>19</value>
