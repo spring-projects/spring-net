@@ -36,4 +36,4 @@ Fixes and security updates go to version 4.
 
 - Have tests that start the container. Most mistakes of an upgrade show when it is created.
 - Turn on [logging](logging.md). Spring.NET is silent without it.
-- Look for `async` methods with `[Transaction]`. They [never did what they seem to do](../aspects/async.md), in any version.
+- Look for `async` methods with `[Transaction]`. In 3.x, their transaction ended too early without an error. In 4.0, [a call to them throws](../aspects/async.md).

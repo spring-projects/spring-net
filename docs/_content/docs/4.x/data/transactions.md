@@ -37,7 +37,7 @@ public class OrderService(AdoTemplate ado) : IOrderService
 When the product is out of stock, the second statement fails, and the order disappears too. The caller gets the exception.
 
 :::danger[Not on async methods]
-On a method that returns a `Task`, the transaction commits at the first `await` that has to wait, and no later failure rolls it back. There is no warning. [Spring aspects and async methods](../aspects/async.md) shows what to do instead.
+A call to a method that returns a `Task` throws a `TransactionUsageException`, because the transaction would end before the work is done. An `async void` method is not recognized, and its transaction commits too early. [Spring aspects and async methods](../aspects/async.md) shows what to do instead.
 :::
 
 ## Switch it on
@@ -156,6 +156,7 @@ To roll back without an exception, call `TransactionInterceptor.CurrentTransacti
 | Method of an interface | **No, without an error** |
 | Method that is called through `this` | **No, without an error**: the call doesn't pass the proxy |
 | `virtual` method of a class without an interface | Yes |
+| Method that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` | No: [the call throws](../aspects/async.md) |
 | Other method of a class without an interface | **No.** It runs on the proxy, whose fields are not set |
 | `sealed` class without an interface | No: the container doesn't start |
 

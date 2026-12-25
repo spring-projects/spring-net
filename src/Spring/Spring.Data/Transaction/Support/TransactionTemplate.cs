@@ -131,6 +131,11 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
     /// <exception cref="Spring.Transaction.TransactionException">
     /// In case of initialization or system errors.
     /// </exception>
+    /// <exception cref="Spring.Transaction.TransactionUsageException">
+    /// If the callback returns a <see cref="Task"/>, a <see cref="ValueTask"/> or an
+    /// <see cref="IAsyncEnumerable{T}"/>, with every propagation: a transaction would end before
+    /// the work of the callback is done. One that the template began or joined is rolled back.
+    /// </exception>
     public object Execute(TransactionDelegate transactionMethod)
     {
         ITransactionStatus status = _platformTransactionManager.GetTransaction(this);
@@ -138,6 +143,7 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
         try
         {
             result = transactionMethod(status);
+            RefuseAsyncResult(result);
         }
         catch (Exception ex)
         {
@@ -164,6 +170,11 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
     /// <exception cref="Spring.Transaction.TransactionException">
     /// In case of initialization or system errors.
     /// </exception>
+    /// <exception cref="Spring.Transaction.TransactionUsageException">
+    /// If the callback returns a <see cref="Task"/>, a <see cref="ValueTask"/> or an
+    /// <see cref="IAsyncEnumerable{T}"/>, with every propagation: a transaction would end before
+    /// the work of the callback is done. One that the template began or joined is rolled back.
+    /// </exception>
     public object Execute(ITransactionCallback action)
     {
         ITransactionStatus status = _platformTransactionManager.GetTransaction(this);
@@ -171,6 +182,7 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
         try
         {
             result = action.DoInTransaction(status);
+            RefuseAsyncResult(result);
         }
         catch (Exception ex)
         {
@@ -180,6 +192,17 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
 
         _platformTransactionManager.Commit(status);
         return result;
+    }
+
+    private static void RefuseAsyncResult(object result)
+    {
+        if (result != null && TaskLike.Is(result.GetType()))
+        {
+            throw new TransactionUsageException(
+                "The callback of a TransactionTemplate cannot be async: it returned a task or an async stream, and a transaction would " +
+                "end before that work is done. A transaction that the template began or joined is rolled back. Make the callback " +
+                $"synchronous, or use a System.Transactions.TransactionScope in an async method instead. See {TaskLike.DocumentationUrl}");
+        }
     }
 
     /// <summary>

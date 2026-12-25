@@ -67,7 +67,7 @@ The first three have `CacheName` and `Key`, which are required, `Condition` and 
 
 | Attribute | On | Effect | Defaults and limits |
 |---|---|---|---|
-| `[Transaction]` | Method, class | Runs in a [transaction](../data/transactions.md) | `Required`, `ReadCommitted`, `Timeout = -1`, `ReadOnly = false`, `RollbackFor`, `NoRollbackFor`, `AsyncFlowOption`. Not for [async methods](../aspects/async.md) |
+| `[Transaction]` | Method, class | Runs in a [transaction](../data/transactions.md) | `Required`, `ReadCommitted`, `Timeout = -1`, `ReadOnly = false`, `RollbackFor`, `NoRollbackFor`, `AsyncFlowOption`. Refuses [async methods](../aspects/async.md) |
 | `[Validated("…")]` | Parameter | Checks the argument with this [validator](../aspects/logging-and-validation.md) | Can be repeated |
 
 `[Transaction]` is in `Spring.Transaction.Interceptor`, and [Propagation, isolation and rollback rules](../data/transaction-settings.md) explains its values. `[Validated]` is in `Spring.Validation`.

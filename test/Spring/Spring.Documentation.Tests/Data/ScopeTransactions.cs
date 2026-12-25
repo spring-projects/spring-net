@@ -48,7 +48,6 @@ public class AsyncOrders(AdoTemplate ado) : IAsyncOrders
     {
         ado.Insert("saved");
         await answer;
-        throw new InvalidOperationException("late");
     }
 }
 
@@ -145,17 +144,13 @@ public class ScopeTransactionTests
     }
 
     [Test]
-    public void AsyncFlowOptionDoesNotHelpAsyncMethods()
+    public void AsyncFlowOptionDoesNotAllowAsyncMethods()
     {
         var ado = SampleTransactions.CreateTable("scope-async.db");
         var orders = SampleTransactions.Proxy<IAsyncOrders>(new AsyncOrders(ado), new TxScopeTransactionManager());
-        var answer = new TaskCompletionSource<bool>();
 
-        var save = orders.Save(answer.Task);
-        answer.SetResult(true);
-
-        Assert.That(() => save, Throws.InvalidOperationException);
-        Assert.That(ado.Entries(), Is.EqualTo(new[] { "saved" }));
+        Assert.That(() => { _ = orders.Save(Task.CompletedTask); }, Throws.TypeOf<TransactionUsageException>());
+        Assert.That(ado.Entries(), Is.Empty);
     }
 
     [Test]

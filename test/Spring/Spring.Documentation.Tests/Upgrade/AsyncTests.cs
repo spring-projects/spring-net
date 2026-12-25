@@ -8,6 +8,7 @@ using Spring.Caching;
 using Spring.Context.Support;
 using Spring.Data.Common;
 using Spring.Data.Core;
+using Spring.Transaction;
 using Spring.Transaction.Interceptor;
 using AdoTemplate = Spring.Data.Generic.AdoTemplate;
 
@@ -22,14 +23,34 @@ namespace Shop.Async
     public class Payments(AdoTemplate ado) : IPayments
     {
         [Transaction]
-        public async Task Save(Task bankAnswer)
+        public async Task Save(Task bankAnswer) // throws a TransactionUsageException
         {
             ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
-            await bankAnswer; // the transaction is committed here
-            throw new InvalidOperationException("nothing is rolled back");
+            await bankAnswer;
         }
     }
     #endregion
+
+    public interface IReceipts
+    {
+        void Send(Task mailSent);
+    }
+
+    public class Receipts(AdoTemplate ado) : IReceipts
+    {
+        public Task Sent { get; private set; }
+
+        [Transaction]
+        public async void Send(Task mailSent)
+        {
+            var sent = new TaskCompletionSource<bool>();
+            Sent = sent.Task;
+            ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
+            await mailSent;
+            ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (2)");
+            sent.SetResult(true);
+        }
+    }
 
     public interface IPaymentStore
     {
@@ -113,7 +134,7 @@ namespace Shop.Tests
     using Shop.Async;
 
     // What the aspects do with async methods today. A change of the libraries that makes one of these fail is good news:
-    // update docs/_content/docs/4.x/upgrade/async.md with it.
+    // update docs/_content/docs/4.x/aspects/async.md with it.
     public class AsyncTests
     {
         [TearDown]
@@ -126,18 +147,28 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void TransactionEndsAtTheFirstAwait()
+        public void TransactionOnAnAsyncMethodIsRefused()
         {
             var ado = CreateTable();
             var payments = (IPayments) InTransactions(new Payments(ado), ado);
-            var bankAnswer = new TaskCompletionSource<bool>();
 
-            var saving = payments.Save(bankAnswer.Task);
+            Assert.That(() => { _ = payments.Save(Task.CompletedTask); }, Throws.TypeOf<TransactionUsageException>());
+            Assert.That(CountPayments(ado), Is.Zero, "the method did not run");
+        }
+
+        [Test]
+        public async Task AsyncVoidIsNotRecognized()
+        {
+            var ado = CreateTable();
+            var target = new Receipts(ado);
+            var mailSent = new TaskCompletionSource<bool>();
+
+            ((IReceipts) InTransactions(target, ado)).Send(mailSent.Task);
 
             Assert.That(CountPayments(ado), Is.EqualTo(1), "committed while the method still runs");
-            bankAnswer.SetResult(true);
-            Assert.That(async () => await saving, Throws.InvalidOperationException);
-            Assert.That(CountPayments(ado), Is.EqualTo(1), "not rolled back");
+            mailSent.SetResult(true);
+            await target.Sent;
+            Assert.That(CountPayments(ado), Is.EqualTo(2), "outside the transaction");
         }
 
         [Test]

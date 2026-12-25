@@ -26,6 +26,7 @@ Older applications create a proxy for each service with `TransactionProxyFactory
 
 - The object `orderService` is the proxy. The real service is inside `Target`, so nobody can get it without its transaction.
 - Each key is the name of a method, or a pattern with `*` at one or both ends. The longest match wins. A method that matches none has no transaction.
+- An [async method](../aspects/async.md) that matches throws a `TransactionUsageException`, unless its value is `PROPAGATION_NOT_SUPPORTED` or `PROPAGATION_NEVER`.
 - `ProxyTargetType` set to `true` makes a proxy of the class, for services without an interface.
 
 Many such objects often share an abstract parent, with `parent="…"`: see [Share configuration](../container/definition-inheritance.md).

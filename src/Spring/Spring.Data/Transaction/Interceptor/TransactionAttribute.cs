@@ -36,6 +36,10 @@ namespace Spring.Transaction.Interceptor;
 /// ReadOnly = false, and Type.EmtptyTypes specified for Rollbackfor and NoRollbackFor exception
 /// types.
 /// </para>
+/// <para>
+/// An async method can't have a transaction: a call to it throws a <see cref="TransactionUsageException"/>.
+/// See <see cref="TransactionInterceptor"/>.
+/// </para>
 /// </remarks>
 /// <author>Mark Pollack (.NET)</author>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class,
