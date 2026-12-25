@@ -15,6 +15,8 @@
  */
 
 using System.Collections;
+using System.Reflection;
+using AopAlliance.Intercept;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using Spring.Aop.Framework;
@@ -44,13 +46,15 @@ public class ExceptionHandlerAspectIntegrationTests
         exceptionHandlerAdvice = new ExceptionHandlerAdvice();
     }
 
-    public sealed class CapturedEvent(string category, LogLevel level, string message)
+    public sealed class CapturedEvent(string category, LogLevel level, string message, Exception exception)
     {
         public string Category { get; } = category;
 
         public LogLevel Level { get; } = level;
 
         public string Message { get; } = message;
+
+        public Exception Exception { get; } = exception;
 
         public override string ToString() => $"{Level} {Category}: {Message}";
     }
@@ -73,7 +77,7 @@ public class ExceptionHandlerAspectIntegrationTests
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
             {
                 var message = formatter(state, exception);
-                loggedEvents.Add(new CapturedEvent(category, logLevel, message));
+                loggedEvents.Add(new CapturedEvent(category, logLevel, message, exception));
             }
 
             public bool IsEnabled(LogLevel logLevel)
@@ -445,6 +449,199 @@ public class ExceptionHandlerAspectIntegrationTests
         {
             Assert.That(e, Is.InstanceOf(typeof(InvalidOperationException)));
         }
+    }
+
+    [TestCase("wrap No.Such.Exception 'My Message'", TestName = "a type that does not exist")]
+    [TestCase("replace No.Such.Exception 'My Message'", TestName = "a type that does not exist, replaced")]
+    [TestCase("wrap System.Text.StringBuilder 'My Message'", TestName = "no constructor for the arguments")]
+    [TestCase("replace System.InvalidOperationException 'doesn't'", TestName = "a text that can't be read")]
+    [TestCase("translate new No.Such.Exception('My Message', #e)", TestName = "a translation that fails")]
+    [TestCase("translate 'My Message'", TestName = "a translation into no exception")]
+    [TestCase("translate null", TestName = "a translation into nothing")]
+    [TestCase("execute T(No.Such.Type).Run()", TestName = "an action that fails")]
+    [TestCase("return #e.NoSuchProperty", TestName = "a return value that fails")]
+    public void MistakeInAnActionRethrowsTheOriginalException(string action)
+    {
+        ITestObject to = CreateTestObjectProxy("on exception name ArithmeticException " + action);
+        var thrown = new ArithmeticException("Bad Math");
+
+        Assert.That(() => to.Exceptional(thrown),
+            Throws.Exception.SameAs(thrown).And.Property(nameof(Exception.StackTrace)).Contains(nameof(TestObject.Exceptional)));
+
+        var errors = loggerFactory.LoggerEvents.Where(e => e.Level == LogLevel.Error).ToList();
+        Assert.That(errors, Has.Count.EqualTo(1), string.Join("; ", loggerFactory.LoggerEvents));
+        Assert.That(errors[0].Exception, Is.Not.Null.And.Not.SameAs(thrown));
+    }
+
+    [TestCase("wrap No.Such.Exception 'My Message'")]
+    [TestCase("execute T(No.Such.Type).Run()")]
+    [TestCase("return #e.NoSuchProperty")]
+    public void MistakeInAnActionRethrowsTheOriginalExceptionFromAMethodWithAValueType(string action)
+    {
+        ITestObject to = CreateTestObjectProxy("on exception name ArithmeticException " + action);
+        var thrown = new ArithmeticException("Bad Math");
+
+        Assert.That(() => to.ExceptionalWithReturnValue(thrown), Throws.Exception.SameAs(thrown));
+    }
+
+    [Test]
+    public void ExecuteGivesTheDefaultValueOfAMethodWithAValueType()
+    {
+        ITestObject to = CreateTestObjectProxy("on exception name ArithmeticException execute #e.Message");
+
+        Assert.That(to.ExceptionalWithReturnValue(new ArithmeticException()), Is.Zero);
+    }
+
+    [TestCase("InvalidOperationException, ArithmeticException")]
+    [TestCase("InvalidOperationException,,ArithmeticException")]
+    [TestCase(",ArithmeticException,")]
+    public void SpacesAndEmptyEntriesInTheExceptionNamesAreIgnored(string names)
+    {
+        ITestObject to = CreateTestObjectProxy("on exception name " + names + " return 12");
+
+        Assert.That(to.ExceptionalWithReturnValue(new ArithmeticException()), Is.EqualTo(12));
+    }
+
+    [TestCase("InvalidOperationException,,TimeoutException")]
+    [TestCase("InvalidOperationException, ,TimeoutException")]
+    [TestCase("InvalidOperationException,")]
+    public void AnEmptyEntryMatchesNoException(string names)
+    {
+        ITestObject to = CreateTestObjectProxy("on exception name " + names + " swallow");
+
+        Assert.That(() => to.Exceptional(new ArithmeticException()), Throws.TypeOf<ArithmeticException>());
+    }
+
+    [TestCase("on exception name , swallow")]
+    [TestCase("on exception name ,, log 'failed'")]
+    [TestCase("on exception name  swallow")]
+    public void ARuleWithoutAnExceptionNameIsRejected(string rule)
+    {
+        exceptionHandlerAdvice.ExceptionHandlers.Add(rule);
+
+        Assert.That(exceptionHandlerAdvice.AfterPropertiesSet, Throws.ArgumentException.With.Message.Contains("[" + rule + "]"));
+    }
+
+    // The invocation of a proxy unwraps the TargetInvocationException of a target before the advice sees it,
+    // one that an interceptor after the advice throws reaches the advice as it is.
+    public enum ThrownBy
+    {
+        Target,
+        Interceptor
+    }
+
+    [Test]
+    public void TargetInvocationExceptionIsSwallowed([Values] ThrownBy thrownBy)
+    {
+        var thrown = new TargetInvocationException(ArithmeticExceptionWithStackTrace());
+        ITestObject to = CreateTestObjectProxyThrowing("on exception name ArithmeticException swallow", thrownBy, thrown);
+
+        Assert.That(() => to.Exceptional(thrown), Throws.Nothing);
+    }
+
+    [Test]
+    public void TargetInvocationExceptionGivesTheReturnValue([Values] ThrownBy thrownBy)
+    {
+        var thrown = new TargetInvocationException(ArithmeticExceptionWithStackTrace());
+        ITestObject to = CreateTestObjectProxyThrowing("on exception name ArithmeticException return 12", thrownBy, thrown);
+
+        Assert.That(to.ExceptionalWithReturnValue(thrown), Is.EqualTo(12));
+    }
+
+    [Test]
+    public void UnhandledTargetInvocationExceptionGivesTheInnerException(
+        [Values] ThrownBy thrownBy,
+        [Values("on exception name InvalidOperationException swallow", "on exception name ArithmeticException log 'failed'")] string rule)
+    {
+        Exception inner = ArithmeticExceptionWithStackTrace();
+        var thrown = new TargetInvocationException(inner);
+        ITestObject to = CreateTestObjectProxyThrowing(rule, thrownBy, thrown);
+
+        Assert.That(() => to.Exceptional(thrown),
+            Throws.Exception.SameAs(inner).And.Property(nameof(Exception.StackTrace)).Contains(nameof(ArithmeticExceptionWithStackTrace)));
+    }
+
+    [Test]
+    public void TargetInvocationExceptionWithoutAnInnerExceptionIsAnOrdinaryException()
+    {
+        var thrown = new TargetInvocationException(null);
+        ITestObject swallowed = CreateTestObjectProxyThrowing("on exception name TargetInvocationException swallow", ThrownBy.Interceptor, thrown);
+        Assert.That(() => swallowed.Exceptional(thrown), Throws.Nothing);
+
+        exceptionHandlerAdvice = new ExceptionHandlerAdvice();
+        ITestObject unhandled = CreateTestObjectProxyThrowing("on exception name ArithmeticException swallow", ThrownBy.Interceptor, thrown);
+        Assert.That(() => unhandled.Exceptional(thrown), Throws.Exception.SameAs(thrown));
+    }
+
+    private static Exception ArithmeticExceptionWithStackTrace()
+    {
+        try
+        {
+            throw new ArithmeticException("Bad Math");
+        }
+        catch (ArithmeticException e)
+        {
+            return e;
+        }
+    }
+
+    private ITestObject CreateTestObjectProxyThrowing(string rule, ThrownBy thrownBy, Exception exception)
+    {
+        exceptionHandlerAdvice.ExceptionHandlers.Add(rule);
+        exceptionHandlerAdvice.AfterPropertiesSet();
+        ProxyFactory pf = new ProxyFactory(new TestObject());
+        pf.AddAdvice(exceptionHandlerAdvice);
+        if (thrownBy == ThrownBy.Interceptor)
+        {
+            pf.AddAdvice(new ThrowingInterceptor(exception));
+        }
+
+        return (ITestObject) pf.GetProxy();
+    }
+
+    private sealed class ThrowingInterceptor(Exception exception) : IMethodInterceptor
+    {
+        public object Invoke(IMethodInvocation invocation) => throw exception;
+    }
+
+    [Test]
+    public void MistakeInAnActionThatContinuesProcessingLeavesTheDecisionToTheLaterRules()
+    {
+        exceptionHandlerAdvice.ExceptionHandlers.Add(FailingActionThatContinuesProcessing());
+        ITestObject to = CreateTestObjectProxy("on exception name ArithmeticException return 12");
+
+        Assert.That(to.ExceptionalWithReturnValue(new ArithmeticException()), Is.EqualTo(12));
+    }
+
+    [Test]
+    public void MistakeInAnActionThatContinuesProcessingRethrowsTheOriginalExceptionWithoutALaterRule()
+    {
+        ITestObject to = CreateTestObjectProxy(FailingActionThatContinuesProcessing());
+        var thrown = new ArithmeticException("Bad Math");
+
+        Assert.That(() => to.ExceptionalWithReturnValue(thrown), Throws.Exception.SameAs(thrown));
+    }
+
+    [Test]
+    public void FailureOfTheLoggingProviderDoesNotReplaceTheOriginalException()
+    {
+        // a handler takes its logger when it is created
+        LogManager.LoggerFactory = new LogExceptionHandlerTests.ThrowingLoggerFactory();
+        var handler = new ExecuteSpelExceptionHandler(["ArithmeticException"]) { ActionExpressionText = "T(No.Such.Type).Run()" };
+        LogManager.LoggerFactory = loggerFactory;
+        ITestObject to = CreateTestObjectProxy(handler);
+        var thrown = new ArithmeticException("Bad Math");
+
+        Assert.That(() => to.Exceptional(thrown), Throws.Exception.SameAs(thrown));
+    }
+
+    private static ExecuteSpelExceptionHandler FailingActionThatContinuesProcessing()
+    {
+        return new ExecuteSpelExceptionHandler(["ArithmeticException"])
+        {
+            ActionExpressionText = "T(No.Such.Type).Run()",
+            ContinueProcessing = true
+        };
     }
 
     private ITestObject CreateTestObjectProxy(string logHandlerText)

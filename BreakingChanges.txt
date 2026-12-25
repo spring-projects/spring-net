@@ -258,6 +258,15 @@ Changes (3.1 to 4.0)
    destroy-method, where it only called Dispose(). An AbstractObjectFactory of your own that overrides
    RegisterDisposableInnerObject gets a DisposableObjectAdapter instead of the inner object.
 
+28. The rules of ExceptionHandlerAdvice and RetryAdvice no longer hide an exception because of a mistake:
+   - When a wrap, replace, translate, return or execute action fails, the caller gets the original exception, and an
+     error is logged. The method returned null.
+   - A successful execute gives a method with a value type the default value. It threw a NullReferenceException.
+   - swallow and return also work for a TargetInvocationException that a later interceptor throws.
+   - A retry count of 0 is rejected when the rule is read. The method returned null after one call.
+   - Spaces and empty entries in a list of exception names are left out: "A, B" now means A and B, and "A,,B" no longer
+     matches every exception. A list without a name is rejected.
+
 Changes (3.0.x to 3.1)
 ========================
 

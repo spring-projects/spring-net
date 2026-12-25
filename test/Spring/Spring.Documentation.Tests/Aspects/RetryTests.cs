@@ -141,8 +141,7 @@ namespace Shop.Tests
         [TestCase("on exception (#e.Message == 'busy') retry 3x delay 1ms", 1)]
         [TestCase("on exception name Timeout retry 3x delay 1ms", 3, Description = "a part of the name")]
         [TestCase("on exception name IOException,TimeoutException retry 3x delay 1ms", 3)]
-        [TestCase("on exception name IOException, TimeoutException retry 3x delay 1ms", 1, Description = "a space after the comma")]
-        [TestCase("on exception name TimeoutException, IOException retry 3x delay 1ms", 3, Description = "the name before the space still counts")]
+        [TestCase("on exception name IOException, TimeoutException retry 3x delay 1ms", 3, Description = "a space after the comma")]
         [TestCase("on exception name System.TimeoutException retry 3x delay 1ms", 1, Description = "with the namespace")]
         [TestCase("on exception name SystemException retry 3x delay 1ms", 1, Description = "a base class")]
         public void WhichExceptionsAndHowOften(string rule, int calls)
@@ -162,14 +161,9 @@ namespace Shop.Tests
         public void MistakeInARuleStopsTheContainer() =>
             Assert.That(() => AspectContainer.Start<BrokenRuleConfiguration>(), Throws.TypeOf<ObjectCreationException>().With.InnerException.TypeOf<ArgumentException>());
 
-        // A fault of the library.
         [Test]
-        public void NoAttemptAtAllHidesTheException()
-        {
-            var bank = new Bank(int.MaxValue, () => new TimeoutException());
-
-            Assert.That(WithRetry(bank, "on exception name TimeoutException retry 0x delay 1ms").Pay(), Is.Null);
-        }
+        public void ARuleWithoutAnAttemptIsRejected() =>
+            Assert.That(() => WithRetry(new Bank(), "on exception name TimeoutException retry 0x delay 1ms"), Throws.ArgumentException);
 
         [Test]
         public void TranslateAfterTheLastAttempt()
@@ -208,23 +202,29 @@ namespace Shop.Tests
             Assert.That(WithRule("swallow").Pay(), Is.Null);
             Assert.That(WithRule("swallow").Balance(), Is.Zero);
             Assert.That(WithRule("execute #e.ToString()").Pay(), Is.Null);
+            Assert.That(WithRule("execute #e.ToString()").Balance(), Is.Zero);
             Assert.That(() => WithRule("log 'failed'").Pay(), Throws.TypeOf<TimeoutException>());
         }
 
-        // Faults of the library: the caller does not learn that the method failed.
-        [Test]
-        public void MistakeInAnActionHidesTheException()
+        [TestCase("wrap Shop.Retries.PaymentExeption 'x'", Description = "a type that does not exist")]
+        [TestCase("wrap PaymentException 'x'", Description = "a type without its namespace")]
+        [TestCase("replace PaymentException 'x'")]
+        [TestCase("replace Shop.Retries.PaymentException 'x'", Description = "no constructor with a string only")]
+        [TestCase("wrap Shop.Retries.PaymentException 'doesn't'", Description = "a text with an apostrophe")]
+        [TestCase("translate new PaymentException('x', #e)")]
+        [TestCase("translate 'x'", Description = "no exception")]
+        [TestCase("execute #e.NoSuchMethod()")]
+        [TestCase("return #e.NoSuchProperty")]
+        public void MistakeInAnActionLeavesTheException(string action)
         {
-            Assert.That(WithRule("wrap Shop.Retries.PaymentExeption 'x'").Pay(), Is.Null, "a type that does not exist");
-            Assert.That(WithRule("wrap PaymentException 'x'").Pay(), Is.Null, "a type without its namespace");
-            Assert.That(WithRule("replace PaymentException 'x'").Pay(), Is.Null);
-            Assert.That(WithRule("replace Shop.Retries.PaymentException 'x'").Pay(), Is.Null, "no constructor with a string only");
-            Assert.That(WithRule("wrap Shop.Retries.PaymentException 'doesn't'").Pay(), Is.Null, "a text with an apostrophe");
+            Assert.That(() => WithRule(action).Pay(), Throws.TypeOf<TimeoutException>());
+            Assert.That(() => WithRule(action).Balance(), Throws.TypeOf<TimeoutException>());
+        }
+
+        [Test]
+        public void ApostrophesAndUnknownActions()
+        {
             Assert.That(() => WithRule("wrap Shop.Retries.PaymentException 'doesn''t'").Pay(), Throws.TypeOf<PaymentException>().With.Message.EqualTo("doesn't"));
-            Assert.That(WithRule("translate new PaymentException('x', #e)").Pay(), Is.Null);
-            Assert.That(WithRule("translate 'x'").Pay(), Is.Null, "no exception");
-            Assert.That(() => WithRule("wrap PaymentException 'x'").Balance(), Throws.TypeOf<NullReferenceException>());
-            Assert.That(() => WithRule("execute #e.ToString()").Balance(), Throws.TypeOf<NullReferenceException>());
             Assert.That(() => WithRule("explode"), Throws.ArgumentException, "an unknown action is found at the start");
         }
 

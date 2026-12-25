@@ -69,7 +69,7 @@ public class RetryConfiguration
 
 ::::
 
-`3x` means three calls in all. Use at least `1x`: with `0x`, the exception is lost, and the method returns `null`. After the last failure, the caller gets the exception. The thread is blocked while it waits.
+`3x` means three calls in all, and `1x` is the least. After the last failure, the caller gets the exception. The thread is blocked while it waits.
 
 | Part of the rule | Forms |
 |---|---|
@@ -79,12 +79,12 @@ public class RetryConfiguration
 | How long to wait | `rate (2 * #n)`: seconds, `#n` is the number of the failure |
 
 :::caution[How names match]
-- Write class names without the namespace, and no space after the comma. Otherwise that name never matches.
+- Write class names without the namespace. With it, the name never matches.
 - Base classes don't count: `IOException` misses a `FileNotFoundException`. Use the form with `#e is T(…)`.
 - A part of the name is enough: `Timeout` matches `TimeoutException`.
 :::
 
-A rule that can't be read, such as `delay 1.5s`, stops the start of the container. The `ArgumentException` inside the exception shows the rule.
+A rule that can't be read, such as `delay 1.5s` or `retry 0x`, stops the start of the container. The `ArgumentException` inside the exception shows the rule.
 
 ## Translate exceptions
 
@@ -128,11 +128,12 @@ In `InterceptorNames`, the outer advice comes first: the translation sees only w
 | `translate new Full.Type(…)` | The exception that the expression makes |
 | `return -1` | The value, which must have the type of the method |
 | `swallow` | `null`, `0` or `false` |
+| `execute expression` | The same, after the expression ran |
 
 Apart from `log`, the first rule that matches ends the search. Texts are [expressions](../container/expressions.md) and know `#e`, `#method`, `#args` and `#target`. Without the dictionary entry, `log` writes to the category `LogExceptionHandler` at the level `Trace`.
 
-:::danger[A mistake in an action hides the exception]
-If `wrap`, `replace` or `translate` fails, only a warning is logged. The method returns `null` as if nothing had happened, or throws a `NullReferenceException` if it returns a value type. So test each rule, and check:
+:::caution[A mistake in an action shows only when an exception arrives]
+If `wrap`, `replace`, `translate`, `return` or `execute` fails, an error is logged and the caller gets the original exception. So test each rule, and check:
 
 - The type has its full name, with the namespace.
 - For `wrap`, it has a public constructor `(string, Exception)`, and for `replace` one with `(string)`.

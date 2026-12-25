@@ -47,6 +47,56 @@ public class RetryAdviceTests
         InvokeOnceFailWithUnexceptedException(false, false);
     }
 
+    [TestCase("on exception name ArithmeticException retry 0x delay 1s")]
+    [TestCase("on exception name ArithmeticException retry 00x rate (1*#n)")]
+    [TestCase("on exception (#e is T(System.ArithmeticException)) retry 0x delay 1s")]
+    public void RetryCountBelowOneIsRejected(string rule)
+    {
+        var retryAdvice = new RetryAdvice { RetryExpression = rule };
+
+        Assert.That(retryAdvice.AfterPropertiesSet, Throws.ArgumentException.With.Message.Contains("[" + rule + "]"));
+    }
+
+    [TestCase("on exception name , retry 3x delay 1s")]
+    [TestCase("on exception name ,, retry 3x rate (1*#n)")]
+    public void ARuleWithoutAnExceptionNameIsRejected(string rule)
+    {
+        var retryAdvice = new RetryAdvice { RetryExpression = rule };
+
+        Assert.That(retryAdvice.AfterPropertiesSet, Throws.ArgumentException.With.Message.Contains("[" + rule + "]"));
+    }
+
+    [TestCase("on exception name IOException, ArithmeticException retry 3x delay 1s")]
+    [TestCase("on exception name IOException ,\tArithmeticException retry 3x delay 1s")]
+    [TestCase("on exception name ,ArithmeticException, retry 3x delay 1s")]
+    public void SpacesAndEmptyEntriesInTheExceptionNamesAreIgnored(string rule)
+    {
+        var sleeps = new TestSleepHandler();
+        var factory = new ProxyFactory(new TestRemoteService { NumFailures = 2 });
+        var retryAdvice = new RetryAdvice(sleeps.Sleep) { RetryExpression = rule };
+        retryAdvice.AfterPropertiesSet();
+        factory.AddAdvice(retryAdvice);
+
+        ((ITestRemoteService) factory.GetProxy()).DoTransfer();
+
+        Assert.That(sleeps.CalledTimeSpans, Has.Count.EqualTo(2));
+    }
+
+    [TestCase("IOException,,TimeoutException")]
+    [TestCase("IOException, ,TimeoutException")]
+    [TestCase("IOException,TimeoutException,")]
+    public void AnEmptyEntryMatchesNoException(string names)
+    {
+        var sleeps = new TestSleepHandler();
+        var factory = new ProxyFactory(new TestRemoteService());
+        var retryAdvice = new RetryAdvice(sleeps.Sleep) { RetryExpression = "on exception name " + names + " retry 3x delay 1s" };
+        retryAdvice.AfterPropertiesSet();
+        factory.AddAdvice(retryAdvice);
+
+        Assert.That(((ITestRemoteService) factory.GetProxy()).DoTransfer2, Throws.ArgumentException);
+        Assert.That(sleeps.CalledTimeSpans, Is.Empty);
+    }
+
     private static void InvokeOncePassOnceFail(bool useExceptionName, bool isDelay)
     {
         TestSleepHandler testSleepHandler = new TestSleepHandler();

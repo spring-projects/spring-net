@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-using Microsoft.Extensions.Logging;
 using Spring.Expressions;
 
 namespace Spring.Aspects.Exceptions;
@@ -43,20 +42,20 @@ public class ReturnValueExceptionHandler : AbstractExceptionHandler
     /// <summary>
     /// Returns the result of evaluating the translation expression.
     /// </summary>
+    /// <remarks>
+    /// If the expression fails, the mistake is logged as an error and the original exception is rethrown.
+    /// </remarks>
     /// <returns>The return value from handling the exception, if not rethrown or a new exception is thrown.</returns>
     public override object HandleException(IDictionary<string, object> callContextDictionary)
     {
-        object returnVal = null;
         try
         {
             IExpression expression = Expression.Parse(ActionExpressionText);
-            returnVal = expression.GetValue(null, callContextDictionary);
+            return expression.GetValue(null, callContextDictionary);
         }
         catch (Exception e)
         {
-            log.LogWarning(e, "Was not able to evaluate action expression [{ActionExpression}]", ActionExpressionText);
+            return RethrowOriginalException(callContextDictionary, e);
         }
-
-        return returnVal;
     }
 }

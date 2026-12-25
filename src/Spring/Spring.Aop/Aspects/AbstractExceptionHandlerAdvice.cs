@@ -119,7 +119,16 @@ public abstract class AbstractExceptionHandlerAdvice : IMethodInterceptor, IInit
         {
             parsedAdviceExpression.Success = true;
             //using exception names for exception filter
-            parsedAdviceExpression.ExceptionNames = StringUtils.CommaDelimitedListToStringArray(match.Groups[2].Value.Trim());
+            string[] exceptionNames = StringUtils.CommaDelimitedListToStringArray(match.Groups[2].Value)
+                .Select(name => name.Trim())
+                .Where(name => name.Length > 0) // the empty name would match every exception
+                .ToArray();
+            if (exceptionNames.Length == 0)
+            {
+                throw new ArgumentException("No exception name in the rule [" + adviceExpression + "]");
+            }
+
+            parsedAdviceExpression.ExceptionNames = exceptionNames;
             parsedAdviceExpression.ActionText = match.Groups[3].Value.Trim();
             parsedAdviceExpression.ActionExpressionText = match.Groups[4].Value.Trim();
         }
