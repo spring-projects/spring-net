@@ -121,6 +121,46 @@ public class SimpleMessageListenerContainerTests
         messageConsumer.SendMessage(message);
     }
 
+    [Test]
+    public void BothPropertiesNameTheSubscription()
+    {
+        container.DurableSubscriptionName = "first";
+        Assert.That(container.SubscriptionName, Is.EqualTo("first"));
+
+        container.SubscriptionName = "second";
+        container.MessageListener = A.Fake<IMessageListener>();
+        Assert.That(container.DurableSubscriptionName, Is.EqualTo("second"));
+        Assert.Throws<ArgumentNullException>(() => container.DurableSubscriptionName = null);
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void SubscriptionWithoutANameHasTheOneOfTheListenerClass(bool durable, bool shared)
+    {
+        BadSessionAwareMessageListener listener = new BadSessionAwareMessageListener(null);
+        ISession session = A.Fake<ISession>();
+        ITopic topic = A.Fake<ITopic>();
+        A.CallTo(() => session.GetTopic(DESTINATION_NAME)).Returns(topic);
+        IConnection connection = A.Fake<IConnection>();
+        A.CallTo(connection).WithReturnType<ISession>().Returns(session);
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
+
+        container.ConnectionFactory = connectionFactory;
+        container.DestinationName = DESTINATION_NAME;
+        container.PubSubDomain = true;
+        container.SubscriptionDurable = durable;
+        container.SubscriptionShared = shared;
+        container.MessageListener = listener;
+        container.AfterPropertiesSet();
+
+        string name = listener.GetType().FullName;
+        A.CallTo(() => session.CreateDurableConsumer(topic, name, null, false)).MustHaveHappened(shared ? 0 : 1, Times.Exactly);
+        A.CallTo(() => session.CreateSharedConsumer(topic, name, null)).MustHaveHappened(shared && !durable ? 1 : 0, Times.Exactly);
+        A.CallTo(() => session.CreateSharedDurableConsumer(topic, name, null)).MustHaveHappened(shared && durable ? 1 : 0, Times.Exactly);
+    }
+
     internal class BadSessionAwareMessageListener : ISessionAwareMessageListener
     {
         private NMSException exception;

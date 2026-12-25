@@ -49,7 +49,7 @@ Inside a rule stands what to do. In a group, write it before the nested rules:
 | `container-custom-type` | | Your own class |
 | `container-type` | `simple` | The only value |
 | `destination-resolver` | | Finds a destination by its name |
-| `destination-type` | `queue` | Or `topic`, `durableTopic`. See below |
+| `destination-type` | `queue` | Or `topic`, `durableTopic` |
 | `error-handler` | | Gets exceptions of your code |
 | `exception-listener` | | Gets exceptions of the connection |
 | `max-recovery-time` | `10m` | How long it tries to connect again |
@@ -61,14 +61,10 @@ Inside a rule stands what to do. In a group, write it before the nested rules:
 | **`destination`** | | The name of the queue or topic |
 | **`ref`** | | The object that gets the messages |
 | `id` | | The name of its container object. There is one for each listener |
-| `method` | | The method to call, such as `HandleMessage`. Always write it: without it, no method is called, unless the class implements `IMessageListener` or `ISessionAwareMessageListener` |
-| `pubsub-domain` | `false` | `true` for a topic |
+| `method` | `HandleMessage` | The method to call. Not used if the class implements `IMessageListener` or `ISessionAwareMessageListener` |
+| `pubsub-domain` | | `true` for a topic, `false` for a queue. Without it, the `destination-type` of the container decides |
 | `response-destination` | | Where the result of the method goes: a queue, or a topic if the container has `destination-type="topic"` |
 | `selector` | | A filter of the broker |
-| `subscription` | | No effect |
+| `subscription` | | The name of a durable subscription |
 
-:::danger[For a topic, write `pubsub-domain="true"` on each listener]
-`destination-type="topic"` alone isn't enough: the listener then waits at a *queue* of this name, without an error. With `durableTopic` alone, the start fails.
-
-A durable subscription needs a name, which `<nms:listener>` can't set. Define the container as an [`<object>`](../integration/receive-messages.md#listen-to-a-topic) in its place.
-:::
+A [durable subscription](../integration/receive-messages.md#listen-to-a-topic) takes three of them: `destination-type="durableTopic"` and `client-id` on the container, and `subscription` on the listener. Without `subscription`, every listener has the same name.

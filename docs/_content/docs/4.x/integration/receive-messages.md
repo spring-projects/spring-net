@@ -126,7 +126,9 @@ public virtual SimpleMessageListenerContainer PriceListener() => new()
 ```
 <!-- endsnippet -->
 
-The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts. In XML, define this with `<object>`: `<nms:listener>` can't set the name of a subscription, and listens to a queue unless you add `pubsub-domain="true"`.
+The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts.
+
+In XML, set `destination-type="topic"` on the `<nms:listener-container>`. For a durable subscription, set `destination-type="durableTopic"` and `client-id` there, and `subscription` on the `<nms:listener>`.
 
 ## Fetch one message yourself
 

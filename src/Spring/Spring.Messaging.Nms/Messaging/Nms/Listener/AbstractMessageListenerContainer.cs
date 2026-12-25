@@ -39,8 +39,6 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
 
     private bool subscriptionDurable = false;
 
-    private string durableSubscriptionName;
-
     private IExceptionListener exceptionListener;
 
     private IErrorHandler errorHandler;
@@ -117,11 +115,8 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
         set
         {
             CheckMessageListener(value);
-            if (durableSubscriptionName == null)
-            {
-                // Use message listener class name as default name for a durable subscription.
-                durableSubscriptionName = value.GetType().FullName;
-            }
+            // Use message listener class name as default name for a durable or shared subscription.
+            SubscriptionName ??= value.GetType().FullName;
 
             messageListener = value;
         }
@@ -136,9 +131,9 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
     /// </summary>
     /// <remarks>
     /// Set whether to make the subscription durable. The durable subscription name
-    /// to be used can be specified through the "DurableSubscriptionName" property.
+    /// to be used can be specified through the <see cref="SubscriptionName"/> property.
     /// <para>Default is "false". Set this to "true" to register a durable subscription,
-    /// typically in combination with a "DurableSubscriptionName" value (unless
+    /// typically in combination with a <see cref="SubscriptionName"/> value (unless
     /// your message listener class name is good enough as subscription name).
     /// </para>
     /// <para>Only makes sense when listening to a topic (pub-sub domain).</para>
@@ -152,30 +147,34 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
 
     public bool SubscriptionShared { get; set; }
 
-    public string SubscriptionName { get; set; }
-
     /// <summary>
-    /// Gets or sets the name of the durable subscription to create.
+    /// Gets or sets the name of the subscription to create.
     /// </summary>
     /// <remarks>
-    /// To be applied in case of a topic (pub-sub domain) with subscription durability activated.
-    /// The durable subscription name needs to be unique within this client's
+    /// To be applied in case of a topic (pub-sub domain) with a durable or shared subscription.
+    /// The name of a durable subscription needs to be unique within this client's
     /// client id. Default is the class name of the specified message listener.
     /// <para>Note: Only 1 concurrent consumer (which is the default of this
     /// message listener container) is allowed for each durable subscription.
     /// </para>
     /// </remarks>
+    /// <value>The name of the subscription.</value>
+    public string SubscriptionName { get; set; }
+
+    /// <summary>
+    /// Gets or sets the name of the durable subscription to create. The same as <see cref="SubscriptionName"/>.
+    /// </summary>
     /// <value>The name of the durable subscription.</value>
     public string DurableSubscriptionName
     {
         get
         {
-            return durableSubscriptionName;
+            return SubscriptionName;
         }
         set
         {
             AssertUtils.ArgumentNotNull(value, "durableSubscriptionName must not be null");
-            durableSubscriptionName = value;
+            SubscriptionName = value;
         }
     }
 
