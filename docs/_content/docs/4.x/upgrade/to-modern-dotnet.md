@@ -149,7 +149,7 @@ builder.Services.AddSingleton<IApplicationContext>(services =>
     var loggers = services.GetRequiredService<ILoggerFactory>();
     Spring.LogManager.LoggerFactory = loggers;
 
-    var context = started = new CodeConfigApplicationContext();
+    var context = new CodeConfigApplicationContext();
     // Services of the host become objects that Spring.NET can inject.
     context.ObjectFactory.RegisterSingleton("loggerFactory", loggers);
     context.ScanWithTypeFilter(type => type == typeof(PricingConfiguration));

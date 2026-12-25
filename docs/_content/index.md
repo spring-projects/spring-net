@@ -16,13 +16,12 @@ release:
   label: Release notes
   link: https://github.com/spring-projects/spring-net/releases/tag/v3.1.0
 features_title: What is in it
-# A topic links to the 3.x manual until it has a page for 4.x.
 features:
-  - { title: Dependency injection, link: /docs/3.x/ioc-container/, text: "A container that builds your objects from C# or XML and hands each one what it needs." }
-  - { title: Expressions, link: /docs/3.x/expressions/, text: "A small language to read and set object values in configuration, and to validate them." }
-  - { title: Aspects, link: /docs/3.x/aop/, text: "Proxies that run your code around method calls, for logging, security or caching." }
-  - { title: Transactions, link: /docs/3.x/transactions/, text: "Transactions declared with an attribute or in XML, with one model for ADO.NET and NHibernate." }
-  - { title: ADO.NET, link: /docs/3.x/ado-net/, text: "AdoTemplate opens and closes connections, maps rows and builds parameters." }
+  - { title: Dependency injection, link: /docs/4.x/container/, text: "A container that builds your objects from C# or XML and hands each one what it needs." }
+  - { title: Expressions, link: /docs/4.x/container/expressions/, text: "A small language to read and set object values in configuration, and to validate them." }
+  - { title: Aspects, link: /docs/4.x/aspects/, text: "Proxies that run your code around method calls, for logging, security or caching." }
+  - { title: Transactions, link: /docs/3.x/transactions/declarative-transactions/, text: "Transactions declared with an attribute or in XML, with one model for ADO.NET and NHibernate." }
+  - { title: ADO.NET, link: /docs/3.x/ado-net/queries-and-object-mapping/, text: "AdoTemplate opens and closes connections, maps rows and builds parameters." }
   - { title: NHibernate, link: /docs/3.x/orm/, text: "Session factories, sessions and transactions of NHibernate 5, managed by the container." }
   - { title: Messaging and scheduling, link: /docs/3.x/messaging-activemq/, text: "Templates and listeners for ActiveMQ and MSMQ, and jobs run by Quartz.NET." }
   - { title: Tests, link: /docs/3.x/testing/, text: "Test classes for NUnit and MSTest that load the container and roll back the database." }

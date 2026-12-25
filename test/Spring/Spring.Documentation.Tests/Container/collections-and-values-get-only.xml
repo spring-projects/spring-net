@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+  <object type="Shop.Values.Everything, Shop">
+    <property name="GetOnly"><list><value>2</value></list></property>
+  </object>
+</objects>

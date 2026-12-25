@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region autowiring-xml -->
+  <object id="card" type="Shop.Autowiring.CardPayments, Shop" />
+  <object id="invoice" type="Shop.Autowiring.InvoicePayments, Shop" primary="true" />
+
+  <object id="checkout" type="Shop.Autowiring.Checkout, Shop" autowire="constructor" />
+  <!-- #endregion -->
+
+</objects>

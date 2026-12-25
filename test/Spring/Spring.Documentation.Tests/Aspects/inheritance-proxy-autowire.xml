@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <object id="note" type="Shop.Proxies.NoteInterceptor, Shop" />
+
+  <object id="notedDesk" type="Shop.Proxies.NotedDesk, Shop" autowire="constructor" />
+
+  <object type="Spring.Aop.Framework.AutoProxy.InheritanceBasedAopConfigurer, Spring.Aop">
+    <property name="ObjectNames">
+      <list>
+        <value>*Desk</value>
+      </list>
+    </property>
+    <property name="InterceptorNames" value="note" />
+  </object>
+
+</objects>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region validation-collection -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:v="http://www.springframework.net/validation">
+
+  <v:collection id="linesValidator" context="Lines" validate-all="true" include-element-errors="true">
+    <v:condition test="Count > 0">
+      <v:message id="line.count" providers="lines">
+        <v:param value="Product" />
+      </v:message>
+    </v:condition>
+  </v:collection>
+
+</objects>
+<!-- #endregion -->

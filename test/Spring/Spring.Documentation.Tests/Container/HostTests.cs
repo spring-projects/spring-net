@@ -61,7 +61,7 @@ namespace Shop.Tests
         [Test]
         public void SpringInsideTheGenericHost()
         {
-            CodeConfigApplicationContext started = null;
+            IApplicationContext started = null;
             var output = ConsoleOutput.Of(() =>
             {
                 var builder = Host.CreateApplicationBuilder();
@@ -72,7 +72,7 @@ namespace Shop.Tests
                     var loggers = services.GetRequiredService<ILoggerFactory>();
                     Spring.LogManager.LoggerFactory = loggers;
 
-                    var context = started = new CodeConfigApplicationContext();
+                    var context = new CodeConfigApplicationContext();
                     // Services of the host become objects that Spring.NET can inject.
                     context.ObjectFactory.RegisterSingleton("loggerFactory", loggers);
                     context.ScanWithTypeFilter(type => type == typeof(PricingConfiguration));
@@ -85,6 +85,7 @@ namespace Shop.Tests
                 builder.Services.AddHostedService<PriceWorker>();
 
                 using var host = builder.Build();
+                started = host.Services.GetRequiredService<IApplicationContext>();
                 host.Run();
             });
 

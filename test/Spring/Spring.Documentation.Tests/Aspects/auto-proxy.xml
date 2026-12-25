@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <object id="orderStore" type="Shop.AutoProxy.OrderStore, Shop" />
+
+  <object id="customerStore" type="Shop.AutoProxy.CustomerStore, Shop" />
+
+  <!-- #region auto-proxy-names-xml -->
+  <object id="note" type="Shop.AutoProxy.NoteInterceptor, Shop">
+    <constructor-arg value="called" />
+  </object>
+
+  <object type="Spring.Aop.Framework.AutoProxy.ObjectNameAutoProxyCreator, Spring.Aop">
+    <property name="ObjectNames">
+      <list>
+        <value>*Store</value>
+      </list>
+    </property>
+    <property name="InterceptorNames" value="note" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

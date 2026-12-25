@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region caching-xml -->
+  <object id="products" type="Shop.Caching.Products, Shop" />
+
+  <object id="ProductCache" type="Shop.Caching.ExpiringCache, Shop" />
+
+  <object id="cacheAspect" type="Spring.Aspects.Cache.CacheAspect, Spring.Aop" />
+
+  <object type="Spring.Aop.Framework.AutoProxy.DefaultAdvisorAutoProxyCreator, Spring.Aop" />
+  <!-- #endregion -->
+
+</objects>

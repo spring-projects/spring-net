@@ -68,4 +68,4 @@ public void ContainerStarts()
 }
 ```
 
-More about these classes is in the [3.x manual](../../3.x/testing.md).
+More about these classes: [Test with the container](../../3.x/testing.md).

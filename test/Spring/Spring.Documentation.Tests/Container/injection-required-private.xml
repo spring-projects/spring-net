@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net"
+         xmlns:context="http://www.springframework.net/context">
+  <context:attribute-config />
+  <object id="needsClock" type="Shop.Receipts.NeedsPrivateClock, Shop" />
+</objects>

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
+<!-- #region aspects-xml -->
 <objects xmlns="http://www.springframework.net"
          xmlns:aop="http://www.springframework.net/aop">
 
-  <object id="counter" type="Shop.Aspects.Counter, Shop" />
+  <object id="orderService" type="Shop.Aspects.OrderService, Shop" />
 
   <object id="timing" type="Shop.Aspects.TimingInterceptor, Shop" />
 
@@ -15,3 +16,4 @@
   </aop:config>
 
 </objects>
+<!-- #endregion -->

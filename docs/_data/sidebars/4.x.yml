@@ -23,4 +23,40 @@
     - { label: From Quartz3 to Quartz4, link: /docs/4.x/upgrade/quartz-3-to-4/ }
     - { label: Test projects, link: /docs/4.x/upgrade/tests/ }
     - { label: From 2.x or older, link: /docs/4.x/upgrade/2-and-older/ }
+- label: Container
+  items:
+    - { label: Start a container, link: /docs/4.x/container/ }
+    - { label: Configure in code, link: /docs/4.x/container/code-configuration/ }
+    - { label: Find by scanning, link: /docs/4.x/container/scanning/ }
+    - { label: Configure in XML, link: /docs/4.x/container/xml-configuration/ }
+    - { label: Inject dependencies, link: /docs/4.x/container/injection/ }
+    - { label: Autowire by type, link: /docs/4.x/container/autowiring/ }
+    - { label: Collections and values, link: /docs/4.x/container/collections-and-values/ }
+    - { label: Lifetimes, link: /docs/4.x/container/lifetimes/ }
+    - { label: Start and shutdown, link: /docs/4.x/container/startup-and-shutdown/ }
+    - { label: Factories, link: /docs/4.x/container/factories/ }
+    - { label: Read settings, link: /docs/4.x/container/settings/ }
+    - { label: Share configuration, link: /docs/4.x/container/definition-inheritance/ }
+    - { label: Extend the container, link: /docs/4.x/container/extend/ }
+    - { label: Events, link: /docs/4.x/container/events/ }
+    - { label: Localized messages, link: /docs/4.x/container/messages/ }
+    - { label: Files and resources, link: /docs/4.x/container/resources/ }
+    - { label: Convert values, link: /docs/4.x/container/type-conversion/ }
+    - { label: Generic Host, link: /docs/4.x/container/host/ }
+    - { label: Logging, link: /docs/4.x/container/logging/ }
+    - { label: Expressions, link: /docs/4.x/container/expressions/ }
+    - { label: Validation, link: /docs/4.x/container/validation/ }
+- label: Aspects
+  items:
+    - { label: Add an aspect, link: /docs/4.x/aspects/ }
+    - { label: Pointcuts, link: /docs/4.x/aspects/pointcuts/ }
+    - { label: Advice types, link: /docs/4.x/aspects/advice/ }
+    - { label: Automatic proxies, link: /docs/4.x/aspects/auto-proxy/ }
+    - { label: How proxies work, link: /docs/4.x/aspects/proxies/ }
+    - { label: Proxies by hand, link: /docs/4.x/aspects/proxy-factory/ }
+    - { label: Introductions, link: /docs/4.x/aspects/introductions/ }
+    - { label: Cache results, link: /docs/4.x/aspects/caching/ }
+    - { label: Retry and exceptions, link: /docs/4.x/aspects/retry-and-exceptions/ }
+    - { label: Log and validate calls, link: /docs/4.x/aspects/logging-and-validation/ }
+    - { label: Pool objects, link: /docs/4.x/aspects/pooling/ }
 - { label: API reference, link: /docs/4.x/api/ }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <!-- #region type-conversion-xml -->
+  <object id="checkout" type="Shop.Conversion.Checkout, Shop">
+    <property name="Shipping" value="12.50 EUR" />
+    <property name="Timeout" value="30s" />
+    <property name="ClosedOn" value="Saturday,Sunday" />
+  </object>
+  <!-- #endregion -->
+
+  <object id="broken" type="Shop.Conversion.Checkout, Shop" lazy-init="true">
+    <property name="Timeout" value="soon" />
+  </object>
+
+</objects>
