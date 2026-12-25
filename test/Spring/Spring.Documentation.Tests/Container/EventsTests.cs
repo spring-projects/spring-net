@@ -184,13 +184,13 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void AFailingListenerAtTheEndStopsTheDisposal()
+        public void AFailingListenerAtTheEndDoesNotStopTheDisposal()
         {
             var context = Start(typeof(FailingAtTheEndConfiguration));
             var listener = context.GetObject<FailingAtTheEnd>();
 
-            Assert.That(context.Dispose, Throws.TypeOf<ApplicationContextException>());
-            Assert.That(listener.Disposed, Is.False);
+            Assert.That(context.Dispose, Throws.Nothing);
+            Assert.That(listener.Disposed, Is.True);
         }
 
         // The child finds the listeners of its parent, and publishes to the parent as well.

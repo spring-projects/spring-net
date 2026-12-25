@@ -233,6 +233,10 @@ public abstract class AbstractApplicationContext
     /// singleton objects in the wrapped
     /// <see cref="Spring.Objects.Factory.IObjectFactory"/>).
     /// </summary>
+    /// <remarks>
+    /// An exception thrown by a listener of the <see cref="ContextClosedEventArgs"/> event
+    /// is logged, and doesn't keep the objects from being disposed.
+    /// </remarks>
     public virtual void Dispose()
     {
         _isInDispose = true;
@@ -243,7 +247,14 @@ public abstract class AbstractApplicationContext
 
         // Closed event is raised before destroying objectfactory to enable registered IApplicationEventListeners
         // to handle the event before they get disposed.
-        PublishEvent(this, new ContextClosedEventArgs());
+        try
+        {
+            PublishEvent(this, new ContextClosedEventArgs());
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "A listener of the closed event of application context [{ContextName}] failed", Name);
+        }
 
         ObjectFactory.Dispose();
 

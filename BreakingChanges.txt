@@ -209,6 +209,11 @@ Changes (3.1 to 4.0)
    the validator stopped at the first wrong element. Remove the attribute to keep that. A collection with
    neither attribute still stops at the first wrong element, and validate-all still wins when both are given.
 
+20. Disposing an application context no longer throws when a listener of ContextClosedEventArgs does. The context logs
+   the exception as a warning and disposes its objects. Before, AbstractApplicationContext.Dispose threw an
+   ApplicationContextException, disposed none of the objects and left the context unusable. Code that caught this
+   exception finds it in the log.
+
 Changes (3.0.x to 3.1)
 ========================
 

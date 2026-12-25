@@ -90,7 +90,7 @@ public class OrderConfiguration
 - Nothing waits for an `async void` listener, and an exception in it can end the process. For work that takes long, put the event into a queue.
 - Events stay in the process. To reach another one, [send a message](../../3.x/messaging-activemq.md).
 
-The container publishes two events of its own: `ContextRefreshedEventArgs` when it has started, and `ContextClosedEventArgs` when it is disposed. During the second, it no longer answers `GetObject`. If a listener throws then, `Dispose()` fails, and the objects of the container are not disposed. For code at these moments, [other ways](startup-and-shutdown.md) are shorter.
+The container publishes two events of its own: `ContextRefreshedEventArgs` when it has started, and `ContextClosedEventArgs` when it is disposed. During the second, it no longer answers `GetObject`. If a listener throws then, the exception is only logged, and the objects of the container are still disposed. For code at these moments, [other ways](startup-and-shutdown.md) are shorter.
 
 :::caution[Child containers]
 A child container passes its events on to the parent. A listener in the parent hears them twice.
