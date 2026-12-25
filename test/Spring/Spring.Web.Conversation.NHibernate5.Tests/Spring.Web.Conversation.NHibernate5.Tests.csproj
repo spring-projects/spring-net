@@ -60,4 +60,18 @@
     <EmbeddedResource Include="Entities\*.hbm.xml" />
   </ItemGroup>
 
+  <!-- NUnitAspEx's ASP.NET host loads page types from bin\*.dll and ignores an executable; ship a .dll copy of the test assembly. -->
+  <Target Name="CopyTestAssemblyAsDll" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="@(IntermediateAssembly)" DestinationFiles="$(OutDir)$(TargetName).dll" />
+  </Target>
+
+  <!-- The pages run in an application domain that reads Web.Config, not the .exe.config of the test program. Give it the
+       binding redirects that the build generates, so that they follow the versions of the packages. -->
+  <Target Name="CopyBindingRedirects" AfterTargets="CopyFilesToOutputDirectory">
+    <XmlPeek XmlInputPath="$(OutDir)$(TargetFileName).config" Query="/configuration/runtime/*">
+      <Output TaskParameter="Result" ItemName="_BindingRedirect" />
+    </XmlPeek>
+    <XmlPoke XmlInputPath="$(OutDir)Data\Spring\Conversation\WebConversationStateTest\Web.Config" Query="/configuration/runtime" Value="@(_BindingRedirect, '')" />
+  </Target>
+
 </Project>
