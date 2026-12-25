@@ -23,6 +23,7 @@ using NHibernate.Cfg;
 using NUnit.Framework;
 using Spring.Dao;
 using Spring.Data.Common;
+using Spring.Data.Core;
 using Spring.Data.Support;
 using Spring.Support;
 using Spring.Transaction;
@@ -509,6 +510,45 @@ namespace Spring.Data.NHibernate
 
             A.CallTo(() => transaction.Rollback()).MustHaveHappenedOnceExactly();
             A.CallTo(() => session.Close()).MustHaveHappenedOnceExactly();
+        }
+
+        [Test]
+        public void TransactionInsideAdoTransactionIsRefused([Values] bool sessionBound)
+        {
+            IDbProvider provider = A.Fake<IDbProvider>();
+            ISessionFactory sessionFactory = A.Fake<ISessionFactory>();
+            ISession session = A.Fake<ISession>();
+
+            AdoPlatformTransactionManager adoTm = new AdoPlatformTransactionManager(provider);
+            adoTm.TransactionSynchronization = TransactionSynchronizationState.Always;
+            HibernateTransactionManager tm = new HibernateTransactionManager(sessionFactory);
+            tm.DbProvider = provider;
+
+            if (sessionBound)
+            {
+                TransactionSynchronizationManager.BindResource(sessionFactory, new SessionHolder(session));
+            }
+
+            ITransactionStatus adoStatus = adoTm.GetTransaction(new DefaultTransactionDefinition());
+            try
+            {
+                Assert.That(
+                    () => tm.GetTransaction(new DefaultTransactionDefinition()),
+                    Throws.TypeOf<IllegalTransactionStateException>().With.Message.StartsWith("Pre-bound ADO.NET Connection found"));
+
+                Assert.That(TransactionSynchronizationManager.SynchronizationActive, Is.True, "Synchronization of the ADO.NET transaction resumed");
+            }
+            finally
+            {
+                adoTm.Rollback(adoStatus);
+                if (sessionBound)
+                {
+                    TransactionSynchronizationManager.UnbindResource(sessionFactory);
+                }
+            }
+
+            A.CallTo(() => sessionFactory.OpenSession()).MustNotHaveHappened();
+            A.CallTo(() => session.Close()).MustNotHaveHappened();
         }
     }
 

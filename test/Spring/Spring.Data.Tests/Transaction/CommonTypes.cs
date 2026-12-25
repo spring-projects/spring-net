@@ -29,6 +29,8 @@ public class MockTxnPlatformMgrAbstract : AbstractPlatformTransactionManager
 
     private bool _useSavepointForNestedTransaction;
 
+    public Exception BeginFailure { get; set; }
+
     public void SetTransaction(object transaction)
     {
         _transaction = transaction;
@@ -77,6 +79,10 @@ public class MockTxnPlatformMgrAbstract : AbstractPlatformTransactionManager
     protected override void DoBegin(object transaction, ITransactionDefinition definition)
     {
         _doBeginCalls++;
+        if (BeginFailure != null)
+        {
+            throw BeginFailure;
+        }
     }
 
     protected override void DoSetRollbackOnly(DefaultTransactionStatus status)
