@@ -10,7 +10,7 @@
 {%- assign manual_url = url | replace: "index.html", "" -%}
 {%- if manual_url contains "/docs/3.x/" and manual_url != "/docs/3.x/" -%}
 {%- unless manual_url contains "/docs/3.x/api/" %}
-<p class="page-info"><a href="{{ '/docs/3.x/#copyright' | nav_link }}">Copyright and authors of the 3.x manual</a></p>
+<p class="page-info manual-notice"><a href="{{ '/docs/3.x/#copyright' | nav_link }}">Copyright and authors of the 3.x manual</a></p>
 {%- endunless -%}
 {%- endif -%}
 {%- if source_path != blank or last_update %}

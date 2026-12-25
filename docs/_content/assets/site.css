@@ -31,12 +31,13 @@
 .prose :is(th, td) { border: 0; border-block-end: 1px solid var(--border); }
 .prose th { background: none; border-block-end: 2px solid var(--leaf); }
 .aside { border: 0; border-inline-start: 4px solid var(--kind); background: color-mix(in srgb, var(--kind) 7%, var(--background)); }
-.prose td code { overflow-wrap: normal; white-space: nowrap; } /* a table scrolls rather than break code */
+.prose :is(td, th) code { overflow-wrap: normal; } /* breaks at spaces only: a table scrolls rather than break a name */
 .code { overflow: hidden; }
-.code pre code { display: block; width: max-content; min-width: 100%; } /* marked lines keep one width when the code scrolls */
+.code pre code { display: block; width: max-content; min-width: 100%; padding-inline-end: 4.5rem; } /* marked lines keep one width when the code scrolls, and the copy button covers no code */
 /* Douze 0.6.1 does not write the `markers` option of the highlight step to code.css. */
 .code .line.mark { background: light-dark(#d5e9e9, #264346); }
 .code .line.ins { background: light-dark(#d3ecc6, #28491c); }
+.code .line.del { background: light-dark(#fbdedb, #4d2623); }
 /* Code in a tab fills it, without a second frame. */
 .douze-tabs__panel > .code { margin-inline: calc(-1 * var(--douze-tabs-padding, 1rem)); border-width: 0 0 1px; border-radius: 0; }
 .douze-tabs__panel > .code:first-of-type { margin-block-start: calc(-1 * var(--douze-tabs-padding, 1rem)); }
@@ -112,3 +113,6 @@
 .prose.api table { width: 100%; }
 .prose.api td:first-child { width: 48%; }
 .prose.api .api-breadcrumb { font-size: .9rem; color: var(--muted); }
+
+/* Printed pages keep the notice of the 3.x manual, which the theme hides with the edit link. */
+@media print { .page-info.manual-notice { display: block !important; } }

@@ -8,7 +8,7 @@ hero:
   actions:
     - { label: Quick start, link: /docs/4.x/start/quick-start/ }
     - { label: Read the docs, link: /docs/4.x/ }
-# The tag v3.1.0 is of 2026-08-09. PLACEHOLDER: a data file or the release workflow should fill this in.
+# Change this with each release.
 release:
   name: Spring.NET 3.1.0
   text: is the latest release, of August 9, 2026.
@@ -16,7 +16,7 @@ release:
   label: Release notes
   link: https://github.com/spring-projects/spring-net/releases/tag/v3.1.0
 features_title: What is in it
-# From the package READMEs under src/Spring. PLACEHOLDER: the linked pages are stubs.
+# A topic links to the 3.x manual until it has a page for 4.x.
 features:
   - { title: Dependency injection, link: /docs/3.x/ioc-container/, text: "A container that builds your objects from C# or XML and hands each one what it needs." }
   - { title: Expressions, link: /docs/3.x/expressions/, text: "A small language to read and set object values in configuration, and to validate them." }
@@ -33,64 +33,66 @@ works:
   - { title: Ask for the first one, text: "The container creates it with everything behind it, and keeps it for the next caller.", code: "context.GetObject<OrderService>()" }
 ---
 
-<!-- Both tabs were compiled and run against Spring.Core 3.1.0 on .NET 10 (design/sample). -->
-
 ::::tabs[Configuration]
 
 :::tab[Code]
 
+<!-- snippet: home-configuration+home-start -->
 ```csharp
 [Configuration]
 public class ShopConfiguration
 {
     [ObjectDef]
     public virtual IOrderRepository OrderRepository()
-        => new SqlOrderRepository();
+        => new InMemoryOrderRepository();
 
     [ObjectDef]
     public virtual OrderService OrderService()
         => new OrderService(OrderRepository());
 }
 
-var context = new CodeConfigApplicationContext();
-context.ScanAllAssemblies();
+using var context = new CodeConfigApplicationContext();
+context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
 context.Refresh();
 ```
+<!-- endsnippet -->
 
 :::
 
 :::tab[XML]
 
+<!-- snippet: quick-start-xml -->
 ```xml
 <objects xmlns="http://www.springframework.net">
 
-  <object id="OrderRepository"
-          type="Shop.SqlOrderRepository, Shop" />
+  <object id="orderRepository"
+          type="Shop.InMemoryOrderRepository, Shop" />
 
-  <object id="OrderService"
+  <object id="orderService"
           type="Shop.OrderService, Shop">
-    <constructor-arg ref="OrderRepository" />
+    <constructor-arg ref="orderRepository" />
   </object>
 
 </objects>
 ```
+<!-- endsnippet -->
 
+<!-- snippet: home-start-xml -->
 ```csharp
-var context = new XmlApplicationContext("file://objects.xml");
+using var context = new XmlApplicationContext("file://objects.xml");
 ```
+<!-- endsnippet -->
 
 :::
 
 ::::
 
-<div class="wiring" role="img" aria-label="OrderService gets a SqlOrderRepository through the interface IOrderRepository"><b>OrderService</b><i>IOrderRepository</i><b>SqlOrderRepository</b></div>
+<div class="wiring" role="img" aria-label="OrderService gets an InMemoryOrderRepository through the interface IOrderRepository"><b>OrderService</b><i>IOrderRepository</i><b>InMemoryOrderRepository</b></div>
 <p class="wiring-note">Either way, the container builds these two objects and connects them.</p>
 
 <!-- hero -->
 
 ## Where it runs
-
-<!-- From the TargetFrameworks of the projects in src/Spring on main (4.x). -->
 
 Version 4 is in development. Its packages support these frameworks:
 

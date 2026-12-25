@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <object id="exporter" type="Shop.Scheduling.Exporter, Shop" />
+
+  <object id="exportTrigger" type="Spring.Scheduling.Quartz.SimpleTriggerObject, Spring.Scheduling.Quartz4">
+    <property name="JobDetail">
+      <object type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz4">
+        <property name="TargetObject" ref="exporter" />
+        <property name="TargetMethod" value="Export" />
+      </object>
+    </property>
+    <property name="RepeatInterval" value="200ms" />
+    <property name="RepeatCount" value="5" />
+  </object>
+
+  <!-- #region quartz4-trigger -->
+  <object id="reportTrigger" type="Spring.Scheduling.Quartz.CronTriggerObject, Spring.Scheduling.Quartz4">
+    <property name="JobDetail">
+      <object id="reportJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz4">
+        <property name="JobType" value="Shop.Scheduling.ReportJob, Shop" />
+        <property name="JobDataAsMap">
+          <dictionary>
+            <entry key="Title" value="Sales" />
+          </dictionary>
+        </property>
+      </object>
+    </property>
+    <property name="CronExpressionString" value="* * * * * ?" />
+  </object>
+  <!-- #endregion -->
+
+  <object id="scheduler" type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz4">
+    <property name="SchedulerName" value="xml" />
+    <property name="Triggers">
+      <list>
+        <ref object="exportTrigger" />
+        <ref object="reportTrigger" />
+      </list>
+    </property>
+  </object>
+
+</objects>

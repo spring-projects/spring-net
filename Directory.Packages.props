@@ -20,6 +20,8 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
     <PackageVersion Include="Microsoft.CSharp" Version="4.7.0" />
+    <!-- The documentation samples only. -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <!-- Examples only. Kept on the 8.0 line that matches Spring.Core's Logging.Abstractions floor: the net472 web
          examples have no binding redirects, so a 10.x closure would fail to load at run time. -->
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="8.0.1" />

@@ -29,6 +29,8 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Spring.Data", "src\Spring\S
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Spring.Data.Tests", "test\Spring\Spring.Data.Tests\Spring.Data.Tests.csproj", "{ACD39D47-1811-40FA-9E7E-5DEA5B9CE6C0}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Spring.Documentation.Tests", "test\Spring\Spring.Documentation.Tests\Spring.Documentation.Tests.csproj", "{02BB2815-E7FC-464E-8E6F-DC1C0664A6B5}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Spring.Data.Integration.Tests", "test\Spring\Spring.Data.Integration.Tests\Spring.Data.Integration.Tests.csproj", "{91766D21-C568-459F-9BEA-759B011F23CF}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Spring.Testing.NUnit", "src\Spring\Spring.Testing.NUnit\Spring.Testing.NUnit.csproj", "{ED204A7B-832F-44C7-BFE3-504AEBE1BCC8}"
@@ -131,6 +133,10 @@ Global
 		{ACD39D47-1811-40FA-9E7E-5DEA5B9CE6C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{ACD39D47-1811-40FA-9E7E-5DEA5B9CE6C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{ACD39D47-1811-40FA-9E7E-5DEA5B9CE6C0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{02BB2815-E7FC-464E-8E6F-DC1C0664A6B5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{02BB2815-E7FC-464E-8E6F-DC1C0664A6B5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{02BB2815-E7FC-464E-8E6F-DC1C0664A6B5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{02BB2815-E7FC-464E-8E6F-DC1C0664A6B5}.Release|Any CPU.Build.0 = Release|Any CPU
 		{91766D21-C568-459F-9BEA-759B011F23CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{91766D21-C568-459F-9BEA-759B011F23CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{91766D21-C568-459F-9BEA-759B011F23CF}.Release|Any CPU.ActiveCfg = Release|Any CPU

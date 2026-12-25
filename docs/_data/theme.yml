@@ -13,7 +13,7 @@ nav:
   - { label: Releases, link: "https://github.com/spring-projects/spring-net/releases" }
   - { label: Discussions, link: "https://github.com/spring-projects/spring-net/discussions" }
 footer:
-  # PLACEHOLDER, for the maintainer to approve. The trademark sentence is the wording of https://spring.io/trademarks, section 6.
+  # The trademark sentence is the wording of https://spring.io/trademarks, section 6.
   label: Spring.NET is maintained by its community. It is not an official Spring project site. Spring is a trademark of Broadcom Inc. and/or its subsidiaries.
   items:
     - { label: License, link: "https://github.com/spring-projects/spring-net/blob/main/license.txt" }
