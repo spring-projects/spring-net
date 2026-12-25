@@ -12,6 +12,10 @@ Changes (3.1.0 to 3.1.1)
 2. Spring.Aop no longer depends on Antlr3.Runtime, which it did not use. An application that uses Antlr3.Runtime
    itself has to reference the package.
 
+3. Spring.Web.Mvc5 depends on Newtonsoft.Json 13.0.1 or later. Web API 5.2.7 asks for 6.0.4, which has a high
+   severity advisory (GHSA-5crp-9r3c-p9vr). An application that had an older Newtonsoft.Json, also when it
+   came only with Web API, needs a binding redirect to 13.0.0.0 in its web.config.
+
 Changes (3.0.x to next release)
 ========================
 

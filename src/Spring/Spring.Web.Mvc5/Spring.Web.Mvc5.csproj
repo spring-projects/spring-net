@@ -10,6 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNet.Mvc" />
     <PackageReference Include="Microsoft.AspNet.WebApi.WebHost" />
+    <!-- Not used directly: Web API 5.2.7 brings a vulnerable 6.0.4 (GHSA-5crp-9r3c-p9vr), and 13.0.1 is the lowest without it. -->
+    <PackageReference Include="Newtonsoft.Json" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Net.Http" />
