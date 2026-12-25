@@ -20,17 +20,8 @@ namespace Shop.Utilities
 
         public void ActivateObject(object obj) { }
 
-        // An object that isn't valid is replaced by a new one. The pool doesn't destroy it, so do it here.
-        public bool ValidateObject(object obj)
-        {
-            if (!((Scanner) obj).Broken)
-            {
-                return true;
-            }
-
-            DestroyObject(obj);
-            return false;
-        }
+        // The pool destroys an object that isn't valid, and lends another one.
+        public bool ValidateObject(object obj) => !((Scanner) obj).Broken;
 
         public void PassivateObject(object obj) { }
 
@@ -162,7 +153,7 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void AFailureTakesAPlaceOfThePool()
+        public void AFailureDoesNotTakeAPlaceOfThePool()
         {
             var factory = new FailingFactory();
             var pool = new SimplePool(factory, 1);
@@ -171,22 +162,8 @@ namespace Shop.Tests
             Assert.That(() => pool.BorrowObject(), Throws.InvalidOperationException);
 
             factory.Fail = false;
-            var waiting = new Thread(() =>
-            {
-                try
-                {
-                    pool.BorrowObject();
-                }
-                catch (ThreadInterruptedException)
-                {
-                    // The end of the test.
-                }
-            });
-            waiting.Start();
-            Assert.That(waiting.Join(200), Is.False, "nothing is borrowed, but the only place is gone");
-
-            waiting.Interrupt();
-            waiting.Join();
+            var next = Task.Run(() => pool.BorrowObject());
+            Assert.That(next.Wait(10_000), "nothing is borrowed, so the only place is free");
         }
     }
 }

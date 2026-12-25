@@ -15,6 +15,7 @@
  */
 
 using System.Collections;
+using Microsoft.Extensions.Logging;
 using Spring.Util;
 using Spring.Threading;
 
@@ -39,6 +40,7 @@ public class SimplePool : IObjectPool
     private bool closed;
     private IList free = new ArrayList();
     private IList busy = new ArrayList(); // linear search !!
+    private readonly ILogger _log = LogManager.GetLogger<SimplePool>();
 
     /// <summary>
     /// Set of permits
@@ -90,6 +92,13 @@ public class SimplePool : IObjectPool
     /// <summary>
     /// Obtain an instance from the pool.
     /// </summary>
+    /// <remarks>
+    /// <p>
+    /// An idle object that fails activation or validation is dropped from the pool and passed to
+    /// <see cref="Spring.Pool.IPoolableObjectFactory.DestroyObject"/>. When this method throws, the
+    /// pool can still lend as many objects as before.
+    /// </p>
+    /// </remarks>
     /// <exception cref="Spring.Pool.PoolException">
     /// In case the pool is unusable.
     /// </exception>
@@ -98,12 +107,28 @@ public class SimplePool : IObjectPool
     public object BorrowObject()
     {
         available.Acquire();
-        return DoBorrow();
+        try
+        {
+            return DoBorrow();
+        }
+        catch
+        {
+            // nothing was lent, so the permit goes back
+            available.Release();
+            throw;
+        }
     }
 
     /// <summary>
     /// Return an instance to the pool.
     /// </summary>
+    /// <remarks>
+    /// <p>
+    /// An object that fails passivation is dropped from the pool and passed to
+    /// <see cref="Spring.Pool.IPoolableObjectFactory.DestroyObject"/>. The pool can then still lend as
+    /// many objects as before, and the error reaches the caller.
+    /// </p>
+    /// </remarks>
     /// <param name="target">The instance to be returned to the pool.</param>
     /// <seealso cref="Spring.Pool.IPoolableObjectFactory.PassivateObject"/>
     /// <seealso cref="Spring.Pool.IObjectPool.ReturnObject"/>
@@ -148,8 +173,22 @@ public class SimplePool : IObjectPool
                 int i = free.Count - 1;
                 object o = free[i];
                 free.RemoveAt(i);
-                factory.ActivateObject(o);
-                if (factory.ValidateObject(o))
+
+                bool valid = false;
+                try
+                {
+                    factory.ActivateObject(o);
+                    valid = factory.ValidateObject(o);
+                }
+                finally
+                {
+                    if (!valid)
+                    {
+                        Destroy(o);
+                    }
+                }
+
+                if (valid)
                 {
                     busy.Add(o);
                     return o;
@@ -170,6 +209,22 @@ public class SimplePool : IObjectPool
     }
 
     /// <summary>
+    /// Destroys an object that the pool drops. An error is only logged, so that it neither hides
+    /// the reason for dropping the object nor stops the pool from lending another one.
+    /// </summary>
+    private void Destroy(object target)
+    {
+        try
+        {
+            factory.DestroyObject(target);
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning(e, "Could not destroy an object that was dropped from the pool");
+        }
+    }
+
+    /// <summary>
     /// Synchronized release logic.
     /// </summary>
     /// <param name="target">
@@ -185,7 +240,23 @@ public class SimplePool : IObjectPool
             if (busy.Contains(target))
             {
                 busy.Remove(target);
-                factory.PassivateObject(target);
+
+                bool passivated = false;
+                try
+                {
+                    factory.PassivateObject(target);
+                    passivated = true;
+                }
+                finally
+                {
+                    if (!passivated)
+                    {
+                        // the object is gone and the caller gets no result, so the permit goes back here
+                        Destroy(target);
+                        available.Release();
+                    }
+                }
+
                 free.Add(target);
                 return true;
             }

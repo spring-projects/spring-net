@@ -45,25 +45,16 @@ Spring.Threading.ThreadStaticStorage.UseAsyncLocal = true;
 
 [`SimplePool`](api:Spring.Pool.Support.SimplePool) lends objects that are expensive to create. You tell it how to make one:
 
-<!-- snippet: utilities-pool title="ScannerFactory.cs" {8-17} -->
-```csharp title="ScannerFactory.cs" {8-17}
+<!-- snippet: utilities-pool title="ScannerFactory.cs" {8,12} -->
+```csharp title="ScannerFactory.cs" {8,12}
 public class ScannerFactory : IPoolableObjectFactory
 {
     public object MakeObject() => new Scanner();
 
     public void ActivateObject(object obj) { }
 
-    // An object that isn't valid is replaced by a new one. The pool doesn't destroy it, so do it here.
-    public bool ValidateObject(object obj)
-    {
-        if (!((Scanner) obj).Broken)
-        {
-            return true;
-        }
-
-        DestroyObject(obj);
-        return false;
-    }
+    // The pool destroys an object that isn't valid, and lends another one.
+    public bool ValidateObject(object obj) => !((Scanner) obj).Broken;
 
     public void PassivateObject(object obj) { }
 
@@ -91,7 +82,10 @@ finally
 - The constructor of the pool creates all three objects.
 - `BorrowObject` waits, without a limit, while all three are in use.
 - Return every object, or the pool runs empty.
-- If `MakeObject` throws in `BorrowObject`, the pool has one place less from then on. After three such errors, every call waits forever.
+- The pool calls `DestroyObject` for an object that `ValidateObject` rejects, and lends another one. An error of this call is logged.
+- If `ActivateObject` or `ValidateObject` throws, `BorrowObject` destroys the object, too, and throws the error.
+- If `PassivateObject` throws, `ReturnObject` destroys the object and throws the error.
+- An error in `BorrowObject` or `ReturnObject` doesn't cost the pool a place.
 - `Close()` calls `DestroyObject` for all objects of the pool, also for those in use.
 
 If the container creates the objects, [Pool objects](../aspects/pooling.md) needs no code for this.

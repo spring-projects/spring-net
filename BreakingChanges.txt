@@ -276,6 +276,11 @@ Changes (3.1 to 4.0)
    - TransactionTemplate rolls back and throws the same exception when its callback returns such an object.
    - An async void method is not recognized. Its transaction still commits too early.
 
+30. SimplePool passes an object that it drops to IPoolableObjectFactory.DestroyObject: when ValidateObject rejects it, or
+   when ActivateObject, ValidateObject or PassivateObject throws. It used to forget the object without a call. A factory
+   that destroys the object itself in ValidateObject gets a second call for it: remove that code, or make DestroyObject
+   safe to call twice.
+
 Changes (3.0.x to 3.1)
 ========================
 
