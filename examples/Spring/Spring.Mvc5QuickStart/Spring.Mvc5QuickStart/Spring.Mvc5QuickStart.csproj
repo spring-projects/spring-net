@@ -52,6 +52,9 @@
     <PackageReference Include="Microsoft.AspNet.WebApi" Version="5.2.7" />
     <PackageReference Include="Microsoft.AspNet.Web.Optimization" Version="1.1.3" />
     <PackageReference Include="Microsoft.AspNet.WebApi.OData" Version="5.7.0" />
+    <!-- Direct references because Web API and OData ask for vulnerable versions of these two (GHSA-mv2r-q4g5-j8q5, GHSA-5crp-9r3c-p9vr). -->
+    <PackageReference Include="Microsoft.Data.OData" Version="5.8.4" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="Microsoft.Web.Infrastructure" Version="1.0.0" />
   </ItemGroup>
   <ItemGroup>

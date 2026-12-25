@@ -9,7 +9,7 @@
     <PackageVersion Include="Castle.NVelocity" Version="1.1.1" />
     <PackageVersion Include="ConfigureAwaitChecker.Analyzer" Version="5.0.0.1" />
     <PackageVersion Include="Experimental.System.Messaging.Signed" Version="1.0.0" />
-    <PackageVersion Include="Fallout.Common" Version="10.4.0" />
+    <PackageVersion Include="Fallout.Common" Version="10.5.1" />
     <PackageVersion Include="FakeItEasy" Version="8.3.0" />
     <PackageVersion Include="FakeItEasy.Analyzer.CSharp" Version="6.1.1" />
     <PackageVersion Include="FirebirdSql.Data.FirebirdClient" Version="10.3.4" />
@@ -31,7 +31,7 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageVersion Include="Npgsql" Version="8.0.9" />
     <!-- Tests only. 21.x is the last line for .NET Framework 4.6.2. -->
-    <PackageVersion Include="Oracle.ManagedDataAccess" Version="21.24.0" />
+    <PackageVersion Include="Oracle.ManagedDataAccess" Version="21.23.0" />
     <PackageVersion Include="Quartz" Version="3.12.0" />
     <PackageVersion Include="System.CodeDom" Version="5.0.0" />
     <!-- 6.0.0 is the lowest version that brings no vulnerable System.Drawing.Common to modern .NET (GHSA-rxg9-xrhp-64gj).
@@ -43,6 +43,8 @@
     <PackageVersion Include="System.Reflection.Emit" Version="4.7.0" />
     <PackageVersion Include="System.Reflection.Emit.Lightweight" Version="4.7.0" />
     <PackageVersion Include="System.Resources.Extensions" Version="8.0.0" />
+    <!-- Not used directly: Fallout.Common brings a vulnerable 16.3.0 (GHSA-r5w3-c3gf-w53h). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="log4net" Version="3.6.0" />
   </ItemGroup>
 </Project>
