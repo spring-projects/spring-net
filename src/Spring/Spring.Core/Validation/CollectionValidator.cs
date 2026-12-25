@@ -50,7 +50,7 @@ public class CollectionValidator : BaseValidatorGroup
     /// Gets or sets the value that indicates whether to validate all elements of the collection
     /// regardless of the errors.
     /// </summary>
-    /// <remarks>This is just an alias for <see cref="BaseValidatorGroup.FastValidate"/> property</remarks>
+    /// <remarks>This is the opposite of the <see cref="BaseValidatorGroup.FastValidate"/> property.</remarks>
     public bool ValidateAll
     {
         get { return !base.FastValidate; }
@@ -94,7 +94,7 @@ public class CollectionValidator : BaseValidatorGroup
     /// all error messages returned by the item validators</param>
     public CollectionValidator(bool validateAll, bool includeElementErrors)
     {
-        this.FastValidate = validateAll;
+        ValidateAll = validateAll;
         this.includeElementErrors = includeElementErrors;
     }
 
@@ -110,7 +110,6 @@ public class CollectionValidator : BaseValidatorGroup
     public CollectionValidator(string when, bool validateAll, bool includeElementErrors)
         : this((when != null ? Expression.Parse(when) : null), validateAll, includeElementErrors)
     {
-        this.FastValidate = validateAll;
     }
 
     /// <summary>
@@ -125,7 +124,7 @@ public class CollectionValidator : BaseValidatorGroup
     public CollectionValidator(IExpression when, bool validateAll, bool includeElementErrors)
         : base(when)
     {
-        this.FastValidate = validateAll;
+        ValidateAll = validateAll;
         this.includeElementErrors = includeElementErrors;
     }
 

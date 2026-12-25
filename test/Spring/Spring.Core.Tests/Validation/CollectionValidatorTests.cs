@@ -131,6 +131,45 @@ public class CollectionValidatorTests
         Assert.That(ve.IsEmpty, Is.False);
     }
 
+    [TestCase(true, 2)]
+    [TestCase(false, 1)]
+    public void ConstructorHonoursValidateAll(bool validateAll, int expectedErrors)
+    {
+        AssertHonoursValidateAll(new CollectionValidator(validateAll, true), validateAll, expectedErrors);
+    }
+
+    [TestCase(true, 2)]
+    [TestCase(false, 1)]
+    public void ConstructorWithWhenStringHonoursValidateAll(bool validateAll, int expectedErrors)
+    {
+        AssertHonoursValidateAll(new CollectionValidator("true", validateAll, true), validateAll, expectedErrors);
+    }
+
+    [TestCase(true, 2)]
+    [TestCase(false, 1)]
+    public void ConstructorWithWhenExpressionHonoursValidateAll(bool validateAll, int expectedErrors)
+    {
+        AssertHonoursValidateAll(new CollectionValidator(Expression.Parse("true"), validateAll, true), validateAll, expectedErrors);
+    }
+
+    private static void AssertHonoursValidateAll(CollectionValidator validator, bool validateAll, int expectedErrors)
+    {
+        RequiredValidator req = new RequiredValidator("Name", "true");
+        req.Actions.Add(new ErrorMessageAction("nameRequired", "errors"));
+        validator.Validators.Add(req);
+
+        IList persons = new ArrayList();
+        persons.Add(new TestObject(null, 24));
+        persons.Add(new TestObject("Goran Milosavljevic", 24));
+        persons.Add(new TestObject(null, 20));
+
+        IValidationErrors errors = new ValidationErrors();
+
+        Assert.That(validator.ValidateAll, Is.EqualTo(validateAll));
+        Assert.That(validator.Validate(persons, errors), Is.False);
+        Assert.That(errors.GetErrors("errors"), Has.Count.EqualTo(expectedErrors));
+    }
+
     [Test]
     public void TestWithNull()
     {

@@ -203,6 +203,11 @@ Changes (3.1 to 4.0)
 17. A violated check constraint in Oracle (ORA-02290) is a DataIntegrityViolationException, as for the other
    constraints, where it was an UncategorizedAdoException. This applies to all Oracle providers.
 
+18. The constructors of CollectionValidator that take validateAll now honour it. They did the opposite: true
+   stopped at the first wrong element, and false validated all of them. Code that passed the inverted value
+   to get the behaviour it wanted has to pass the other one. The ValidateAll and FastValidate properties, the
+   parameterless constructor and the validate-all attribute of the XML configuration are unchanged.
+
 Changes (3.0.x to 3.1)
 ========================
 
