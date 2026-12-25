@@ -1,21 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>$(TargetFullFrameworkVersion)</TargetFramework>
+    <TargetFramework>$(TargetModernFrameworkVersion)</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Apache.NMS" />
     <PackageReference Include="Apache.NMS.ActiveMQ" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="Spring.Core">
-      <HintPath>..\..\..\..\..\..\build\$(Configuration)\Spring.Core\$(TargetFramework)\Spring.Core.dll</HintPath>
-    </Reference>
-    <Reference Include="Spring.Messaging">
-      <HintPath>..\..\..\..\..\..\build\$(Configuration)\Spring.Messaging\$(TargetFramework)\Spring.Messaging.dll</HintPath>
-    </Reference>
-    <Reference Include="Spring.Messaging.Nms">
-      <HintPath>..\..\..\..\..\..\build\$(Configuration)\Spring.Messaging.Nms\$(TargetFramework)\Spring.Messaging.Nms.dll</HintPath>
-    </Reference>
+    <ProjectReference Include="..\..\..\..\..\..\src\Spring\Spring.Messaging.Nms\Spring.Messaging.Nms.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Update="Data\TradeResponse.cs">

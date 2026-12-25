@@ -2,10 +2,11 @@
 
   <PropertyGroup>
 
-    <!-- The examples reference the built Spring assemblies by HintPath, so NuGet cannot see their dependency floors
-         (Spring.Core is compiled against Microsoft.Extensions.Logging.Abstractions 8.0.3, while the examples' own
-         Microsoft.Extensions.Logging 8.0.1 only asks for 8.0.2, which fails with CS1705). Pinning transitive packages to
-         the central versions keeps the examples on the same versions as the libraries. -->
+    <!-- The examples on .NET Framework reference the built Spring assemblies by HintPath, so NuGet cannot see their
+         dependency floors (Spring.Core is compiled against Microsoft.Extensions.Logging.Abstractions 8.0.3, while the
+         examples' own Microsoft.Extensions.Logging 8.0.1 only asks for 8.0.2, which fails with CS1705). Pinning transitive
+         packages to the central versions keeps those examples on the same versions as the libraries. Directory.Build.targets
+         turns it off for the examples on modern .NET. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
 
     <CleanedProjectName>$(MSBuildProjectName.Replace('.2010', ''))</CleanedProjectName>
@@ -46,10 +47,20 @@
 
     <LangVersion>latest</LangVersion>
     <TargetFullFrameworkVersion>net472</TargetFullFrameworkVersion>
+    <TargetModernFrameworkVersion>net10.0</TargetModernFrameworkVersion>
 
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
     <AnalysisMode>None</AnalysisMode>
   </PropertyGroup>
+
+  <!-- The examples on modern .NET reference the projects in src/, whose Directory.Build.props needs Configuration before the
+       SDK gives it a default. Pass it on, so that a plain `dotnet run` builds the libraries into build/Debug/ with the same
+       options as a solution build, not into build/. -->
+  <ItemDefinitionGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETCoreApp' ">
+    <ProjectReference>
+      <SetConfiguration>Configuration=$(Configuration)</SetConfiguration>
+    </ProjectReference>
+  </ItemDefinitionGroup>
 
 </Project>

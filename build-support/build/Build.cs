@@ -148,8 +148,10 @@ partial class Build : FalloutBuild
                     continue;
                 }
 
+                // Build, not Rebuild: the src projects in these solutions are up to date after CompileSolution, and Rebuild
+                // would compile them for every target framework again with each example.
                 MSBuild(s => s
-                    .SetTargets("Restore", "Rebuild")
+                    .SetTargets("Restore", "Build")
                     .SetConfiguration(Configuration)
                     .Apply(ExampleVersionSettings)
                     .SetTargetPath(solutionFile)
@@ -215,8 +217,8 @@ partial class Build : FalloutBuild
         .SetVersionSuffix(VersionSuffix);
 
     // Several example solutions include the src/Spring projects directly (Spring.Core.csproj and
-    // friends), so this MSBuild call rebuilds them straight back into build/$(Configuration)/.
-    // Without the same versions, that rebuild stamps the SDK default 1.0.0.0 over what
+    // friends), so this MSBuild call builds them into build/$(Configuration)/ too. With the same
+    // versions they are up to date. Without them, that build stamps the SDK default 1.0.0.0 over what
     // CompileSolution produced, and the next example to reference two Spring assemblies fails
     // CS1705 on the mismatch. MSBuildSettings has no VersionPrefix/Suffix setter, hence SetProperty.
     Configure<MSBuildSettings> ExampleVersionSettings => _ => _

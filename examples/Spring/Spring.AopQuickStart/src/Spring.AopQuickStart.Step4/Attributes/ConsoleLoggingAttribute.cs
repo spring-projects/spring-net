@@ -34,31 +34,6 @@ namespace Spring.AopQuickStart.Attributes
     /// <version>$Id: ConsoleLoggingAttribute.cs,v 1.1 2006/12/02 13:30:02 bbaia Exp $</version>
     public class ConsoleLoggingAttribute : Attribute
     {
-#if NET_2_0
-        private ConsoleColor _color = ConsoleColor.Gray;
-
-        /// <summary>
-        /// Gets or sets the foreground color of the console.
-        /// </summary>
-        public ConsoleColor Color
-        {
-            get { return _color; }
-            set { _color = value; }
-        }
-
-        /// <summary>
-        /// Creates a new instance of the
-        /// <see cref="Spring.AopQuickStart.Attributes.ConsoleLoggingAttribute"/> class.
-        /// </summary>
-        /// <param name="level">
-        /// The foreground color of the console.
-        /// </param>
-        public ConsoleLoggingAttribute(ConsoleColor color)
-        {
-            _color = color;
-        }
-#endif
-
         /// <summary>
 		/// Creates a new instance of the
         /// <see cref="Spring.AopQuickStart.Attributes.ConsoleLoggingAttribute"/> class.

@@ -11,7 +11,7 @@ The `[GitHubActions]` attributes in `build/Build.GitHubActions.cs` generate `ci.
 The git tag is the version authority (`v3.1.0` gives 3.1.0). `DetermineVersion()` in `build/Build.cs` sets the version facets, and the comments there say why `AssemblyVersion` is pinned to `major.minor.0.0` and why Compile, Pack and the examples get the same settings. What the code doesn't say:
 
 - Don't set a bare `Version` property. It overrides the prefix and suffix, and silently drops the preview suffix.
-- Any other MSBuild property that you pass to the compile and pack calls has to go to the examples call too, because the examples rebuild `src/Spring` projects into the same output folder.
+- Any other MSBuild property that you pass to the compile and pack calls has to go to the examples call too, because the examples build `src/Spring` projects into the same output folder, and a difference makes them compile again.
 - `InformationalVersion` is left to MSBuild so that SourceLink can append `+<sha>`.
 
 ## Publishing

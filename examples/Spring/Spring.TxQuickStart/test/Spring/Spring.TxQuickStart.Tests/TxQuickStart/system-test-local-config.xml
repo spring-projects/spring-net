@@ -15,23 +15,13 @@
     
   <!-- Database Providers -->
   <db:provider id="DebitDbProvider"
-               provider="System.Data.SqlClient"
-               connectionString="Data Source=(local)\SQLEXPRESS;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa"/>
+               provider="MicrosoftSqlServer"
+               connectionString="Data Source=localhost;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
 
   <db:provider id="CreditDbProvider"
-               provider="System.Data.SqlClient"
-               connectionString="Data Source=(local)\SQLEXPRESS;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa"/>
+               provider="MicrosoftSqlServer"
+               connectionString="Data Source=localhost;Initial Catalog=CreditsAndDebits;User ID=springqa; Password=springqa; TrustServerCertificate=True"/>
   
-  <!-- for .NET 1.1
-  <db:provider id="DebitDbProvider"
-               provider="SqlServer-1.1"
-               connectionString="Data Source=MARKT60\SQL2005;Database=CreditsAndDebits;User ID=springqa;Password=springqa;Trusted_Connection=False"/>
-
-  <db:provider id="CreditDbProvider"
-               provider="SqlServer-1.1"
-               connectionString="Data Source=MARKT60\SQL2005;Database=CreditsAndDebits;User ID=springqa;Password=springqa;Trusted_Connection=False"/>
-  -->
-               
   <alias name="DebitDbProvider" alias="CreditDbProvider"/>
 
   <!-- Transaction Manager if using a single database that contain both credit and debit tables -->

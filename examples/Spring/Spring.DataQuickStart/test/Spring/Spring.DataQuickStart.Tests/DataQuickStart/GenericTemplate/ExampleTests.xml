@@ -3,8 +3,8 @@
          xmlns:db="http://www.springframework.net/database">
 
   <db:provider id="dbProvider" 
-                provider="SqlServer-2.0" 
-                connectionString="Data Source=.\SQL2005;Initial Catalog=Northwind;Persist Security Info=True;User ID=springqa;Password=springqa"/>
+                provider="MicrosoftSqlServer" 
+                connectionString="Data Source=localhost;Initial Catalog=Northwind;Persist Security Info=True;User ID=springqa;Password=springqa;TrustServerCertificate=True"/>
 
   <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
     <property name="DbProvider" ref="dbProvider"/>

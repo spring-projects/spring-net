@@ -1,14 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>$(TargetFullFrameworkVersion)</TargetFramework>
+    <TargetFramework>$(TargetModernFrameworkVersion)</TargetFramework>
     <RootNamespace>Spring.AopQuickStart</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Spring.Aop">
-      <HintPath>..\..\..\..\..\build\$(Configuration)\Spring.Aop\$(TargetFramework)\Spring.Aop.dll</HintPath>
-    </Reference>
-    <Reference Include="Spring.Core">
-      <HintPath>..\..\..\..\..\build\$(Configuration)\Spring.Aop\$(TargetFramework)\Spring.Core.dll</HintPath>
-    </Reference>
+    <ProjectReference Include="..\..\..\..\..\src\Spring\Spring.Aop\Spring.Aop.csproj" />
   </ItemGroup>
 </Project>

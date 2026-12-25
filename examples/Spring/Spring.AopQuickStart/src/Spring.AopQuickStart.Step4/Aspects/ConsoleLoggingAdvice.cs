@@ -33,45 +33,6 @@ namespace Spring.AopQuickStart.Aspects
     /// <version>$Id: ConsoleLoggingAdvice.cs,v 1.2 2006/12/03 23:56:28 bbaia Exp $</version>
 	public class ConsoleLoggingAdvice : IMethodInterceptor
 	{
-#if NET_2_0
-        private ConsoleColor _color = ConsoleColor.Gray;
-        public ConsoleColor Color
-        {
-            get { return _color; }
-            set { _color = value; }
-        }
-
-		public object Invoke(IMethodInvocation invocation)
-		{
-            ConsoleLoggingAttribute[] consoleLoggingInfo =
-                (ConsoleLoggingAttribute[])invocation.Method.GetCustomAttributes(typeof(ConsoleLoggingAttribute), false);
-
-            if (consoleLoggingInfo.Length > 0)
-            {
-                Color = consoleLoggingInfo[0].Color;
-            }
-
-            ConsoleColor currentColor = Console.ForegroundColor;
-
-            Console.ForegroundColor = Color;
-
-            Console.Out.WriteLine(String.Format(
-                "Intercepted call : about to invoke method '{0}'", invocation.Method.Name));
-
-            Console.ForegroundColor = currentColor;
-
-            object returnValue = invocation.Proceed();
-
-            Console.ForegroundColor = Color;
-
-            Console.Out.WriteLine(String.Format(
-                "Intercepted call : returned '{0}'", returnValue));
-
-            Console.ForegroundColor = currentColor;
-
-			return returnValue;
-		}
-#else
         public object Invoke(IMethodInvocation invocation)
         {
             Console.Out.WriteLine("Intercepted call : about to invoke next item in chain...");
@@ -79,6 +40,5 @@ namespace Spring.AopQuickStart.Aspects
             Console.Out.WriteLine("Intercepted call : returned " + returnValue);
             return returnValue;
         }
-#endif
 	}
 }

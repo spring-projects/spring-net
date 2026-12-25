@@ -43,6 +43,7 @@ namespace Spring.IocQuickStart.AppContext
         /// <summary>
         /// Property Image (Image)
         /// </summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Image Image
         {
             set

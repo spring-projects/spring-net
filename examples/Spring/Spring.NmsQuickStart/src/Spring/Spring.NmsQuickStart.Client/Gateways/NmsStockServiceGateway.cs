@@ -23,7 +23,7 @@ namespace Spring.NmsQuickStart.Client.Gateways
             NmsTemplate.ConvertAndSendWithDelegate(tradeRequest, delegate(IMessage message)
                                                                      {
                                                                          message.NMSReplyTo = defaultReplyToQueue;
-                                                                         message.NMSCorrelationID = new Guid().ToString();
+                                                                         message.NMSCorrelationID = Guid.NewGuid().ToString();
                                                                          return message;
                                                                      });
         }        
