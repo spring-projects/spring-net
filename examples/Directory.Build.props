@@ -2,11 +2,10 @@
 
   <PropertyGroup>
 
-    <!-- The examples on .NET Framework reference the built Spring assemblies by HintPath, so NuGet cannot see their
-         dependency floors (Spring.Core is compiled against Microsoft.Extensions.Logging.Abstractions 8.0.3, while the
-         examples' own Microsoft.Extensions.Logging 8.0.1 only asks for 8.0.2, which fails with CS1705). Pinning transitive
-         packages to the central versions keeps those examples on the same versions as the libraries. Directory.Build.targets
-         turns it off for the examples on modern .NET. -->
+    <!-- Keeps the packages that the examples on .NET Framework get through others on the central versions too: they reference
+         the built Spring assemblies by HintPath, so NuGet cannot see the dependency floors of these, and Log4Net.AspNetCore
+         asks for a log4net with known vulnerabilities. Directory.Build.targets turns it off for the examples on modern
+         .NET. -->
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
 
     <CleanedProjectName>$(MSBuildProjectName.Replace('.2010', ''))</CleanedProjectName>
