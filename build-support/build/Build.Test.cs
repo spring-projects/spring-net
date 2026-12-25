@@ -56,7 +56,7 @@ public partial class Build
                             || TestFull
                             || (TestIntegrationData && IsSqlServerIntegrationTestProject(x))
                             || (TestIntegrationNms && IsNmsIntegrationTestProject(x)))
-                .Where(x => !x.Name.Contains("Spring.Web.Conversation.NHibernate5.Tests") || TestFull)
+                .Where(x => !x.Name.Contains("Spring.Web.Conversation.NHibernate5.Tests") || EnvironmentInfo.IsWin)
                 .Where(x => !x.Name.Contains("Spring.Messaging.Tests") || TestIntegrationMsMq || TestFull)
                 .Where(x => !x.Name.Contains("Spring.Testing.Microsoft.Test") || EnvironmentInfo.IsWin)
                 .Where(x => !x.Name.Contains("Spring.Web.Tests") || EnvironmentInfo.IsWin)

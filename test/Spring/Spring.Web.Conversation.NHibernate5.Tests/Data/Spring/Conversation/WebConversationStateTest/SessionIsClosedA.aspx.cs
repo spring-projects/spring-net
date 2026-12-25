@@ -1,3 +1,4 @@
+using System;
 using Spring.Web.Conversation;
 using Spring.Entities;
 using NHibernate;
