@@ -41,6 +41,9 @@ public class PropertyOrFieldNode : BaseNode
 
     private string memberName;
     private IValueAccessor accessor;
+    private Type accessorContextType;
+    private bool accessorContextIsType;
+    private TypeValueAccessor typeAccessor;
 
     /// <summary>
     /// Create a new instance
@@ -72,18 +75,21 @@ public class PropertyOrFieldNode : BaseNode
     {
         Type contextType = (context == null || context is Type ? context as Type : context.GetType());
 
-        if (accessor == null || accessor.RequiresRefresh(contextType))
+        // a type and an object of that type have the same context type, but not the same members
+        bool contextIsType = context is Type;
+
+        // whether an extension property applies depends on the variables of the evaluation,
+        // which this node doesn't compare, so it is looked up every time
+        if (accessor == null || accessorContextType != contextType || accessorContextIsType != contextIsType
+            || accessor is ExtensionPropertyValueAccessor)
         {
             memberName = this.getText();
 
-            // clear cached member info if context type has changed (for example, when ASP.NET page is recompiled)
-            if (accessor != null && accessor.RequiresRefresh(contextType))
-            {
-                accessor = null;
-            }
+            // whatever was cached belongs to another kind of context
+            accessor = null;
 
             // initialize this node if necessary
-            if (contextType != null && accessor == null)
+            if (contextType != null)
             {
                 // try to initialize node as ExpandoObject value
                 if (contextType == typeof(System.Dynamic.ExpandoObject))
@@ -140,7 +146,8 @@ public class PropertyOrFieldNode : BaseNode
             {
                 try
                 {
-                    accessor = new TypeValueAccessor(TypeResolutionUtils.ResolveType(memberName));
+                    // the name stands for the same type in every context
+                    accessor = typeAccessor ??= new TypeValueAccessor(TypeResolutionUtils.ResolveType(memberName));
                 }
                 catch (TypeLoadException)
                 {
@@ -159,6 +166,9 @@ public class PropertyOrFieldNode : BaseNode
                     }
                 }
             }
+
+            accessorContextType = contextType;
+            accessorContextIsType = contextIsType;
         }
     }
 
@@ -526,9 +536,8 @@ public class PropertyOrFieldNode : BaseNode
             // no evaluation context is available here, so extension properties are never
             // resolved through this path - callers expect a real PropertyInfo
             InitializeNode(context, null);
+            return accessor.MemberInfo;
         }
-
-        return accessor.MemberInfo;
 
         //if (IsProperty)
         //{
@@ -551,7 +560,6 @@ public class PropertyOrFieldNode : BaseNode
         bool RequiresContext { get; }
         Type TargetType { get; }
         MemberInfo MemberInfo { get; }
-        bool RequiresRefresh(Type contextType);
     }
 
     private abstract class BaseValueAccessor : IValueAccessor
@@ -584,11 +592,6 @@ public class PropertyOrFieldNode : BaseNode
         {
             get { throw new NotSupportedException(); }
         }
-
-        public virtual bool RequiresRefresh(Type contextType)
-        {
-            return false;
-        }
     }
 
     private class PropertyValueAccessor : BaseValueAccessor
@@ -598,7 +601,6 @@ public class PropertyOrFieldNode : BaseNode
         private bool isReadable;
         private bool isWriteable;
         private Type targetType;
-        private Type contextType;
 
         public PropertyValueAccessor(PropertyInfo propertyInfo)
         {
@@ -606,7 +608,6 @@ public class PropertyOrFieldNode : BaseNode
             this.isReadable = propertyInfo.CanRead;
             this.isWriteable = propertyInfo.CanWrite;
             this.targetType = propertyInfo.PropertyType;
-            this.contextType = propertyInfo.DeclaringType;
             this.property = new SafeProperty(propertyInfo);
         }
 
@@ -654,11 +655,6 @@ public class PropertyOrFieldNode : BaseNode
         {
             get { return property.PropertyInfo; }
         }
-
-        public override bool RequiresRefresh(Type contextType)
-        {
-            return this.contextType != contextType;
-        }
     }
 
     private class FieldValueAccessor : BaseValueAccessor
@@ -666,14 +662,12 @@ public class PropertyOrFieldNode : BaseNode
         private readonly SafeField _field;
         private readonly bool _isWriteable;
         private readonly Type _targetType;
-        private readonly Type _contextType;
 
         public FieldValueAccessor(FieldInfo fieldInfo)
         {
             this._field = new SafeField(fieldInfo);
             this._isWriteable = !(fieldInfo.IsInitOnly || fieldInfo.IsLiteral);
             this._targetType = fieldInfo.FieldType;
-            this._contextType = fieldInfo.DeclaringType;
         }
 
         public override object Get(object context)
@@ -704,11 +698,6 @@ public class PropertyOrFieldNode : BaseNode
         public override MemberInfo MemberInfo
         {
             get { return _field.FieldInfo; }
-        }
-
-        public override bool RequiresRefresh(Type contextType)
-        {
-            return this._contextType != contextType;
         }
     }
 
@@ -853,13 +842,6 @@ public class PropertyOrFieldNode : BaseNode
         public override bool RequiresContext
         {
             get { return true; }
-        }
-
-        public override bool RequiresRefresh(Type contextType)
-        {
-            // whether an extension property applies depends on the variables dictionary of
-            // the current evaluation, which is not visible here, so never cache the resolution
-            return true;
         }
     }
 }

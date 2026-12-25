@@ -15,6 +15,8 @@
  */
 
 using NUnit.Framework;
+using Spring.Core;
+using Spring.Core.TypeResolution;
 using Spring.Objects;
 
 namespace Spring.Expressions;
@@ -46,6 +48,122 @@ public class PropertyOrFieldNodeTests
         pofNode.Text = "StringProp";
 
         Assert.That(((IExpression) pofNode).GetValue(new DerivedClass()), Is.EqualTo(new DateTime(2008, 1, 1)));
+    }
+
+    [Test]
+    public void TakesTheEnumValueOfTheContextOfEachCall()
+    {
+        AssertEveryCall("Red",
+            (Color.Green, Color.Red),
+            (Signal.Go, Signal.Red),
+            (Color.Green, Color.Red));
+    }
+
+    [Test]
+    public void ChangesBetweenAnEnumAndAProperty()
+    {
+        var palette = new Palette();
+
+        AssertEveryCall("Red", (Color.Green, Color.Red), (palette, "crimson"), (Color.Green, Color.Red), (palette, "crimson"));
+        AssertEveryCall("Red", (palette, "crimson"), (Color.Green, Color.Red));
+    }
+
+    [Test]
+    public void ChangesBetweenATypeAndAProperty()
+    {
+        var clock = new Clock();
+
+        AssertEveryCall("DateTime", (null, typeof(DateTime)), (clock, "noon"), (new object(), typeof(DateTime)), (clock, "noon"));
+        AssertEveryCall("DateTime", (clock, "noon"), (null, typeof(DateTime)));
+    }
+
+    [Test]
+    public void ChangesBetweenAnExpandoObjectAndAProperty()
+    {
+        var named = new Named();
+        IDictionary<string, object> expando = new System.Dynamic.ExpandoObject();
+        expando["Name"] = "expando";
+
+        AssertEveryCall("Name", (expando, "expando"), (named, "property"), (expando, "expando"));
+        AssertEveryCall("Name", (named, "property"), (expando, "expando"));
+    }
+
+    [Test]
+    public void ChangesBetweenADynamicObjectAndAProperty()
+    {
+        var named = new Named();
+        var bag = new Bag();
+
+        AssertEveryCall("Name", (bag, "dynamic"), (named, "property"), (bag, "dynamic"));
+        AssertEveryCall("Name", (named, "property"), (bag, "dynamic"));
+    }
+
+    [Test]
+    public void TellsATypeFromAnObjectOfThatType()
+    {
+        var expression = Expression.Parse("FullName");
+
+        Assert.That(expression.GetValue(typeof(Clock)), Is.EqualTo(typeof(Clock).FullName));
+        Assert.That(() => expression.GetValue(new Clock()), Throws.TypeOf<InvalidPropertyException>());
+    }
+
+    [Test]
+    public void ResolvesATypeNameOnce()
+    {
+        TypeRegistry.RegisterType("ResolvedOnce", typeof(Clock));
+        var expression = Expression.Parse("ResolvedOnce");
+        Assert.That(expression.GetValue(null), Is.EqualTo(typeof(Clock)));
+
+        TypeRegistry.RegisterType("ResolvedOnce", typeof(Palette));
+
+        Assert.That(expression.GetValue(null), Is.EqualTo(typeof(Clock)));
+        Assert.That(expression.GetValue(new object()), Is.EqualTo(typeof(Clock)));
+    }
+
+    private static void AssertEveryCall(string text, params (object Context, object Expected)[] calls)
+    {
+        var expression = Expression.Parse(text);
+
+        foreach (var (context, expected) in calls)
+        {
+            Assert.That(expression.GetValue(context), Is.EqualTo(expected), $"{text} on {context ?? "null"}");
+        }
+    }
+
+    private enum Color
+    {
+        Red,
+        Green
+    }
+
+    private enum Signal
+    {
+        Go,
+        Red
+    }
+
+    private sealed class Palette
+    {
+        public string Red => "crimson";
+    }
+
+    private sealed class Clock
+    {
+        public string DateTime => "noon";
+    }
+
+    private sealed class Named
+    {
+        public string Name => "property";
+    }
+
+    private sealed class Bag : System.Dynamic.DynamicObject
+    {
+        public override bool TryGetMember(System.Dynamic.GetMemberBinder binder, out object result)
+        {
+            result = "dynamic";
+            return true;
+        }
     }
 
 #if !NETCOREAPP

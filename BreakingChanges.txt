@@ -221,11 +221,15 @@ Changes (3.1 to 4.0)
    - Error 2627 (a duplicate in a primary key or a unique constraint): DuplicateKeyException, where it was a
      DataIntegrityViolationException. A DuplicateKeyException is one too, so code that catches it still works.
 
-22. Three wrong results of expressions are corrected:
+22. Four wrong results of expressions are corrected:
    - matches uses the pattern of each call. A parsed expression such as "Name matches #pattern" kept the first
      pattern it got, for all later calls.
    - min() skips null, as max() and average() do. {4, null, 5}.min() was 5, and {3, null}.min() was null.
    - != is the opposite of == between an enum and a name too: Status != 'Paid' threw an ArgumentException.
+   - A constructor, an indexer and a name are looked up for the types of each call. A parsed expression kept those of the
+     first call: new Thing(#x) with 1 and then with 's' used the constructor for object both times, although there was one
+     for string, and Red on a second enum gave the value of the first. Arguments that no constructor can take now throw
+     an ArgumentException in every call, where a later call threw an InvalidCastException.
 
 23. Three attributes of the nms namespace, and the name of a subscription, now do what they say:
    - destination-type="topic" on <nms:listener-container>: the listeners listen to a topic. The default of

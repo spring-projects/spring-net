@@ -30,11 +30,7 @@ namespace Spring.Expressions;
 [Serializable]
 public class ConstructorNode : NodeWithArguments
 {
-    private SafeConstructor constructor;
-    private IDictionary namedArgs;
-    private bool isParamArray = false;
-    private Type paramArrayType;
-    private int argumentCount;
+    private ResolvedConstructor _resolvedConstructor;
 
     /// <summary>
     /// Create a new instance
@@ -73,22 +69,27 @@ public class ConstructorNode : NodeWithArguments
         object[] argValues = ResolveArguments(evalContext);
         IDictionary namedArgValues = ResolveNamedArguments(evalContext);
 
-        if (constructor == null)
+        // read once: another thread can resolve for its own argument types in the meantime
+        ResolvedConstructor resolved = _resolvedConstructor;
+        if (resolved == null || !resolved.Arguments.Fits(argValues))
         {
             lock (this)
             {
-                if (constructor == null)
+                resolved = _resolvedConstructor;
+                if (resolved == null || !resolved.Arguments.Fits(argValues))
                 {
-                    constructor = InitializeNode(argValues, namedArgValues);
+                    resolved = _resolvedConstructor = Resolve(argValues, namedArgValues, resolved);
                 }
             }
         }
 
-        object[] paramValues = (isParamArray ? ReflectionUtils.PackageParamArray(argValues, argumentCount, paramArrayType) : argValues);
-        object instance = constructor.Invoke(paramValues);
+        object[] paramValues = resolved.ParamArrayType != null
+            ? ReflectionUtils.PackageParamArray(argValues, resolved.Parameters.Length, resolved.ParamArrayType)
+            : argValues;
+        object instance = resolved.Constructor.Invoke(paramValues);
         if (namedArgValues != null)
         {
-            SetNamedArguments(instance, namedArgValues);
+            SetNamedArguments(instance, namedArgValues, resolved.NamedArguments);
         }
 
         return instance;
@@ -112,52 +113,75 @@ public class ConstructorNode : NodeWithArguments
     }
 
     /// <summary>
-    /// Initializes this node by caching necessary constructor and property info.
+    /// Finds the constructor for the arguments of this call.
     /// </summary>
-    /// <param name="argValues"></param>
-    /// <param name="namedArgValues"></param>
-    private SafeConstructor InitializeNode(object[] argValues, IDictionary namedArgValues)
+    /// <param name="argValues">Constructor argument values.</param>
+    /// <param name="namedArgValues">Argument (property) name to value mappings.</param>
+    /// <param name="previous">What was resolved for earlier argument types, or <c>null</c>.</param>
+    /// <returns>
+    /// The constructor for these argument types. When there is none, or more than one, this is
+    /// <paramref name="previous"/> if that can take the arguments, which then stays what it was resolved for.
+    /// </returns>
+    private ResolvedConstructor Resolve(object[] argValues, IDictionary namedArgValues, ResolvedConstructor previous)
     {
-        SafeConstructor ctor = null;
-        Type objectType = GetObjectType(this.getText().Trim());
+        // the type and the named arguments don't depend on the argument types
+        Type objectType = previous?.ObjectType ?? GetObjectType(this.getText().Trim());
 
-        // cache constructor info
-        ConstructorInfo ci = GetBestConstructor(objectType, argValues);
+        // A call that the lookup can't serve still uses the constructor of the call before, which converts a number
+        // to the type of its parameter, for example. Threads that share the node decide which one that is, but only
+        // for calls that would throw otherwise.
+        ConstructorInfo ci;
+        try
+        {
+            ci = GetBestConstructor(objectType, argValues);
+        }
+        catch (AmbiguousMatchException) when (previous?.CanTake(argValues) == true)
+        {
+            return previous;
+        }
+
         if (ci == null)
         {
+            if (previous?.CanTake(argValues) == true)
+            {
+                return previous;
+            }
+
             throw new ArgumentException(
                 String.Format("Constructor for the type [{0}] with a specified " +
                               "number and types of arguments does not exist.",
                     objectType.FullName));
         }
-        else
-        {
-            ParameterInfo[] parameters = ci.GetParameters();
-            if (parameters.Length > 0)
-            {
-                ParameterInfo lastParameter = parameters[parameters.Length - 1];
-                isParamArray = lastParameter.GetCustomAttributes(typeof(ParamArrayAttribute), false).Length > 0;
-                if (isParamArray)
-                {
-                    paramArrayType = lastParameter.ParameterType.GetElementType();
-                    argumentCount = parameters.Length;
-                }
-            }
 
-            ctor = new SafeConstructor(ci);
+        ParameterInfo[] parameters = ci.GetParameters();
+        Type paramArrayType = null;
+        if (parameters.Length > 0)
+        {
+            ParameterInfo lastParameter = parameters[parameters.Length - 1];
+            if (lastParameter.GetCustomAttributes(typeof(ParamArrayAttribute), false).Length > 0)
+            {
+                paramArrayType = lastParameter.ParameterType.GetElementType();
+            }
         }
 
         // cache named args info
-        if (namedArgValues != null)
+        IDictionary namedArguments = previous?.NamedArguments;
+        if (namedArguments == null && namedArgValues != null)
         {
-            namedArgs = new Hashtable(namedArgValues.Count);
+            namedArguments = new Hashtable(namedArgValues.Count);
             foreach (string name in namedArgValues.Keys)
             {
-                this.namedArgs[name] = Expression.ParseProperty(name);
+                namedArguments[name] = Expression.ParseProperty(name);
             }
         }
 
-        return ctor;
+        return new ResolvedConstructor(
+            objectType,
+            new ArgumentSignature(argValues, parameters),
+            new SafeConstructor(ci),
+            paramArrayType,
+            parameters,
+            namedArguments);
     }
 
     /// <summary>
@@ -165,11 +189,12 @@ public class ConstructorNode : NodeWithArguments
     /// </summary>
     /// <param name="instance">Instance to set property values on.</param>
     /// <param name="namedArgValues">Argument (property) name to value mappings.</param>
-    private void SetNamedArguments(object instance, IDictionary namedArgValues)
+    /// <param name="namedArguments">Argument (property) name to parsed property mappings.</param>
+    private static void SetNamedArguments(object instance, IDictionary namedArgValues, IDictionary namedArguments)
     {
         foreach (string name in namedArgValues.Keys)
         {
-            IExpression property = (IExpression) namedArgs[name];
+            IExpression property = (IExpression) namedArguments[name];
             property.SetValue(instance, namedArgValues[name]);
         }
     }
@@ -208,5 +233,42 @@ public class ConstructorNode : NodeWithArguments
         }
 
         return matches;
+    }
+
+    // one object per resolution, so that a call never mixes the constructor of one with the types of another
+    private sealed class ResolvedConstructor(
+        Type objectType,
+        ArgumentSignature arguments,
+        SafeConstructor constructor,
+        Type paramArrayType,
+        ParameterInfo[] parameters,
+        IDictionary namedArguments)
+    {
+        public readonly Type ObjectType = objectType;
+        public readonly ArgumentSignature Arguments = arguments;
+        public readonly SafeConstructor Constructor = constructor;
+        public readonly Type ParamArrayType = paramArrayType;
+        public readonly ParameterInfo[] Parameters = parameters;
+        public readonly IDictionary NamedArguments = namedArguments;
+
+        /// <summary>
+        /// Whether the constructor can be called with arguments that it wasn't chosen for.
+        /// </summary>
+        public bool CanTake(object[] argValues)
+        {
+            if (ParamArrayType != null)
+            {
+                try
+                {
+                    argValues = ReflectionUtils.PackageParamArray(argValues, Parameters.Length, ParamArrayType);
+                }
+                catch (Exception e) when (e is InvalidCastException or ArgumentException)
+                {
+                    return false;
+                }
+            }
+
+            return ArgumentSignature.CanPass(argValues, Parameters);
+        }
     }
 }

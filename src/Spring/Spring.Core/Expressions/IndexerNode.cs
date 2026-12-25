@@ -35,7 +35,7 @@ public class IndexerNode : NodeWithArguments
                               | BindingFlags.Instance | BindingFlags.Static
                               | BindingFlags.IgnoreCase;
 
-    private SafeProperty indexer;
+    private ResolvedIndexer _resolvedIndexer;
 
     /// <summary>
     /// Create a new instance
@@ -183,13 +183,8 @@ public class IndexerNode : NodeWithArguments
     /// <returns>PropertyInfo for this node.</returns>
     internal PropertyInfo GetPropertyInfo(object context, IDictionary<string, object> variables)
     {
-        lock (this)
-        {
-            EvaluationContext evalContext = new EvaluationContext(context, variables);
-            InitializeIndexerProperty(context, evalContext);
-
-            return indexer.PropertyInfo;
-        }
+        EvaluationContext evalContext = new EvaluationContext(context, variables);
+        return ResolveIndexer(context, evalContext, out _).PropertyInfo;
     }
 
     private object GetArrayValue(Array array, EvaluationContext evalContext)
@@ -226,7 +221,7 @@ public class IndexerNode : NodeWithArguments
 
     private object GetGenericIndexer(object context, EvaluationContext evalContext)
     {
-        object[] indices = InitializeIndexerProperty(context, evalContext);
+        SafeProperty indexer = ResolveIndexer(context, evalContext, out object[] indices);
         return indexer.GetValue(context, indices);
     }
 
@@ -258,40 +253,83 @@ public class IndexerNode : NodeWithArguments
 
     private void SetGenericIndexer(object context, EvaluationContext evalContext, object newValue)
     {
-        object[] indices = InitializeIndexerProperty(context, evalContext);
+        SafeProperty indexer = ResolveIndexer(context, evalContext, out object[] indices);
         indexer.SetValue(context, newValue, indices);
     }
 
-    private object[] InitializeIndexerProperty(object context, EvaluationContext evalContext)
+    private SafeProperty ResolveIndexer(object context, EvaluationContext evalContext, out object[] indices)
     {
-        object[] indices = ResolveArguments(evalContext);
+        indices = ResolveArguments(evalContext);
+        Type contextType = context.GetType();
 
-        if (indexer == null)
+        // read once: another thread can resolve for its own types in the meantime
+        ResolvedIndexer resolved = _resolvedIndexer;
+        if (resolved == null || !resolved.Fits(contextType, indices))
         {
             lock (this)
             {
-                if (indexer == null)
+                resolved = _resolvedIndexer;
+                if (resolved == null || !resolved.Fits(contextType, indices))
                 {
-                    Type contextType = context.GetType();
-                    Type[] argTypes = ReflectionUtils.GetTypes(indices);
-                    string defaultMember = "Item";
-                    object[] atts = contextType.GetCustomAttributes(typeof(DefaultMemberAttribute), true);
-                    if (atts != null && atts.Length > 0)
-                    {
-                        defaultMember = ((DefaultMemberAttribute) atts[0]).MemberName;
-                    }
-
-                    PropertyInfo indexerProperty = contextType.GetProperty(defaultMember, BINDING_FLAGS, null, null, argTypes, null);
-                    if (indexerProperty == null)
-                    {
-                        throw new ArgumentException("Indexer property with specified number and types of arguments does not exist.");
-                    }
-
-                    indexer = new SafeProperty(indexerProperty);
+                    resolved = _resolvedIndexer = FindIndexer(contextType, indices, resolved);
                 }
             }
         }
 
-        return indices;
+        return resolved.Property;
+    }
+
+    private static ResolvedIndexer FindIndexer(Type contextType, object[] indices, ResolvedIndexer previous)
+    {
+        Type[] argTypes = ReflectionUtils.GetTypes(indices);
+        string defaultMember = "Item";
+        object[] atts = contextType.GetCustomAttributes(typeof(DefaultMemberAttribute), true);
+        if (atts != null && atts.Length > 0)
+        {
+            defaultMember = ((DefaultMemberAttribute) atts[0]).MemberName;
+        }
+
+        // A call that the lookup can't serve still uses the indexer of the call before, if the object has it: that
+        // one converts a number to the type of its parameter, and reflection doesn't find the private indexer of a
+        // base type. Threads that share the node decide which one that is, but only for calls that would throw otherwise.
+        PropertyInfo indexerProperty;
+        try
+        {
+            indexerProperty = contextType.GetProperty(defaultMember, BINDING_FLAGS, null, null, argTypes, null);
+        }
+        catch (AmbiguousMatchException) when (previous?.CanTake(contextType, indices) == true)
+        {
+            return previous;
+        }
+
+        if (indexerProperty == null)
+        {
+            if (previous?.CanTake(contextType, indices) == true)
+            {
+                return previous;
+            }
+
+            throw new ArgumentException("Indexer property with specified number and types of arguments does not exist.");
+        }
+
+        return new ResolvedIndexer(
+            contextType,
+            new ArgumentSignature(indices, indexerProperty.GetIndexParameters()),
+            new SafeProperty(indexerProperty));
+    }
+
+    // one object per resolution, so that a call never mixes the indexer of one with the types of another
+    private sealed class ResolvedIndexer(Type contextType, ArgumentSignature arguments, SafeProperty property)
+    {
+        public readonly SafeProperty Property = property;
+
+        public bool Fits(Type type, object[] indices) => type == contextType && arguments.Fits(indices);
+
+        // whether the indexer can be called for a type and indices that it wasn't chosen for
+        public bool CanTake(Type type, object[] indices)
+        {
+            PropertyInfo indexer = Property.PropertyInfo;
+            return indexer.DeclaringType.IsAssignableFrom(type) && ArgumentSignature.CanPass(indices, indexer.GetIndexParameters());
+        }
     }
 }

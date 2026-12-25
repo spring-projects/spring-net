@@ -38,12 +38,7 @@ public class MethodNode : NodeWithArguments
     private static readonly IDictionary collectionProcessorMap = new Hashtable();
     private static readonly IDictionary extensionMethodProcessorMap = new Hashtable();
 
-    private bool initialized = false;
-    private bool cachedIsParamArray = false;
-    private Type paramArrayType;
-    private int argumentCount;
-    private SafeMethod cachedInstanceMethod;
-    private int cachedInstanceMethodHash;
+    private ResolvedMethod _resolvedMethod;
 
     /// <summary>
     /// Static constructor. Initializes a map of special collection processor methods.
@@ -95,6 +90,7 @@ public class MethodNode : NodeWithArguments
         object[] argValues = ResolveArguments(evalContext);
         ICollectionProcessor localCollectionProcessor = null;
         IMethodCallProcessor methodCallProcessor = null;
+        ResolvedMethod resolved;
 
         // resolve method, if necessary
         lock (this)
@@ -127,22 +123,18 @@ public class MethodNode : NodeWithArguments
             }
 
             // try instance method
+            resolved = _resolvedMethod;
             if (context != null)
             {
                 // calculate checksum, if the cached method matches the current context
-                if (initialized)
+                if (resolved == null || resolved.Hash != CalculateMethodHash(GetContextType(context), argValues))
                 {
-                    int calculatedHash = CalculateMethodHash(GetContextType(context), argValues);
-                    initialized = (calculatedHash == cachedInstanceMethodHash);
-                }
-
-                if (!initialized)
-                {
-                    Initialize(methodName, argValues, context);
-                    initialized = true;
+                    resolved = _resolvedMethod = Resolve(methodName, argValues, context);
                 }
             }
         }
+
+        // another thread can resolve the method anew from here on, so use only what 'resolved' holds
 
         if (localCollectionProcessor != null)
         {
@@ -152,12 +144,12 @@ public class MethodNode : NodeWithArguments
         {
             return methodCallProcessor.Process(context, argValues);
         }
-        else if (cachedInstanceMethod != null)
+        else if (resolved?.Method != null)
         {
-            object[] paramValues = (cachedIsParamArray)
-                ? ReflectionUtils.PackageParamArray(argValues, argumentCount, paramArrayType)
+            object[] paramValues = (resolved.ParamArrayType != null)
+                ? ReflectionUtils.PackageParamArray(argValues, resolved.ArgumentCount, resolved.ParamArrayType)
                 : argValues;
-            return cachedInstanceMethod.Invoke(context, paramValues);
+            return resolved.Method.Invoke(context, paramValues);
         }
         else
         {
@@ -207,7 +199,7 @@ public class MethodNode : NodeWithArguments
         return context is Type ? (Type) context : context.GetType();
     }
 
-    private void Initialize(string methodName, object[] argValues, object context)
+    private ResolvedMethod Resolve(string methodName, object[] argValues, object context)
     {
         Type contextType = GetContextType(context);
 
@@ -220,35 +212,26 @@ public class MethodNode : NodeWithArguments
             mi = GetBestMethod(typeof(Type), methodName, BINDING_FLAGS, argValues);
         }
 
+        int hash = CalculateMethodHash(contextType, argValues);
         if (mi == null)
         {
-            // make sure a method cached for a previously seen context type is not reused,
-            // and remember the negative result so the reflection probe is not repeated for
+            // remember the negative result so the reflection probe is not repeated for
             // the same context and argument types
-            cachedInstanceMethod = null;
-            cachedIsParamArray = false;
-            paramArrayType = null;
-            argumentCount = 0;
-            cachedInstanceMethodHash = CalculateMethodHash(contextType, argValues);
-            return;
+            return new ResolvedMethod(hash, null, null, 0);
         }
-        else
-        {
-            ParameterInfo[] parameters = mi.GetParameters();
-            if (parameters.Length > 0)
-            {
-                ParameterInfo lastParameter = parameters[parameters.Length - 1];
-                cachedIsParamArray = lastParameter.GetCustomAttributes(typeof(ParamArrayAttribute), false).Length > 0;
-                if (cachedIsParamArray)
-                {
-                    paramArrayType = lastParameter.ParameterType.GetElementType();
-                    argumentCount = parameters.Length;
-                }
-            }
 
-            cachedInstanceMethod = new SafeMethod(mi);
-            cachedInstanceMethodHash = CalculateMethodHash(contextType, argValues);
+        ParameterInfo[] parameters = mi.GetParameters();
+        Type paramArrayType = null;
+        if (parameters.Length > 0)
+        {
+            ParameterInfo lastParameter = parameters[parameters.Length - 1];
+            if (lastParameter.GetCustomAttributes(typeof(ParamArrayAttribute), false).Length > 0)
+            {
+                paramArrayType = lastParameter.ParameterType.GetElementType();
+            }
         }
+
+        return new ResolvedMethod(hash, new SafeMethod(mi), paramArrayType, parameters.Length);
     }
 
     /// <summary>
@@ -304,5 +287,22 @@ public class MethodNode : NodeWithArguments
         }
 
         return matches;
+    }
+
+    /// <summary>
+    /// The method found for a context type and argument types. It never changes, so that a
+    /// thread which holds a reference to it cannot see the method of another thread.
+    /// </summary>
+    private sealed class ResolvedMethod(int hash, SafeMethod method, Type paramArrayType, int argumentCount)
+    {
+        public int Hash { get; } = hash;
+
+        /// <summary><see langword="null"/> when there is no such method.</summary>
+        public SafeMethod Method { get; } = method;
+
+        /// <summary><see langword="null"/> when the method has no param array.</summary>
+        public Type ParamArrayType { get; } = paramArrayType;
+
+        public int ArgumentCount { get; } = argumentCount;
     }
 }
