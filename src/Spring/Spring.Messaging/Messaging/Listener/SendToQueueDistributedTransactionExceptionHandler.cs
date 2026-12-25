@@ -64,7 +64,8 @@ public class SendToQueueDistributedTransactionExceptionHandler : AbstractSendToQ
     }
 
     /// <summary>
-    /// Handles the poison message.
+    /// Handles the poison message by sending it to the queue of MessageQueueObjectName.  Throws when
+    /// that queue doesn't take it, so that the transaction rolls back and the message stays where it was.
     /// </summary>
     /// <param name="message">The message.</param>
     public void HandlePoisonMessage(Message message)
@@ -82,18 +83,7 @@ public class SendToQueueDistributedTransactionExceptionHandler : AbstractSendToQ
         string messageId = message.Id;
         lock (messageMapMonitor)
         {
-            MessageStats messageStats = null;
-            if (messageMap.Contains(messageId))
-            {
-                messageStats = (MessageStats) messageMap[messageId];
-            }
-            else
-            {
-                messageStats = new MessageStats();
-                messageMap[messageId] = messageStats;
-            }
-
-            messageStats.Count++;
+            MessageStats messageStats = CountFailure(messageId);
             LOG.LogWarning("Message Error Count = [{MessageErrorCount}] for message id = [{MessageId}" +
                            "]", messageStats.Count, messageId);
         }
@@ -103,22 +93,26 @@ public class SendToQueueDistributedTransactionExceptionHandler : AbstractSendToQ
     /// Sends the message to queue.
     /// </summary>
     /// <param name="message">The message.</param>
+    /// <exception cref="MessagingException">The queue is not transactional.</exception>
+    /// <exception cref="System.Exception">The message could not be sent.</exception>
     protected virtual void SendMessageToQueue(Message message)
     {
         MessageQueue mq = MessageQueueFactory.CreateMessageQueue(MessageQueueObjectName);
         try
         {
+            if (DiscardsTransactionalMessages(mq, LOG))
+            {
+                throw new MessagingException("The queue [" + mq.Path + "] is not transactional.");
+            }
+
             LOG.LogInformation("Sending message with id = [{MessageId}] to queue [{Path}].", message.Id, mq.Path);
 
             mq.Send(message, MessageQueueTransactionType.Automatic);
         }
         catch (Exception e)
         {
-            if (LOG.IsEnabled(LogLevel.Error))
-            {
-                LOG.LogError(e, "Could not send message with id = [{MessageId}] to queue [{Path}].", message.Id, mq.Path);
-                LOG.LogError("Message will not be processed.  Message Body = {MessageBody}", message.Body);
-            }
+            LOG.LogError(e, "Could not send message with id = [{MessageId}] to queue [{Path}].  The message stays in the queue it came from", message.Id, mq.Path);
+            throw;
         }
     }
 }

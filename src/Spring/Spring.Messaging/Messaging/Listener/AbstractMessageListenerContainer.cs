@@ -165,8 +165,8 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
     {
         if (!Running)
         {
-            LOG.LogWarning("Not processing recieved message because of the listener container " +
-                           "having been stopped in the meantime: {ReceivedMessage}", message);
+            LOG.LogWarning("Processing a received message although the listener container " +
+                           "has been stopped in the meantime: {ReceivedMessage}", message);
         }
 
         InvokeListener(message);

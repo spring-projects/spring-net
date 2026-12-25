@@ -59,8 +59,9 @@ namespace Spring.Messaging.Listener;
 /// The additional programming logic needed to achieve this is to keep track of the Message.Id
 /// that has been processed successfully within the transactional service layer.
 /// This is needed as there may be a system failure (e.g. power goes off)
-/// between the 'inner' database commit and the 'outer' messaging commit, resulting
-/// in message redelivery.  The transactional service layer needs logic to detect if incoming
+/// between the 'inner' database commit and the 'outer' messaging commit, or the
+/// messaging commit may fail, resulting in message redelivery.  The transactional service layer
+/// needs logic to detect if incoming
 /// message was processed successfully. It can do this by checking the database for an
 /// indication of successfull processing, perhaps by recording the Message.Id itself in a
 /// status table.  If the transactional service layer determines that the message has
@@ -93,6 +94,12 @@ namespace Spring.Messaging.Listener;
 /// exception will always
 /// trigger a rollback in the 'outer' (e.g. <see cref="AdoPlatformTransactionManager"/>
 /// or HibernateTransactionManager) based transaction.
+/// </para>
+/// <para>With such a transaction manager, the database transaction commits before the
+/// <see cref="MessageQueueTransaction"/>.  If the database commit fails, the exception goes to the
+/// <see cref="IMessageTransactionExceptionHandler"/> like one of the listener.  If the database
+/// commit succeeds and the messaging commit fails, the message is delivered again, so the
+/// listener must accept a message that it has already processed.
 /// </para>
 /// <para>
 /// PoisonMessage handing, that is endless redelivery of a message due to exceptions
@@ -346,7 +353,9 @@ public class TransactionalMessageListenerContainer : AbstractTransactionalMessag
     }
 
     /// <summary>
-    /// Does the recieve and execute using a local MessageQueueTransaction.
+    /// Does the recieve and execute using a local MessageQueueTransaction.  After the listener has
+    /// succeeded, commits the transaction of <paramref name="status"/> and then the
+    /// MessageQueueTransaction.
     /// </summary>
     /// <param name="mq">The mqessage queue.</param>
     /// <param name="status">The transactional status.</param>
@@ -406,9 +415,11 @@ public class TransactionalMessageListenerContainer : AbstractTransactionalMessag
                 return false; // no more peeking unless this is the last listener thread
             }
 
+            string messageId = null;
             try
             {
-                LOG.LogDebug("Received message [{MessageId}] on queue [{Path}]", message.Id, mq.Path);
+                messageId = message.Id;
+                LOG.LogDebug("Received message [{MessageId}] on queue [{Path}]", messageId, mq.Path);
 
                 MessageReceived(message);
 
@@ -423,9 +434,8 @@ public class TransactionalMessageListenerContainer : AbstractTransactionalMessag
 
                 LOG.LogTrace("MessageListener executed");
 
-                messageQueueTransaction.Commit();
-
-                LOG.LogTrace("Committed MessageQueueTransaction for queue [{Path}]", mq.Path);
+                // The database commits first: when that fails, the message is still in the queue.
+                PlatformTransactionManager.Commit(status);
             }
             catch (Exception ex)
             {
@@ -460,6 +470,19 @@ public class TransactionalMessageListenerContainer : AbstractTransactionalMessag
 
                 message.Dispose();
             }
+
+            // Outside of the try block: the message has been processed, so the exception handler has no say.
+            try
+            {
+                messageQueueTransaction.Commit();
+            }
+            catch (Exception ex)
+            {
+                LOG.LogError(ex, "The transaction of the listener is committed, but message [{MessageId}] could not be removed from queue [{Path}].  It is delivered again", messageId, mq.Path);
+                throw;
+            }
+
+            LOG.LogTrace("Committed MessageQueueTransaction for queue [{Path}]", mq.Path);
 
             return true;
         }
@@ -497,6 +520,7 @@ public class TransactionalMessageListenerContainer : AbstractTransactionalMessag
         }
         catch (Exception ex)
         {
+            LOG.LogError(e, "Execution of message listener failed");
             LOG.LogError(ex, "Exception invoking MessageTransactionExceptionHandler.  Rolling back transaction.");
             return TransactionAction.Rollback;
         }

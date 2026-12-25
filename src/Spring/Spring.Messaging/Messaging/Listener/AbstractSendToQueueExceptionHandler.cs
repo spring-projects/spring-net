@@ -1,6 +1,8 @@
 using System.Collections;
+using Microsoft.Extensions.Logging;
 using Spring.Context;
 using Spring.Messaging.Core;
+using Spring.Messaging.Support;
 using Spring.Objects.Factory;
 
 namespace Spring.Messaging.Listener;
@@ -10,11 +12,18 @@ namespace Spring.Messaging.Listener;
 /// another queue.
 /// </summary>
 /// <remarks>Allows for setting of MaxRetry limit and contains an internal dictionary to keep track
-/// of the Message Ids of messages.
+/// of the Message Ids of messages.  The failures are counted in memory, for the 10,000 messages that
+/// failed last.
 /// </remarks>
 /// <author>Mark Pollack</author>
 public abstract class AbstractSendToQueueExceptionHandler : IInitializingObject, IApplicationContextAware
 {
+    // nothing tells a handler that a message has succeeded, so the number of counts is limited
+    private const int MaxCountedMessages = 10_000;
+
+    // the ids of the counted messages, the one that failed longest ago first
+    private readonly LinkedList<string> _failedMessageIds = new LinkedList<string>();
+
     private int maxRetry = 5;
 
     private IMessageQueueFactory messageQueueFactory;
@@ -93,6 +102,82 @@ public abstract class AbstractSendToQueueExceptionHandler : IInitializingObject,
     {
         get { return applicationContext; }
         set { applicationContext = value; }
+    }
+
+    /// <summary>
+    /// Counts a failure of the message.  Call it while holding <see cref="messageMapMonitor"/>.
+    /// </summary>
+    private protected MessageStats CountFailure(string messageId)
+    {
+        MessageStats stats = (MessageStats) messageMap[messageId];
+        if (stats == null)
+        {
+            stats = new MessageStats();
+            messageMap[messageId] = stats;
+        }
+        else if (stats.Node != null)
+        {
+            _failedMessageIds.Remove(stats.Node);
+        }
+
+        stats.Node = _failedMessageIds.AddLast(messageId);
+        stats.Count++;
+
+        if (_failedMessageIds.Count > MaxCountedMessages)
+        {
+            LinkedListNode<string> oldest = _failedMessageIds.First;
+            _failedMessageIds.RemoveFirst();
+            // a subclass may have removed the id from the map, and it may have been counted anew since
+            if (messageMap[oldest.Value] is MessageStats current && current.Node == oldest)
+            {
+                messageMap.Remove(oldest.Value);
+            }
+        }
+
+        return stats;
+    }
+
+    /// <summary>
+    /// Forgets the failures of the message.  Call it while holding <see cref="messageMapMonitor"/>.
+    /// </summary>
+    private protected void ForgetFailures(string messageId)
+    {
+        if (messageMap[messageId] is MessageStats { Node: not null } stats)
+        {
+            _failedMessageIds.Remove(stats.Node);
+        }
+
+        messageMap.Remove(messageId);
+    }
+
+    /// <summary>
+    /// MSMQ discards a message that is sent in a transaction to a queue that isn't transactional,
+    /// without an exception.
+    /// </summary>
+    private protected bool DiscardsTransactionalMessages(MessageQueue queue, ILogger log)
+    {
+        // MSMQ can't always be asked about a queue on another computer.  RemoteQueueIsTransactional is false
+        // unless it is set, so only its being set says something.
+        string factoryName = ObjectFactoryUtils.FactoryObjectPrefix + messageQueueObjectName;
+        if (applicationContext != null
+            && applicationContext.ContainsObject(messageQueueObjectName)
+            && applicationContext.IsTypeMatch(factoryName, typeof(MessageQueueFactoryObject))
+            && applicationContext.GetObject(factoryName) is MessageQueueFactoryObject { RemoteQueue: true, RemoteQueueIsTransactional: true })
+        {
+            return false;
+        }
+
+        try
+        {
+            // a MessageQueue remembers the answer, so ask a new one: the queue may have been created again since
+            using MessageQueue current = new MessageQueue(queue.Path);
+            return !current.Transactional;
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Could not find out whether queue [{Path}] is transactional.  If it is not, MSMQ discards a message that is sent to it, without an error.  For a transactional queue on another computer, set RemoteQueue and RemoteQueueIsTransactional on its MessageQueueFactoryObject", queue.Path);
+            return false;
+        }
     }
 
     /// <summary>

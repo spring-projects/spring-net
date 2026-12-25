@@ -44,7 +44,8 @@ public interface IDistributedTransactionExceptionHandler
     /// </summary>
     /// <remarks>Typical implementations will move the message to another queue.
     /// The <see cref="DistributedTxMessageListenerContainer"/> will call this
-    /// method while still within a DTC-based transaction.
+    /// method while still within a DTC-based transaction.  If the message can't be moved,
+    /// throw: the transaction then rolls back and the message stays in the queue.
     /// </remarks>
     /// <param name="poisonMessage">The poison message.</param>
     void HandlePoisonMessage(Message poisonMessage);
