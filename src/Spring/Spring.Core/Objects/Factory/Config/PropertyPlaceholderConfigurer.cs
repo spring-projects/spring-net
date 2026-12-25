@@ -292,7 +292,7 @@ public class PropertyPlaceholderConfigurer : PropertyResourceConfigurer
                     resolvedValue = ParseString(properties, resolvedValue, visitedPlaceholders);
 
                     logger.LogDebug(
-                        "Resolving placeholder '{Placeholder}' to '{ResolvedValue}'.", placeholder, resolvedValue);
+                        "Resolving placeholder '{Placeholder}'.", placeholder);
 
                     strVal = strVal.Substring(0, startIndex) + resolvedValue + strVal.Substring(endIndex + 1);
                     startIndex = strVal.IndexOf(placeholderPrefix, startIndex + resolvedValue.Length);

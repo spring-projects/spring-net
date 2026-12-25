@@ -99,7 +99,7 @@ namespace Spring.Objects.Factory.Config;
 [Serializable]
 public class PropertyOverrideConfigurer : PropertyResourceConfigurer
 {
-    private static readonly ILogger<PropertyOverrideConfigurer> _logger = LogManager.GetLogger<PropertyOverrideConfigurer>();
+    private readonly ILogger<PropertyOverrideConfigurer> _logger = LogManager.GetLogger<PropertyOverrideConfigurer>();
 
     /// <summary>
     /// Apply the given properties to the supplied
@@ -173,7 +173,6 @@ public class PropertyOverrideConfigurer : PropertyResourceConfigurer
                 "Cannot find object '{ObjectName}' when overriding properties; check configuration.", name);
         }
 
-        _logger.LogDebug(
-            "Property '{Key}' set to '{Value}'.", key, value);
+        _logger.LogDebug("Overriding property '{Key}'.", key);
     }
 }

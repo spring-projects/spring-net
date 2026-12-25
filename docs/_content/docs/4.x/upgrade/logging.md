@@ -52,4 +52,4 @@ Then remove the `Common.Logging` packages, unless your own code uses them. Both 
 
 ## What the messages look like
 
-Messages are templates with named values, such as `Creating instance of Object '{ObjectName}'`, so a structured log can search by object name. Since 3.1, `Spring.Data` no longer writes connection strings to the log. Values that come from `${…}` are still written at the level `Debug`: see [Read settings](../container/settings.md).
+Messages are templates with named values, such as `Creating instance of Object '{ObjectName}'`, so a structured log can search by object name. Since 3.1, `Spring.Data` no longer writes connection strings to the log. For a value that comes from `${…}`, the `Debug` log has the name of the placeholder only: see [Read settings](../container/settings.md). The error for a value that can't be converted contains the value.

@@ -39,8 +39,10 @@ The category is the full name of the class, so a filter for `Spring` covers the 
 |---|---|
 | `Warning` | What went wrong but did not stop the container, such as an event listener that failed |
 | `Information` | One line when a container has started. With an [auto-proxy creator](../aspects/auto-proxy.md), also which advisors match and which objects get a proxy |
-| `Debug` | Each object that is created, and why. Also [the values of settings](settings.md), passwords included |
+| `Debug` | Each object that is created, and why. Also the names of the [settings](settings.md) that are put in, not their values |
 
 `Debug` for `Spring.Objects.Factory` helps when the wrong object is injected.
+
+The error for a value that can't be converted to the type of its property does contain the value, in the log and in the exception.
 
 To log the calls of *your* methods, use [an aspect](../aspects/logging-and-validation.md). For a change from Common.Logging, read [the upgrade page](../upgrade/logging.md).

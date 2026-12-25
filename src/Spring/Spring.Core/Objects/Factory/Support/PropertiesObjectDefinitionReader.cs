@@ -467,7 +467,9 @@ public class PropertiesObjectDefinitionReader : AbstractObjectDefinitionReader
 
         if (log.IsEnabled(LogLevel.Debug))
         {
-            log.LogDebug("{Properties}", pvs.ToString());
+            // names only: a value can be a password
+            log.LogDebug("Properties of object '{ObjectName}': {PropertyNames}",
+                name, string.Join(", ", pvs.PropertyValues.Select(x => x.Name)));
         }
 
         if (parent == null)
