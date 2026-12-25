@@ -39,7 +39,7 @@ The value `default` means: as the attribute of `<objects>` says.
 | `autowire-candidate` | `default` | `false` hides it from `[Autowired]` and `constructor`. Not from `byType` |
 | `depends-on` | | Objects to create first. Separated by commas or spaces |
 | `dependency-check` | `default` | `none`, `simple` (values), `objects` (also collections) or `all`: the start fails if such a property isn't set |
-| `destroy-method` | | Called when the container is disposed. Not for prototypes, nor for an inner `<object>` whose class isn't `IDisposable` |
+| `destroy-method` | | Called when the container is disposed. Not for prototypes |
 | `factory-method` | | Creates the object: a static method of `type`, or a method of `factory-object`. See [factories](../container/factories.md) |
 | `factory-object` | | The object that has the `factory-method` |
 | `id` | | The name. Unique in the file |

@@ -273,7 +273,7 @@ namespace Shop.Tests
             }
 
             Assert.That(single.Stopped, Is.EqualTo(1));
-            Assert.That(((Worker) single.Inner).Stopped, Is.Zero);
+            Assert.That(((Worker) single.Inner).Stopped, Is.EqualTo(1));
             Assert.That(prototype.Stopped, Is.Zero);
         }
 

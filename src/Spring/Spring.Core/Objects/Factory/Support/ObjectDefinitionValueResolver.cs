@@ -293,17 +293,18 @@ public class ObjectDefinitionValueResolver
             //SPRNET-986 ObjectUtils.EmptyObjects -> null
             instance = objectFactory.InstantiateObject(actualInnerObjectName, mod, null, false, false);
             result = objectFactory.GetObjectForInstance(instance, actualInnerObjectName, actualInnerObjectName, mod);
+
+            if (singletonOwner && objectFactory.RequiresDestruction(instance, mod))
+            {
+                // keep a reference to the inner object instance, to be able to destroy
+                // it on factory shutdown...
+                objectFactory.RegisterDisposableInnerObject(name,
+                    new DisposableObjectAdapter(instance, actualInnerObjectName, mod, objectFactory.ObjectPostProcessors));
+            }
         }
         catch (ObjectsException ex)
         {
             throw ObjectCreationException.GetObjectCreationException(ex, name, argumentName, definition.ResourceDescription, innerObjectName);
-        }
-
-        if (singletonOwner && instance is IDisposable)
-        {
-            // keep a reference to the inner object instance, to be able to destroy
-            // it on factory shutdown...
-            objectFactory.RegisterDisposableInnerObject(name, instance);
         }
 
         return result;

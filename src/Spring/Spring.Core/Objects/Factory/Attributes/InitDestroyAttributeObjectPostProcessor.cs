@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Spring.Objects.Factory.Config;
@@ -37,7 +38,9 @@ public class InitDestroyAttributeObjectPostProcessor : IDestructionAwareObjectPo
     private static readonly ILogger<InitDestroyAttributeObjectPostProcessor> logger = LogManager.GetLogger<InitDestroyAttributeObjectPostProcessor>();
 
     private IConfigurableListableObjectFactory objectFactory;
-    private readonly IDictionary<string, LifecycleLifecycleMetadata> lifecycleMetadataCache;
+
+    // The name alone isn't enough: inner objects of several types can have the same one.
+    private readonly ConcurrentDictionary<(string Name, Type Type), LifecycleLifecycleMetadata> lifecycleMetadataCache;
 
     private int order = int.MaxValue;
     private Type initAttributeType;
@@ -101,7 +104,7 @@ public class InitDestroyAttributeObjectPostProcessor : IDestructionAwareObjectPo
         initAttributeType = typeof(PostConstructAttribute);
         destroyAttributeType = typeof(PreDestroyAttribute);
 
-        lifecycleMetadataCache = new Dictionary<string, LifecycleLifecycleMetadata>();
+        lifecycleMetadataCache = new ConcurrentDictionary<(string Name, Type Type), LifecycleLifecycleMetadata>();
     }
 
     /// <summary>
@@ -147,7 +150,7 @@ public class InitDestroyAttributeObjectPostProcessor : IDestructionAwareObjectPo
     {
         try
         {
-            var metadata = FindLifecycleMetadata(instance.GetType(), name);
+            var metadata = FindMetadataForDestruction(instance.GetType(), name);
             metadata.InvokeDestroyMethods(instance, name);
         }
         catch (Exception e)
@@ -158,22 +161,28 @@ public class InitDestroyAttributeObjectPostProcessor : IDestructionAwareObjectPo
 
     private LifecycleLifecycleMetadata FindLifecycleMetadata(Type instanceType, string name)
     {
-        LifecycleLifecycleMetadata metadata;
-        if (lifecycleMetadataCache.TryGetValue(name, out metadata))
+        if (lifecycleMetadataCache.TryGetValue((name, instanceType), out var metadata))
         {
             return metadata;
         }
 
-        lock (lifecycleMetadataCache)
+        return lifecycleMetadataCache.GetOrAdd((name, instanceType), BuildLifecycleMetadata(instanceType, name));
+    }
+
+    /// <summary>
+    /// The instance can be a proxy now. Its methods are those of the type that was initialized, which the proxy derives from.
+    /// </summary>
+    private LifecycleLifecycleMetadata FindMetadataForDestruction(Type instanceType, string name)
+    {
+        for (var type = instanceType; type != null; type = type.BaseType)
         {
-            if (!lifecycleMetadataCache.TryGetValue(name, out metadata))
+            if (lifecycleMetadataCache.TryGetValue((name, type), out var metadata))
             {
-                metadata = BuildLifecycleMetadata(instanceType, name);
-                lifecycleMetadataCache.Add(name, metadata);
+                return metadata;
             }
         }
 
-        return metadata;
+        return FindLifecycleMetadata(instanceType, name);
     }
 
     private LifecycleLifecycleMetadata BuildLifecycleMetadata(Type instanceType, string name)
@@ -213,7 +222,10 @@ public class InitDestroyAttributeObjectPostProcessor : IDestructionAwareObjectPo
 
         var objectDef = objectFactory.GetObjectDefinition(name);
         var metadata = new LifecycleLifecycleMetadata(initMethods, destroyMethods);
-        metadata.CheckConfigMembers(objectDef);
+        if (objectDef != null) // an inner object has no definition in the container
+        {
+            metadata.CheckConfigMembers(objectDef);
+        }
 
         return metadata;
     }
