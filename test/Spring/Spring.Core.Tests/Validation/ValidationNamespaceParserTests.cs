@@ -122,6 +122,35 @@ public sealed class ValidationNamespaceParserTests
         Assert.That(expressionProperty.Value, Is.EqualTo("RegExp"));
     }
 
+    [Test]
+    public void CommentsInsideAMessageAreIgnored()
+    {
+        const string xml = @"<?xml version='1.0' encoding='UTF-8' ?>
+<objects xmlns='http://www.springframework.net' xmlns:v='http://www.springframework.net/validation'>
+    <v:condition id='length' test='Length == 3'>
+        <v:message id='error.length' providers='summary'>
+            <!-- {0} -->
+            <v:param value='#this'/>
+            <!-- {1} -->
+            <v:param value='Length'/>
+        </v:message>
+    </v:condition>
+    <v:condition id='empty' test='false'>
+        <v:message id='error.empty' providers='summary'><!-- no parameters --></v:message>
+    </v:condition>
+</objects>";
+        XmlObjectFactory factory = new XmlObjectFactory(new StringResource(xml));
+        ValidationErrors errors = new ValidationErrors();
+
+        Assert.That(factory.GetObject<IValidator>("length").Validate("ABCD", errors), Is.False);
+        Assert.That(factory.GetObject<IValidator>("empty").Validate("ABCD", errors), Is.False);
+
+        IList<ErrorMessage> messages = errors.GetErrors("summary");
+        Assert.That(messages.Select(message => message.Id), Is.EqualTo(new[] { "error.length", "error.empty" }));
+        Assert.That(messages[0].Parameters, Is.EqualTo(new object[] { "ABCD", 4 }));
+        Assert.That(messages[1].Parameters, Is.Null.Or.Empty);
+    }
+
     private XmlDocument GetValidatedXmlResource(string resourceExtension)
     {
         AssemblyResource validationSchema = new AssemblyResource("assembly://Spring.Core/Spring.Validation.Config/spring-validation-1.3.xsd");

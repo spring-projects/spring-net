@@ -249,7 +249,7 @@ public sealed class ValidationNamespaceParser : ObjectsNamespaceParser
         string[] providers = GetAttributeValue(message, MessageConstants.ProvidersAttribute).Split(',');
         List<IExpression> parameters = new List<IExpression>();
 
-        foreach (XmlElement param in message.ChildNodes)
+        foreach (XmlElement param in message.ChildNodes.OfType<XmlElement>())
         {
             IExpression paramExpression = Expression.Parse(GetAttributeValue(param, MessageConstants.ParameterValueAttribute));
             parameters.Add(paramExpression);
