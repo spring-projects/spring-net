@@ -205,7 +205,7 @@ using (new SessionScope(sessionFactory, true))
 
 - The session remembers every change to its objects. What you change outside a transaction, or in a `ReadOnly` one, is saved by the next transaction that is not `ReadOnly`. Without such a transaction, it is lost.
 - It belongs to one thread, so there must be no `await` inside.
-- For ASP.NET on .NET Framework, a module opens one for each request: see [NHibernate on the web](../../3.x/orm.md). ASP.NET Core has none.
+- For ASP.NET on .NET Framework, a module opens one for each request: see [NHibernate on the web](../net-framework/nhibernate-web.md). ASP.NET Core has none.
 
 ## Existing code
 

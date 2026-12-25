@@ -123,4 +123,4 @@ The method may also be `virtual`. It must be `public` or `protected`.
 
 ## Web requests and sessions
 
-`ObjectScope.Request` and `ObjectScope.Session` work in [web applications on .NET Framework](../../3.x/web-framework/object-scopes.md). Everywhere else, ASP.NET Core included, such an object is a singleton: all users share it, and there is no error.
+`ObjectScope.Request` and `ObjectScope.Session` work in [web applications on .NET Framework](../net-framework/web-scopes.md). Everywhere else, ASP.NET Core included, such an object is a singleton: all users share it, and there is no error.

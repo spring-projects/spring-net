@@ -107,4 +107,4 @@ If there is no text for `Email`, its place stays empty, without an exception. `n
 
 - For texts in a database, derive from [`AbstractMessageSource`](api:Spring.Context.Support.AbstractMessageSource).
 - For tests, [`StaticMessageSource`](api:Spring.Context.Support.StaticMessageSource) takes texts from code. It knows only the exact culture, not its parent.
-- For Web Forms, read [Localize pages](../../3.x/web-framework/localization.md).
+- For Web Forms, read [Localize pages](../net-framework/web-forms-localization.md).

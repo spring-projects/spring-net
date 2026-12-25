@@ -38,4 +38,19 @@
     <Compile Remove="Data\DistributedTransactionTests.cs" />
     <Reference Include="System.Configuration" />
   </ItemGroup>
+  <!-- The pages about ASP.NET and MSMQ, which modern .NET doesn't have. -->
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
+    <Compile Remove="NetFramework\**" />
+    <Content Remove="NetFramework\**" />
+  </ItemGroup>
+  <ItemGroup Condition=" '$(TargetFramework)' != 'net10.0' ">
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Web\Spring.Web.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Web.Mvc5\Spring.Web.Mvc5.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Data.NHibernate5\Spring.Data.NHibernate5.csproj" />
+    <ProjectReference Include="..\..\..\src\Spring\Spring.Web.Conversation.NHibernate5\Spring.Web.Conversation.NHibernate5.csproj" />
+    <Reference Include="System.Messaging" />
+    <Reference Include="System.Web" />
+    <!-- Next to the .xml files, which are copied above. -->
+    <Content Include="NetFramework\**\*.config;NetFramework\**\*.aspx;NetFramework\**\*.ascx;NetFramework\**\*.master;NetFramework\**\*.asax" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

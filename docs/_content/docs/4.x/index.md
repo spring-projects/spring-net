@@ -30,7 +30,7 @@ Its documentation is published early so that you can plan the upgrade. The packa
 | Test classes that need the container | [Testing](testing/index.md) |
 | See complete applications | [Guides](../3.x/ioc-quickstarts.md) |
 | Look up an attribute, an XML element or an expression | [Reference](reference/index.md) |
-| Maintain a Web Forms, MVC 5 or MSMQ application | [.NET Framework only features](../3.x/web-framework/index.md) |
+| Maintain a Web Forms, MVC 5 or MSMQ application | [.NET Framework only features](net-framework/index.md) |
 
 Topics without a page here lead to the 3.x manual. It was written for .NET Framework; where version 4 or modern .NET differs, the pages under [Upgrade](upgrade/index.md) say so.
 

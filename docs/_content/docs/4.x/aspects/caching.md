@@ -81,7 +81,7 @@ public class CachingConfiguration
 
 ## Choose the cache
 
-`NonExpiringCache` ignores `TimeToLive` and grows without a limit: use it for a few fixed values. `AspNetCache` is for [web applications on .NET Framework](../../3.x/aspect-library.md). For everything else, write a class:
+`NonExpiringCache` ignores `TimeToLive` and grows without a limit: use it for a few fixed values. `AspNetCache` is for [web applications on .NET Framework](../net-framework/web-caching.md). For everything else, write a class:
 
 <!-- snippet: caching-expiring title="ExpiringCache.cs" -->
 ```csharp title="ExpiringCache.cs"
