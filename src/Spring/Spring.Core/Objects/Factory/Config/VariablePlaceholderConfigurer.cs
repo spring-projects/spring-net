@@ -302,7 +302,7 @@ public class VariablePlaceholderConfigurer : IObjectFactoryPostProcessor, IPrior
                         resolvedValue = ParseAndResolveVariables(resolvedValue, visitedPlaceholders);
 
                         logger.LogDebug(
-                            "Resolving placeholder '{Placeholder}' to '{ResolvedValue}'.", placeholder, resolvedValue);
+                            "Resolving placeholder '{Placeholder}'.", placeholder);
 
                         if (resolvedValue == null
                             && startIndex == 0

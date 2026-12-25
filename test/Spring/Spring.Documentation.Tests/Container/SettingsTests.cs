@@ -152,7 +152,7 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void ValuesAreInTheDebugLog()
+        public void ValuesAreNotInTheDebugLog()
         {
             var log = new RecordingLoggerProvider();
             using var factory = LoggerFactory.Create(logging => logging.SetMinimumLevel(LogLevel.Debug).AddProvider(log));
@@ -166,7 +166,8 @@ namespace Shop.Tests
                 Spring.LogManager.LoggerFactory = null;
             }
 
-            Assert.That(log.Entries, Has.Some.EqualTo((LogLevel.Debug, "Resolving placeholder 'MailServer' to 'localhost'.")));
+            Assert.That(log.Entries, Has.Some.EqualTo((LogLevel.Debug, "Resolving placeholder 'MailServer'.")));
+            Assert.That(log.Entries.Select(entry => entry.ToString()), Has.None.Contains("localhost"));
             Assert.That(log.Categories, Has.Some.StartsWith("Spring.Objects.Factory.Config.VariablePlaceholderConfigurer"));
         }
 

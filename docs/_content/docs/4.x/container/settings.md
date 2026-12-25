@@ -158,7 +158,3 @@ public class PriceFormatter
 - Have one `PropertyPlaceholderConfigurer` only. With two, it is chance which one `[Value]` asks.
 - A `VariablePlaceholderConfigurer` does not work with `[Value]`: the start fails.
 - A `[Value]` in the class that creates the configurer stays `null`, without an error.
-
-:::caution[Passwords in the log]
-At the level `Debug`, both configurers log every value they put in. Keep the category `Spring.Objects.Factory.Config` at `Information` when settings are secret.
-:::
