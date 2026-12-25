@@ -184,8 +184,9 @@ Changes (3.1 to 4.0)
      DataIntegrityViolationException, where it threw a HibernateSystemException.
    - HibernateTransactionManager and HibernateTxScopeTransactionManager derive their DbProvider from the
      session factory. Set AutodetectDbProvider to false to keep them from it.
-   If several definitions describe the driver, GetDbProvider now returns the last one instead of the first, so a
-   definition in the application's own dbProviders.xml comes before a built-in one.
+   If several definitions describe the driver, GetDbProvider returns the first one for its exact version, and
+   otherwise the last one that names no version. So a definition without a version in the application's own
+   dbProviders.xml now comes before such a built-in one.
 
 Changes (3.0.x to 3.1)
 ========================

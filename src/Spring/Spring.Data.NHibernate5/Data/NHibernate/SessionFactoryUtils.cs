@@ -650,9 +650,9 @@ public abstract class SessionFactoryUtils
     /// </summary>
     /// <remarks>The matching is performed by comparing the assembly qualified
     /// name string of the hibernate Driver.ConnectionType to those in
-    /// the DbProviderFactory definitions.  If several definitions match, the last one is
-    /// used, so one that the application added comes before a built-in one.  No connections
-    /// are created in performing this comparison.</remarks>
+    /// the DbProviderFactory definitions.  A definition for the exact version of the driver comes
+    /// first.  Among those that name no version the last one is used, so one that the application
+    /// added comes before a built-in one.  No connections are created in performing this comparison.</remarks>
     /// <param name="sessionFactory">The session factory.</param>
     /// <returns>The corresponding IDbProvider, null if no mapping was found.</returns>
     /// <exception cref="InvalidOperationException">If DbProviderFactory's ApplicaitonContext is not
@@ -682,9 +682,9 @@ public abstract class SessionFactoryUtils
                     string hibCommandAQN = hibCommandType.AssemblyQualifiedName;
                     string hibCommandAQNWithoutVersion = hibCommandType.FullName + ", " + hibCommandType.Assembly.GetName().Name;
                     AbstractObjectFactory objectFactory = (AbstractObjectFactory) ctx.ObjectFactory;
-                    for (int i = providerNames.Count - 1; i >= 0; i--)
+                    string providerWithoutVersion = null;
+                    foreach (string providerName in providerNames)
                     {
-                        string providerName = providerNames[i];
                         // Merged, because a definition with a parent can have the arguments there.
                         IObjectDefinition objectdef = objectFactory.GetMergedObjectDefinition(providerName, true);
                         ConstructorArgumentValues ctorArgs = objectdef.ConstructorArgumentValues;
@@ -693,11 +693,20 @@ public abstract class SessionFactoryUtils
                         ConstructorArgumentValues dbmdCtorArgs = od.ConstructorArgumentValues;
                         string commandType = dbmdCtorArgs.GetArgumentValue("commandType", typeof(string)).Value as string;
 
-                        if (hibCommandAQN.Equals(commandType) || hibCommandAQNWithoutVersion.Equals(commandType))
+                        if (hibCommandAQN.Equals(commandType))
                         {
-                            IDbProvider prov = DbProviderFactory.GetDbProvider(providerName);
-                            return prov;
+                            return DbProviderFactory.GetDbProvider(providerName);
                         }
+
+                        if (hibCommandAQNWithoutVersion.Equals(commandType))
+                        {
+                            providerWithoutVersion = providerName;
+                        }
+                    }
+
+                    if (providerWithoutVersion != null)
+                    {
+                        return DbProviderFactory.GetDbProvider(providerWithoutVersion);
                     }
                 }
                 else
