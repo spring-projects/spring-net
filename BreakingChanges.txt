@@ -39,18 +39,13 @@ Changes (3.1 to 4.0)
    .asmx class by hand and resolve the object from the application context, or move to
    WCF/CoreWCF or ASP.NET Core.
 
-5. Dependency floors were raised: Microsoft.Extensions.Logging.Abstractions 8.0.3,
-   Microsoft.Bcl.HashCode 6.0.0, Microsoft.Win32.Registry 5.0.0, System.CodeDom 8.0.0,
-   NHibernate 5.7.1, Quartz 3.22.9, and Microsoft.AspNet.Mvc and Microsoft.AspNet.WebApi.WebHost
-   5.3.0 (Mvc/WebApi 5.3.0 brings Newtonsoft.Json 13 in place of the vulnerable 6.0.4).
+5. Dependency floors were raised: System.CodeDom 8.0.0, and Microsoft.AspNet.Mvc and
+   Microsoft.AspNet.WebApi.WebHost 5.3.0 (Mvc/WebApi 5.3.0 brings Newtonsoft.Json 13 in place of
+   the vulnerable 6.0.4).
    Several assembly versions moved with these floors:
 
    | Assembly                                  | 3.1      | 4.0      |
    |-------------------------------------------|----------|----------|
-   | Microsoft.Bcl.HashCode                    | 1.0.0.0  | 6.0.0.0  |
-   | Microsoft.Extensions.Logging.Abstractions | 8.0.0.0  | 8.0.0.3  |
-   | Quartz                                    | 3.12.0.0 | 3.22.9.0 |
-   | NHibernate                                | 5.6.0.0  | 5.7.0.0  |
    | System.Web.Mvc, System.Web.Http(.WebHost) | 5.2.7.0  | 5.3.0.0  |
    | System.Net.Http.Formatting                | 5.2.7.0  | 6.0.0.0  |
    | Newtonsoft.Json (via WebApi)              | 6.0.0.0  | 13.0.0.0 |

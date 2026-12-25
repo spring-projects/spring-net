@@ -24,6 +24,14 @@ The git tag is the version authority (`v3.1.0` gives 3.1.0). `DetermineVersion()
 
 Every packable project under `src/Spring` has a `README.md` next to its csproj, which `src/Directory.Build.props` packs as the NuGet readme. A new package needs one: what it does, `dotnet add package`, target frameworks, a minimal snippet whose types, members and XML are checked against the code, and links.
 
+## Package audit
+
+`AuditPackages`, part of `Ci`, restores each packed package in a new project for each framework, as an application would, and fails when that brings a package with a known vulnerability. `build/Build.PackageAudit.cs` says what an audit of the solution misses.
+
+- The error names the project, such as `Spring.Data.NHibernate5.net8.0`. `dotnet nuget why artifacts/audit/<name>/<name>.csproj <package>` shows which dependency brings the package.
+- A new advisory fails it without a change of ours, as it fails the restore of the solution.
+- `Publish` doesn't run it. CI has audited the commit by the time it is tagged.
+
 ## Package validation
 
 Pack compares each package with its 3.1.0 release (`PackageValidationBaselineVersion`) and the target frameworks of one package with each other.

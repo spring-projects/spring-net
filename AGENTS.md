@@ -23,7 +23,7 @@ Two areas have their own file. Read it before you work there or decide something
 ./build.cmd Compile    # build Spring.Net.sln (+ examples, Windows only)
 ./build.cmd Test       # the default test suite
 ./build.cmd Pack       # NuGet packages into artifacts/, with the API compatibility check
-./build.cmd Ci         # Compile + Test + Pack, what CI runs
+./build.cmd Ci         # Compile + Test + Pack + AuditPackages, what CI runs
 ```
 
 A single test project runs on all its target frameworks unless you pass `-f`:
@@ -43,7 +43,8 @@ Run what the change calls for once, after the last edit; a pass holds until the 
 | Other documentation, agent guidance | No build or test, except for the README of Spring.Scheduling.Quartz4: `Spring.Scheduling.Quartz4.Tests` loads its XML snippet |
 | Code in one library | Its test project, on every target framework; `--filter` to the fixtures that cover the change when the project is slow |
 | `Spring.Core` behaviour that other projects build on | Also `./build.cmd Test` |
-| Public API, package metadata, dependencies of a `src/` project | Also `./build.cmd Pack` |
+| Public API, package metadata | Also `./build.cmd Pack` |
+| Dependencies of a `src/` project | Also `./build.cmd AuditPackages`, which packs first |
 | A package only tests use | The test projects that use it |
 | The build itself, `Directory.Build.props` or `.targets` | `./build.cmd Ci` |
 | Code that only integration tests cover | The project's flag or target, see "Integration tests" |
