@@ -12,7 +12,7 @@ Create a context, which is the container, start it with your configuration, and 
 <!-- snippet: container-code title="Program.cs" {3} -->
 ```csharp title="Program.cs" {3}
 using var context = new CodeConfigApplicationContext();
-context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
+context.Register<ShopConfiguration>();
 context.Refresh();
 
 var orders = context.GetObject<OrderService>();
@@ -21,7 +21,7 @@ var orders = context.GetObject<OrderService>();
 
 `Refresh()` starts the container, once: a second call fails. Add everything before it. The methods of a configuration class that comes later are ignored, without an error.
 
-In a program that is published as a single file, this scan finds nothing. [Name the types](scanning.md#name-the-types) there.
+`Register` also takes classes with `[Component]`, and [several at once](scanning.md#name-the-types). To find classes instead of naming them, [scan an assembly](scanning.md).
 
 :::
 

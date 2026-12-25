@@ -75,7 +75,7 @@ namespace Shop.Tests
                     var context = new CodeConfigApplicationContext();
                     // Services of the host become objects that Spring.NET can inject.
                     context.ObjectFactory.RegisterSingleton("loggerFactory", loggers);
-                    context.ScanWithTypeFilter(type => type == typeof(PricingConfiguration));
+                    context.Register<PricingConfiguration>();
                     context.Refresh();
                     return context;
                 });

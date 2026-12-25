@@ -23,7 +23,7 @@ public class ContainerStartTests
     {
         #region container-code
         using var context = new CodeConfigApplicationContext();
-        context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
+        context.Register<ShopConfiguration>();
         context.Refresh();
 
         var orders = context.GetObject<OrderService>();

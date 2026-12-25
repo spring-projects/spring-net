@@ -21,7 +21,7 @@ IConfiguration settings = new ConfigurationBuilder()
 
 using var context = new CodeConfigApplicationContext();
 context.ObjectFactory.RegisterSingleton("settings", settings);
-context.ScanWithTypeFilter(type => type == typeof(MailConfiguration));
+context.Register<MailConfiguration>();
 context.Refresh();
 ```
 <!-- endsnippet -->

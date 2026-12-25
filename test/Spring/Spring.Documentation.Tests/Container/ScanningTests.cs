@@ -96,9 +96,7 @@ namespace Shop.Tests
             using var context = new CodeConfigApplicationContext();
 
             #region scanning-types
-            var scanner = new AssemblyObjectDefinitionScanner(_ => false); // no file
-            scanner.IncludeTypes([typeof(PriceList), typeof(OrderService)]);
-            context.Scan(scanner);
+            context.Register(typeof(PriceList), typeof(OrderService));
             #endregion
 
             context.Refresh();

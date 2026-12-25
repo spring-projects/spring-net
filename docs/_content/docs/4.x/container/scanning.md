@@ -105,14 +105,17 @@ A misspelt type in a filter shows no error. An include filter then finds nothing
 
 ## Name the types
 
-A program that is published as a single file has no assembly files, so scanning finds nothing, not even `[Configuration]` classes, and shows no error. List the types:
+When you know the classes, register them without a scan:
 
 <!-- snippet: scanning-types title="Program.cs" -->
 ```csharp title="Program.cs"
-var scanner = new AssemblyObjectDefinitionScanner(_ => false); // no file
-scanner.IncludeTypes([typeof(PriceList), typeof(OrderService)]);
-context.Scan(scanner);
+context.Register(typeof(PriceList), typeof(OrderService));
 ```
 <!-- endsnippet -->
 
-This works for skipped assemblies, too.
+They get the same names, and their attributes work in the same way. A class that a scan would leave out, such as one without `[Component]`, throws an `ArgumentException`.
+
+No file is searched, so this works where scanning finds nothing and shows no error:
+
+- in a program that is published as a single file, because it has no assembly files. There, a scan doesn't find `[Configuration]` classes either.
+- for classes in [skipped assemblies](#assemblies-it-skips).

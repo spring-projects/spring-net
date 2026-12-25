@@ -51,7 +51,7 @@ public class ShopConfiguration
 }
 
 using var context = new CodeConfigApplicationContext();
-context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
+context.Register<ShopConfiguration>();
 context.Refresh();
 ```
 <!-- endsnippet -->

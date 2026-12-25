@@ -22,10 +22,53 @@ using Spring.Util;
 namespace Spring.Context.Support;
 
 /// <summary>
-/// Extensions to enable scanning on any AbstractApplicationContext-derived type.
+/// Extensions to register annotated types, named or found by scanning, with any <see cref="GenericApplicationContext"/>.
 /// </summary>
 public static class GenericApplicationContextExtensions
 {
+    /// <summary>
+    /// Registers a class with <see cref="ConfigurationAttribute"/>, <see cref="Spring.Stereotype.ComponentAttribute"/>
+    /// or an attribute derived from it.
+    /// </summary>
+    /// <remarks>
+    /// This is <see cref="Register(GenericApplicationContext, Type[])"/> for one class.
+    /// </remarks>
+    /// <typeparam name="T">The class to register.</typeparam>
+    /// <param name="context">The context.</param>
+    /// <exception cref="ArgumentException">
+    /// <typeparamref name="T"/> is abstract, is not a class, or does not have exactly one of these attributes.
+    /// </exception>
+    public static void Register<T>(this GenericApplicationContext context) where T : class
+    {
+        Register(context, typeof(T));
+    }
+
+    /// <summary>
+    /// Registers classes with <see cref="ConfigurationAttribute"/>, <see cref="Spring.Stereotype.ComponentAttribute"/>
+    /// or an attribute derived from it.
+    /// </summary>
+    /// <remarks>
+    /// The classes get the same names and definitions as from a scan, but no assembly is searched or loaded for them.
+    /// So this also works in a program that is published as a single file, and for assemblies that a scan skips.
+    /// Call it before <see cref="AbstractApplicationContext.Refresh"/>: the methods of a configuration class that is
+    /// registered later are ignored.
+    /// </remarks>
+    /// <param name="context">The context.</param>
+    /// <param name="types">The classes to register.</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="types"/> is empty or contains <see langword="null"/>, or one of the types is abstract, is not a
+    /// class, or does not have exactly one of these attributes. None of them is registered then.
+    /// </exception>
+    public static void Register(this GenericApplicationContext context, params Type[] types)
+    {
+        AssertUtils.ArgumentHasElements(types, nameof(types));
+
+        var registry = context.ObjectFactory as IObjectDefinitionRegistry;
+        new AssemblyObjectDefinitionScanner().RegisterTypes(registry, types);
+
+        AttributeConfigUtils.RegisterAttributeConfigProcessors(registry);
+    }
+
     /// <summary>
     /// Scans for types using the provided scanner.
     /// </summary>

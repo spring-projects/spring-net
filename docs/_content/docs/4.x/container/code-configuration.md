@@ -70,7 +70,7 @@ The container sets the property before it calls the methods, except in a class t
 
 The imported class needs `[Configuration]`, too. Without it, the container returns broken objects and shows no error.
 
-Instead of `[Import]`, you can also [scan](scanning.md) for the classes. `[ImportResource]` adds [an XML file](../start/code-or-xml.md#mix-them).
+Instead of `[Import]`, you can also [register](index.md) each class, or [scan](scanning.md) for them. `[ImportResource]` adds [an XML file](../start/code-or-xml.md#mix-them).
 
 ## Options of an object
 
