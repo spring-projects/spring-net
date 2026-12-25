@@ -43,8 +43,6 @@ s3-credentials.ps1
 # copied from src/Spring by the Docs target
 /docs/_content/xsd/
 
-doc/reference/target/
-
 #Packaging Output
 packages/
 nuget-packages/

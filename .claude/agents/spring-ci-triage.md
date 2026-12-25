@@ -32,7 +32,8 @@ Read what changed (release notes, changelog, diff) and whether CI is green, then
 
 - A package that a shipped `src/` project references is a floor consumers inherit. AGENTS.md says when one may move;
   being the latest version is not a reason.
-- For an npm bump under `website/`, read `website/AGENTS.md` first. Several transitive fixes can't land under Gatsby 5.
+- For a bump of Douze, the tool that builds the website, check that `website.yml` is green and read "Updating Douze" in
+  `docs/AGENTS.md`.
 - For a GitHub Actions bump, read "Generated workflows" in `build-support/AGENTS.md`. A bump of the YAML alone is undone
   by the next local build.
 - A grouped PR beats a pile of single bumps: say which open PRs one regrouped update would supersede.

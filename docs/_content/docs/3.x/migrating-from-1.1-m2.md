@@ -9,7 +9,7 @@ description: "The changes to make in an application that used Spring.NET 1.1 M2.
 
 Several API changes were made after 1.1 M2 (before 1.1 RC1)due primarily by the need to refactor the code base to remove circular dependency cycles, which are now all removed. Class and schema name changes were also made to provide a more consistent naming convention across the codebase. As a result of these changes, you can not simply drop in the new .dlls as you may have done in previous release. This document serves as a high level guide to the most likely areas where you will need to make changes to either your configuration or your code.
 
-The file, BreakingChanges-1.1.txt, in the root directory of the distribution contains the full listing of breaking changes made for RC1 and higher
+The file, [BreakingChanges-1.1.txt](https://github.com/spring-projects/spring-net/blob/v3.1.0/doc/BreakingChanges-1.1.txt), in the root directory of the distribution contains the full listing of breaking changes made for RC1 and higher
 
 ## Important Changes {#migration-changes}
 

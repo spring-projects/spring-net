@@ -3,7 +3,7 @@
 
 THE SPRING.NET FRAMEWORK
 ---------------------------------------------------------
-http://www.springframework.net/
+https://springframework.net/
 
 ## INTRODUCTION
 
@@ -54,14 +54,13 @@ Release contents:
 
 * `src` contains the C# source files for the framework
 * `test` contains the C# source files for Spring.NET's test suite
-* `doc` contains the reference documentation sources and the Spring.NET xsd.
+* `docs` contains the website with the documentation.
 * `examples` contains sample applications.
 * `build-support` contains the Fallout build (`build-support/build`) and the SQL scripts for the integration-test databases.
-* `website` contains the sources of the project website.
 
 Build with `./build.cmd` (Windows) or `./build.sh` (Linux/macOS); see the targets in `build-support/build`.
 
-Latest info is available at the public website: http://www.springframework.net/
+Latest info is available at the public website: https://springframework.net/
 
 The Spring Framework is released under the terms of the Apache Software License (see license.txt).
 
@@ -73,12 +72,12 @@ on the .NET BCL.
 * __Spring.Core__ (~765
   KB) [![NuGet](http://img.shields.io/nuget/v/Spring.Core.svg)](https://www.nuget.org/packages/Spring.Core/) [![Downloads](https://img.shields.io/nuget/dt/Spring.Core)](#)
     * Contents: Inversion of control container. Collection classes.
-    * Dependencies: Common.Logging
+    * Dependencies: Microsoft.Extensions.Logging.Abstractions
 
 * __Spring.Aop__ (~150
   KB) [![NuGet](http://img.shields.io/nuget/v/Spring.Aop.svg)](https://www.nuget.org/packages/Spring.Aop/) [![Downloads](https://img.shields.io/nuget/dt/Spring.Aop)](#)
     * Contents: Abstract Oriented Programming Framework.
-    * Dependencies: Spring.Core, Common.Logging
+    * Dependencies: Spring.Core
 
 * __Spring.Data__ (~320
   KB) [![NuGet](http://img.shields.io/nuget/v/Spring.Data.svg)](https://www.nuget.org/packages/Spring.Data/) [![Downloads](https://img.shields.io/nuget/dt/Spring.Data)](#)
@@ -93,7 +92,7 @@ on the .NET BCL.
 * __Spring.Web__ (~165
   KB) [![NuGet](http://img.shields.io/nuget/v/Spring.Web.svg)](https://www.nuget.org/packages/Spring.Web/) [![Downloads](https://img.shields.io/nuget/dt/Spring.Web)](#)
     * Contents: ASP.NET based Web Application Framework.
-    * Dependencies: Spring.Core, Spring.Aop
+    * Dependencies: Spring.Core
 
 * __Spring.Web.Mvc5__ (~8
   KB) [![NuGet](http://img.shields.io/nuget/v/Spring.Web.Mvc5.svg)](https://www.nuget.org/packages/Spring.Web.Mvc5/) [![Downloads](https://img.shields.io/nuget/dt/Spring.Web.Mvc5)](#)
@@ -132,9 +131,9 @@ on the .NET BCL.
 
 ## WHERE TO START?
 
-Documentation can be found in the "docs" directory:
-
-* The Spring reference documentation
+The [quick start](https://springframework.net/docs/4.x/start/quick-start/) and the rest of the
+[documentation](https://springframework.net/docs/4.x/) are on the website. Its sources are in the "docs" directory;
+`./build.cmd Docs` builds it.
 
 Documented sample applications can be found in "examples":
 
@@ -214,11 +213,3 @@ suffice.
 - `./build.cmd Test --test-integration-data` also runs the four SQL Server projects as part of the `Test` target,
   `--test-integration-nms` the NMS project, and `--test-full` runs every integration project, including the ones that need
   MSMQ or a SQLite file.
-
-
-## Acknowledgements
-
-InnovaSys Document X!
----------------------
-InnovSys has kindly provided a license to generate the SDK documentation and supporting utilities for
-integration with Visual Studio.
