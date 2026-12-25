@@ -73,7 +73,7 @@ This file is from an application of 3.x, and runs on .NET 10 without a change:
   </appSettings>
 
   <connectionStrings>
-    <add name="shop" connectionString="Data Source=shop.db" providerName="SQLite" />
+    <add name="shop" connectionString="Data Source=shop.db" providerName="System.Data.SQLite" />
   </connectionStrings>
 
   <spring>
