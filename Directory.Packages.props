@@ -43,6 +43,7 @@
     <PackageVersion Include="System.Reflection.Emit" Version="4.7.0" />
     <PackageVersion Include="System.Reflection.Emit.Lightweight" Version="4.7.0" />
     <PackageVersion Include="System.Resources.Extensions" Version="8.0.0" />
+    <PackageVersion Include="System.Runtime.Serialization.Formatters" Version="10.0.16" />
     <!-- Not used directly: Fallout.Common brings a vulnerable 16.3.0 (GHSA-r5w3-c3gf-w53h). -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="log4net" Version="3.6.0" />

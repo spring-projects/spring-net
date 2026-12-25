@@ -24,7 +24,7 @@ Plain `dotnet` CLI works too — the solution is `Spring.Net.sln`:
 ```
 dotnet build Spring.Net.sln
 dotnet test test/Spring/Spring.Core.Tests/Spring.Core.Tests.csproj
-dotnet test test/Spring/Spring.Core.Tests/Spring.Core.Tests.csproj -f net8.0 --filter "FullyQualifiedName~XmlObjectFactoryTests"
+dotnet test test/Spring/Spring.Core.Tests/Spring.Core.Tests.csproj -f net10.0 --filter "FullyQualifiedName~XmlObjectFactoryTests"
 ```
 
 - Test framework is **NUnit 3** (`Spring.Testing.Microsoft.Tests` alone uses MSTest); mocking uses **FakeItEasy**.
