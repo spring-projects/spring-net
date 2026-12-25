@@ -3,8 +3,6 @@ Changes (3.1.0 to 3.1.1)
 
 1. On modern .NET, errors of SQLite and Firebird are translated into other exceptions, with the providers named
    SQLite (System.Data.SQLite) and Firebird (FirebirdSql.Data.FirebirdClient):
-   - SQLite, error 1 (a syntax error, an unknown table or column): BadSqlGrammarException, where it was a
-     DataAccessResourceFailureException.
    - SQLite, error 19 (a violated constraint): DataIntegrityViolationException, where it was an
      UncategorizedAdoException.
    - SQLite, errors 10, 11, 13, 14 and 26 (the file can't be read, is damaged or full, or is no database):

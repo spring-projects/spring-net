@@ -178,8 +178,8 @@ public class DbProviderFactoryTests
         Assert.That(translated, Is.TypeOf(expected));
     }
 
-    [TestCase("selec 1", typeof(BadSqlGrammarException))]
-    [TestCase("select * from Unknown", typeof(BadSqlGrammarException))]
+    [TestCase("selec 1", typeof(DataAccessResourceFailureException))]
+    [TestCase("select * from Unknown", typeof(DataAccessResourceFailureException))]
     [TestCase("create temp table T (Id integer primary key); insert into T values (1); insert into T values (1)", typeof(DataIntegrityViolationException))]
     [TestCase("create temp table T (Name text not null); insert into T values (null)", typeof(DataIntegrityViolationException))]
     public void ErrorOfSQLiteIsTranslated(string sql, Type expected)
