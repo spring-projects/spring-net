@@ -70,10 +70,27 @@ public sealed class DelegatingMethodReplacer : AbstractMethodReplacer
     /// The result of the delegated call to the looked up
     /// <see cref="Spring.Objects.Factory.Support.IMethodReplacer"/>.
     /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// If the replacer returns <see langword="null"/> and the return type of the <paramref name="method"/> can't be
+    /// <see langword="null"/>.
+    /// </exception>
     public override object Implement(object target, MethodInfo method, object[] arguments)
     {
         ReplacedMethodOverride ovr = (ReplacedMethodOverride) GetOverride(method);
         IMethodReplacer methodReplacement = (IMethodReplacer) GetObject(ovr.MethodReplacerObjectName);
-        return methodReplacement.Implement(target, method, arguments);
+        object result = methodReplacement.Implement(target, method, arguments);
+        if (result == null && !CanBeNull(method.ReturnType))
+        {
+            throw new InvalidOperationException(
+                $"The method replacer '{ovr.MethodReplacerObjectName}' returned null for the method " +
+                $"'{method.GetBaseDefinition().DeclaringType}.{method.Name}', whose return type is '{method.ReturnType}'.");
+        }
+
+        return result;
+    }
+
+    private static bool CanBeNull(Type returnType)
+    {
+        return !returnType.IsValueType || returnType == typeof(void) || Nullable.GetUnderlyingType(returnType) != null;
     }
 }

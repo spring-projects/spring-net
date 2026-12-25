@@ -479,7 +479,7 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
         {
             if (returnValue != null)
             {
-                il.Emit(OpCodes.Castclass, returnValue.LocalType);
+                il.Emit(OpCodes.Unbox_Any, returnValue.LocalType); // for a class, the same as Castclass
                 il.Emit(OpCodes.Stloc, returnValue);
                 il.Emit(OpCodes.Ldloc, returnValue);
             }
