@@ -101,7 +101,7 @@ Have the build copy `appsettings.json` or `settings.properties` beside the progr
 | `ConnectionStringsVariableSource` | `${shop.connectionString}` and `${shop.providerName}` from `App.config` |
 | `CommandLineArgsVariableSource` | Arguments such as `/MailRetries:5` |
 
-[Converters and variable sources](../../3.x/object-wrapper-and-type-conversion.md) lists the others, and [Keep App.config](../upgrade/to-modern-dotnet.md#keep-appconfig) shows two of them.
+[Converters and variable sources](../reference/converters-and-variables.md) lists the others, and [Keep App.config](../upgrade/to-modern-dotnet.md#keep-appconfig) shows two of them.
 
 For `appsettings.json`, write a source, and put it into the list as `<object type="Shop.Settings.AppSettingsVariableSource, Shop" />`:
 

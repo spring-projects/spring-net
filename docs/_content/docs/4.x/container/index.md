@@ -52,7 +52,7 @@ Start one container when the program starts, and keep it until the end.
 | Classes with [`[Configuration]`](code-configuration.md) or [`[Component]`](scanning.md) | [CodeConfigApplicationContext](api:Spring.Context.Support.CodeConfigApplicationContext) |
 | [XML files](xml-configuration.md) | [XmlApplicationContext](api:Spring.Context.Support.XmlApplicationContext) |
 | Both | Either one: [mix them](../start/code-or-xml.md#mix-them) |
-| A `<spring>` section in [App.config](../../3.x/ioc-container/container-overview.md) | `ContextRegistry.GetContext()` |
+| A `<spring>` section in [App.config](../reference/xml-app-config.md) | `ContextRegistry.GetContext()` |
 | A Generic Host or ASP.NET Core | [A bridge class](host.md) |
 
 ## Get objects

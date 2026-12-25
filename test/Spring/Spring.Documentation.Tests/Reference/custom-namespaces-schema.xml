@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region custom-namespaces-schema -->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://shop.example/schema">
+
+  <xsd:element name="product">
+    <xsd:complexType>
+      <xsd:attribute name="id" type="xsd:ID" />
+      <xsd:attribute name="price" type="xsd:decimal" use="required" />
+    </xsd:complexType>
+  </xsd:element>
+
+</xsd:schema>
+<!-- #endregion -->

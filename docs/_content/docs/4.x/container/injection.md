@@ -87,7 +87,7 @@ Give `name`, the name of the parameter. Then the order doesn't matter, and the c
 
 Write every parameter, also one that has a default value in C#. The container doesn't use those defaults.
 
-`index` and `type` also select a parameter. [XML: objects](../../3.x/spring-objects-xsd.md) has them.
+`index` and `type` also select a parameter. [XML: objects](../reference/xml-objects.md) has them.
 
 ## Two objects that need each other
 

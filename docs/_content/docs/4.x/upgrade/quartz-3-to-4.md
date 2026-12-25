@@ -96,5 +96,6 @@ With Quartz3 and `TxScopeTransactionManager`, jobs were stored in the current Sp
 - Cron expressions are read more strictly.
 - Your `QuartzProperties` are checked: the scheduler refuses to start with a key it does not know, and with `quartz.serializer.type` set to `binary`.
 - A second listener with the same name replaces the first.
+- `JobDataMap` and `SchedulerContext` throw a `KeyNotFoundException` for a key that is missing.
 
 The [README of the package](https://github.com/spring-projects/spring-net/blob/main/src/Spring/Spring.Scheduling.Quartz4/README.md) has every detail, and Quartz.NET has a [migration guide](https://www.quartz-scheduler.net/documentation/quartz-4.x/migration-guide.html) of its own.

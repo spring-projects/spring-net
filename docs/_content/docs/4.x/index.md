@@ -26,10 +26,10 @@ Its documentation is published early so that you can plan the upgrade. The packa
 | Describe and connect objects | [Container](container/index.md) |
 | Add behaviour around methods | [Aspects](aspects/index.md) |
 | Use a database, with transactions | [Data and transactions](data/index.md) |
-| Send messages, or run jobs on a schedule | [Messaging and scheduling](../3.x/messaging-activemq.md) |
+| Send messages, or run jobs on a schedule | [Messaging and scheduling](integration/index.md) |
 | Test classes that need the container | [Testing](testing/index.md) |
 | See complete applications | [Guides](../3.x/ioc-quickstarts.md) |
-| Look up an attribute, an XML element or an expression | [Reference](../3.x/index.md) |
+| Look up an attribute, an XML element or an expression | [Reference](reference/index.md) |
 | Maintain a Web Forms, MVC 5 or MSMQ application | [.NET Framework only features](../3.x/web-framework/index.md) |
 
 Topics without a page here lead to the 3.x manual. It was written for .NET Framework; where version 4 or modern .NET differs, the pages under [Upgrade](upgrade/index.md) say so.

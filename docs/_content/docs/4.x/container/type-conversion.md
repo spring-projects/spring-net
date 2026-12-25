@@ -72,7 +72,7 @@ Numbers, `bool`, enums, `Guid`, `DateTime`, `Type`, nullable types and [resource
 | `Color` | `255,0,0`. A name such as `Red` works on .NET Framework only |
 | `DateOnly`, `TimeOnly`, `Version` | On modern .NET only |
 
-[Converters and variable sources](../../3.x/object-wrapper-and-type-conversion.md) has all of them.
+[Converters and variable sources](../reference/converters-and-variables.md) has all of them.
 
 :::caution[Numbers and dates depend on the culture]
 The culture of the thread is tried first, then the invariant one. `02/03/2026` is February or March, depending on the server. Write dates as `2026-03-02`, and numbers with a point. Only a culture with another calendar, such as Thai or Persian, reads this date as another year.

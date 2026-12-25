@@ -67,7 +67,7 @@ On an object that is found by scanning, `[Value("10m * 1.25m")]` does the same, 
 | `Lines.?{Count > 1}`, `Lines.!{Product}` | The elements that match; one value of each element |
 | `T(System.Math).Max(1, 2)`, `DateTime.Today` | Static members |
 
-[Expression language](../../3.x/expressions/language-reference.md) has all of it, and [Expression collections](../../3.x/expressions/language-reference.md) the functions such as `sum()`.
+[Expression language](../reference/expression-language.md) has all of it, and [Expression collections](../reference/expression-collections.md) the functions such as `sum()`.
 
 You can add functions of your own:
 

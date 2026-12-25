@@ -151,8 +151,15 @@ namespace Shop.Tests
             context.ScanWithTypeFilter(type => type == typeof(ScannedPrices) || type == typeof(HalfPrices));
 
             // The container has the object, but the expression asks the one in App.config.
-            var exception = Assert.Catch(() => context.Refresh());
-            Assert.That(exception.GetBaseException(), Is.TypeOf<NoSuchObjectDefinitionException>());
+            try
+            {
+                var exception = Assert.Catch(() => context.Refresh());
+                Assert.That(exception.GetBaseException(), Is.TypeOf<NoSuchObjectDefinitionException>());
+            }
+            finally
+            {
+                ContextRegistry.Clear();
+            }
         }
 
         [Test]
