@@ -64,6 +64,6 @@ However, suppose you want the singleton-scoped object to acquire a new instance 
 
 ## Request, session and web application scopes
 
-The request, session and application scopes are *only* available if you use a web-aware Spring `IApplicationContext` implementation, such as `WebApplicationContext`. If you use these scopes with regular Spring IoC containers such as the `XmlApplicationContext`, you will get an exception complaining about an unknown object scope.
+The [request](../web-framework/object-scopes.md), [session](../web-framework/object-scopes.md) and [application](../web-framework/object-scopes.md) scopes are *only* available if you use a web-aware Spring `IApplicationContext` implementation, such as `WebApplicationContext`. If you use these scopes with regular Spring IoC containers such as the `XmlApplicationContext`, you will get an exception complaining about an unknown object scope.
 
 Please refer to the [web documentation on object scopes](../web-framework/object-scopes.md) for more information.

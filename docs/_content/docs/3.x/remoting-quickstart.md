@@ -631,7 +631,7 @@ Invoking add will then show the result '4' in a new browser instance and the log
 
 Some introductory articles on .NET remoting can be found online at MSDN. Ingo Rammer is also a very good authority on .NET remoting, and the .NET Remoting FAQ (link below) which is maintained by Ingo is chock full of useful information.
 
-- [An Introduction to Microsoft .NET Remoting Framework](http://msdn.microsoft.com/library/default.asp?url=/library/en-us/dndotnet/html/introremoting.asp)
-- [Microsoft .NET Remoting: A Technical Overview](http://msdn.microsoft.com/library/default.asp?url=/library/en-us/dndotnet/html/hawkremoting.asp)
-- [Advanced .NET Remoting](http://www.apress.com/book/bookDisplay.html?bID=374) (authored by Ingo Rammer)
-- [.NET Remoting FAQ](http://www.thinktecture.com/resources/remotingfaq/default.html)
+- [An Introduction to Microsoft .NET Remoting Framework](https://web.archive.org/web/20050403173655/http://msdn.microsoft.com/library/en-us/dndotnet/html/introremoting.asp)
+- [Microsoft .NET Remoting: A Technical Overview](https://web.archive.org/web/20050507080751/http://msdn.microsoft.com/library/en-us/dndotnet/html/hawkremoting.asp)
+- [Advanced .NET Remoting](https://web.archive.org/web/20070716122135/http://www.apress.com/book/bookDisplay.html?bID=374) (authored by Ingo Rammer)
+- [.NET Remoting FAQ](https://web.archive.org/web/20060204102947/http://www.thinktecture.com/resources/remotingfaq/default.html)

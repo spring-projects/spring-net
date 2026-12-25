@@ -65,9 +65,7 @@ factory.AddObjectPostProcessor(pp);
 
 This explicit registration step is not convenient, and this is one of the reasons why the various `IApplicationContext` implementations are preferred above plain `IObjectFactory` implementations in the vast majority of Spring-backed applications, especially when using IObjectPostProcessors.
 
-:::note
-
-IObjectPostProcessors and AOP auto-proxying
+:::note[IObjectPostProcessors and AOP auto-proxying]
 
 Classes that implement the `IObjectPostProcessor` interface are special, and so they are treated differently by the container. All `IObjectPostProcessors` and their directly referenced object will be instantiated on startup, as part of the special startup phase of the IApplicationContext, then all those `IObjectPostProcessors` will be registered in a sorted fashion - and applied to all further objects. Since AOP auto-proxying is implemented as a `IObjectPostProcessor` itself, no `IObjectPostProcessors` or directly referenced objects are eligible for auto-proxying (and thus will not have aspects 'woven' into them). For any such object, you should see an info log message: “Object 'foo' is not eligible for getting processed by all `IObjectPostProcessors` (for example: not eligible for auto-proxying)”.
 
@@ -680,11 +678,9 @@ The `IFactoryObject` interface provides one method and two (read-only) propertie
 - `bool IsSingleton`: has to return `true` if this IFactoryObject returns singletons, `false` otherwise.
 - `Type ObjectType`: has to return either the object type returned by the `GetObject()` method or `null` if the type isn't known in advance.
 
-`IFactoryObject`
+The IFactoryObject concept and interface is used in a number of places within the Spring Framework. Some examples of its use is described in [Setting a reference using the members of other objects and classes.](dependencies.md#objects-advancedproperty-setting) for the `PropertyRetrievingFactoryObject` and `FieldRetrievingFactoryObject`. An additional use of creating an custom IFactoryObject implementation is to retrieve an object from an embedded resource file and use it to set another objects dependency. An example of this is provided [here](https://web.archive.org/web/20081012091658/http://jira.springframework.org/browse/SPRNET-133#action_19743).
 
-The IFactoryObject concept and interface is used in a number of places within the Spring Framework. Some examples of its use is described in [Setting a reference using the members of other objects and classes.](dependencies.md#objects-advancedproperty-setting) for the `PropertyRetrievingFactoryObject` and `FieldRetrievingFactoryObject`. An additional use of creating an custom IFactoryObject implementation is to retrieve an object from an embedded resource file and use it to set another objects dependency. An example of this is provided [here](http://jira.springframework.org/browse/SPRNET-133#action_19743).
-
-Finally, there is sometimes a need to ask a container for an actual `IFactoryObject` instance itself, not the object it produces. This may be achieved by prepending the object id with '`&`' (sans quotes) when calling the `GetObject` method of the `IObjectFactory` (including `IApplicationContext`). So for a given `IFactoryObject` with an id of '`myObject`', invoking `GetObject("myObject")` on the container will return the product of the `IFactoryObject`, but invoking `GetObject("&myObject")` will return the `IFactoryObject` instance itself.
+To ask a container for an actual `IFactoryObject` instance itself, not the object it produces, see [Obtaining an `IFactoryObject`, not its product](interacting-with-the-container.md#obtaining-an-ifactoryobject-not-its-product).
 
 ### IConfigurableFactoryObject
 

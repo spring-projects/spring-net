@@ -1,13 +1,11 @@
 ---
-title: "Container extension points"
+title: "Interacting with the container"
 description: "Get objects from an IObjectFactory, and tell a factory object from its product."
 ---
 
 <div id="objects-factory-extension"></div>
 
-The Spring container is essentially nothing more than an advanced factory capable of maintaining a registry of different
-
-objects and their dependencies. The `IObjectFactory` enables you to read object definitions and access them using the object factory. When using just the `IObjectFactory` you would create an instance of one and then read in some object definitions in the XML format as follows:
+The Spring container is essentially nothing more than an advanced factory capable of maintaining a registry of different objects and their dependencies. The `IObjectFactory` enables you to read object definitions and access them using the object factory. When using just the `IObjectFactory` you would create an instance of one and then read in some object definitions in the XML format as follows:
 
 ```csharp
 [C#]

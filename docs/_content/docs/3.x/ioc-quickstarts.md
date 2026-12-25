@@ -15,7 +15,7 @@ The source material for this simple demonstration of Spring.NET's IoC features i
 
 Fowler's article used the example of a search facility for movies to illustrate IoC and Dependency Injection (DI). The article described how a `MovieLister` object might receive a reference to an implementation of the `IMovieFinder` interface (using DI).
 
-The `IMovieFinder` returns a list of all movies and the `MovieLister` filters this list to return an array of `Movie`objects that match a specified directors name. This example demonstrates how the Spring.NET IoC container can be used to supply an appropriate `IMovieFinder` implementation to an arbitrary `MovieLister` instance.
+The `IMovieFinder` returns a list of all movies and the `MovieLister` filters this list to return an array of `Movie` objects that match a specified directors name. This example demonstrates how the Spring.NET IoC container can be used to supply an appropriate `IMovieFinder` implementation to an arbitrary `MovieLister` instance.
 
 The C# code listings for the MovieFinder application can be found in the `examples/Spring/Spring.Examples.MovieFinder` directory off the top level directory of the Spring.NET distribution.
 
@@ -215,7 +215,7 @@ This example application is quite simple, and admittedly it doesn't do a whole l
 
 ### Logging
 
-Often enough the first use of Spring.NET is also a first introduction to log4net. To kick start your understanding of log4net this section gives a quick overview. The authoritative place for information on log4net is the [log4net website](http://logging.apache.org/log4net/). Other good online tutorials are [Using log4net (OnDotNet article)](http://www.ondotnet.com/pub/a/dotnet/2003/06/16/log4net.html?page=1) and [Quick and Dirty Guide to Configuring Log4Net For Web Applications](http://haacked.com/archive/2005/03/07/2317.aspx). Spring.NET is using version 1.2.9 whereas most of the documentation out there is for version 1.2.0. There have been some changes between the two so always double check at the log4net web site for definitive information. Also note that we are investigating using a "commons" logging library so that Spring.NET will not be explicity tied to log4net but will be able to use other logging packages such as NLog and Microsoft enterprise logging application block.
+Often enough the first use of Spring.NET is also a first introduction to log4net. To kick start your understanding of log4net this section gives a quick overview. The authoritative place for information on log4net is the [log4net website](http://logging.apache.org/log4net/). Other good online tutorials are [Using log4net (OnDotNet article)](https://web.archive.org/web/20080502030529/http://www.ondotnet.com/pub/a/dotnet/2003/06/16/log4net.html?page=1) and [Quick and Dirty Guide to Configuring Log4Net For Web Applications](http://haacked.com/archive/2005/03/07/2317.aspx). Spring.NET is using version 1.2.9 whereas most of the documentation out there is for version 1.2.0. There have been some changes between the two so always double check at the log4net web site for definitive information. Also note that we are investigating using a "commons" logging library so that Spring.NET will not be explicity tied to log4net but will be able to use other logging packages such as NLog and Microsoft enterprise logging application block.
 
 The general usage pattern for log4net is to configure your loggers, (either in App/Web.config or a seperate file), initialize log4net in your main application, declare some loggers in code, and then log log log. (Sing along...) We are using App.config to configure the loggers. As such, we declare the log4net configuration section handler as shown below
 
@@ -246,7 +246,7 @@ The corresponding configuration section looks like this
 </log4net>
 ```
 
-The appender is the output sink - in this case the console. There are a large variety of output sinks such as files, databases, etc. Refer to the log4net [Config Examples](http://logging.apache.org/log4net/release/config-examples.html) for more information. Of interest as well is the PatternLayout which defines exactly the information and format of what gets logged. Usually this is the date, thread, logging level, logger name, and then finally the log message. Refer to [PatternLayout Documentation](http://logging.apache.org/log4net/release/sdk/log4net.Layout.PatternLayout.html) for information on how to customize.
+The appender is the output sink - in this case the console. There are a large variety of output sinks such as files, databases, etc. Refer to the log4net [Config Examples](https://web.archive.org/web/20100609222614/http://logging.apache.org/log4net/release/config-examples.html) for more information. Of interest as well is the PatternLayout which defines exactly the information and format of what gets logged. Usually this is the date, thread, logging level, logger name, and then finally the log message. Refer to [PatternLayout Documentation](https://web.archive.org/web/20100610075359/http://logging.apache.org/log4net/release/sdk/log4net.Layout.PatternLayout.html) for information on how to customize.
 
 The logging name is up to you to decide when you declare the logger in code. In the case of this example we used the convention of giving the logging name the name of the fully qualified class name.
 
@@ -381,7 +381,7 @@ The publisher then fires the event using normal .NET eventing semantics and the 
 
 ## Pooling example
 
-The idea is to build an executor backed by a pool of `QueuedExecutor`: this will show how Spring.NET provides some useful low-level/high-quality reusable threading and pooling abstractions. This executor will provide parallel executions (in our case `grep`-like file scans). *Note: This example is not in the 1.0.0 release to its use of classes in the Spring.Threading namespace scheduled for release in Spring 1.1. To access ths example please get the code from CVS [(instructions)](http://opensource.atlassian.com/confluence/spring/display/NET/Project+Structure) or from the download section of the Spring.NET website that contains an .zip with the full CVS tree.*
+The idea is to build an executor backed by a pool of `QueuedExecutor`: this will show how Spring.NET provides some useful low-level/high-quality reusable threading and pooling abstractions. This executor will provide parallel executions (in our case `grep`-like file scans). *Note: This example is not in the 1.0.0 release to its use of classes in the Spring.Threading namespace scheduled for release in Spring 1.1. To access ths example please get the code from CVS [(instructions)](https://web.archive.org/web/20090403191542/http://opensource.atlassian.com/confluence/spring/display/NET/Project+Structure) or from the download section of the Spring.NET website that contains an .zip with the full CVS tree.*
 
 Some information on `QueuedExecutor` is helpful to better understand the implementation and to possibly disagree with it. Keep in mind that the point is to show how to develop your own object-pool.
 
@@ -395,7 +395,7 @@ This executor will be used to implement a parallel recursive `grep`-like console
 
 ### Implementing `Spring.Pool.IPoolableObjectFactory`
 
-In order to use the `SimplePool` implementation, the first thing to do is to implement the `IPoolableObjectFactory` interface. This interface is intended to be implemented by objects that can create the type of objects that should be pooled. The `SimplePool` will call the lifecycle methods on `IPoolableObjectFactory` interface (`MakeObject, ActivateObject, ValidateObject, PassivateObject, and DestroyObject`) as appropriate when the pool is created, objects are borrowed and returned to the pool, and when the pool is destroyed.
+In order to use the `SimplePool` implementation, the first thing to do is to implement the `IPoolableObjectFactory` interface. This interface is intended to be implemented by objects that can create the type of objects that should be pooled. The `SimplePool` will call the lifecycle methods on `IPoolableObjectFactory` interface (`MakeObject`, `ActivateObject`, `ValidateObject`, `PassivateObject`, and `DestroyObject`) as appropriate when the pool is created, objects are borrowed and returned to the pool, and when the pool is destroyed.
 
 In our case, as already said, we want to to implement a pool of `QueuedExecutor`. Ok, here the declaration:
 

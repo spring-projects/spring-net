@@ -136,7 +136,7 @@ foreach (DictionaryEntry entry in speakerDictionary)
 
 The output is shown below
 
-```csharp
+```text
 ItalianSpeakerOne says; Ciao Mondo!
 EnglishSpeakerTwo says; Before: Void SayHello()
 Hello World!
@@ -260,7 +260,7 @@ IHelloWorldSpeaker speaker = dao.Save(new HelloWorldSpeaker());
 
 This produces the following output
 
-```csharp
+```text
 ItalianSpeakerOne says; Before: Void SayHello()
 Ciao Mondo!
 After:  Void SayHello()

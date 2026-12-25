@@ -330,7 +330,7 @@ public class ExampleFactoryMethodObject
 
 Arguments to the static factory method are supplied via `<constructor-arg/>` elements, exactly the same as if a constructor had actually been used. The type of the class being returned by the factory method does not have to be of the same type as the class which contains the static factory method, although in this example it is. An instance (non-static) factory method would be used in an essentially identical fashion (aside from the use of the `factory-object` attribute instead of the `type` attribute), so will not be detailed here.
 
-Note that Setter Injection and Constructor Injectionare not mutually exclusive. It is perfectly reasonable to use both for a single object definition, as can be seen in the following example:
+Note that Setter Injection and Constructor Injection are not mutually exclusive. It is perfectly reasonable to use both for a single object definition, as can be seen in the following example:
 
 ```xml
 <object id="exampleObject" type="Examples.MixedIocObject, ExamplesLibrary">
@@ -370,7 +370,7 @@ public class MixedIocObject
 
 ## Dependencies and configuration in detail {#object-factory-properties-detailed}
 
-As mentioned in the previous section, you can define object properties and constructor arguments as either references to other managed objects (collaborators), or as values defined inline. Spring's XML-based configuration meta data supports sub-element types within its `<property/>` and <`constructor-arg/>` elements for this purpose.
+As mentioned in the previous section, you can define object properties and constructor arguments as either references to other managed objects (collaborators), or as values defined inline. Spring's XML-based configuration meta data supports sub-element types within its `<property/>` and `<constructor-arg/>` elements for this purpose.
 
 ### Straight values (primitives, `strings`, and so on) {#objects-simple-values}
 
@@ -441,7 +441,7 @@ The above configuration will result in the string " \n\r\t". Note, that you don'
 
 ### References to other objects (collaborators) {#objects-ref-element}
 
-The `ref` element is the final element allowed inside a `<constructor-arg/> or <property/>` definition element. Here you set the value of the specified property to be a reference to another object (a collaborator) managed by the container. The referenced object is a dependency of the object whose property will be set, and it is initialized on demand as needed before the property is set. (If the collaborator is a singleton object it may be initialized already by the container.) All references are ultimately just a reference to another object. Scoping and validation depend on whether you specify the id/name of the object through the `object`, `local`, or `parent` attributes.
+The `ref` element is the final element allowed inside a `<constructor-arg/>` or `<property/>` definition element. Here you set the value of the specified property to be a reference to another object (a collaborator) managed by the container. The referenced object is a dependency of the object whose property will be set, and it is initialized on demand as needed before the property is set. (If the collaborator is a singleton object it may be initialized already by the container.) All references are ultimately just a reference to another object. Scoping and validation depend on whether you specify the id/name of the object through the `object`, `local`, or `parent` attributes.
 
 Specifying the target object through the `object` attribute of the `ref` tag is the most general form, and allows creation of a reference to any object in the same container or parent container, regardless of whether it is in the same XML file. The value of the `object` attribute may be the same as the `id` attribute of the target object, or as one of the values in the `name` attribute of the target object.
 
@@ -455,7 +455,7 @@ Specifying the target object by using the `local` attribute leverages the abilit
 <ref local="someObject"/>
 ```
 
-Specifying the target object through the `parent` attribute creates a reference to an object that is in a parent container of the current container. The value of the '`parent'` attribute may be the same as either the '`id'` attribute of the target object, or one of the values in the '`name'` attribute of the target object, and the target object must be in a parent container to the current one. You use this object reference variant mainly when you have a hierarchy of containers and you want to wrap an existing object in a parent container with some sort of proxy which will have the same name as the parent object.
+Specifying the target object through the `parent` attribute creates a reference to an object that is in a parent container of the current container. The value of the '`parent`' attribute may be the same as either the '`id`' attribute of the target object, or one of the values in the '`name`' attribute of the target object, and the target object must be in a parent container to the current one. You use this object reference variant mainly when you have a hierarchy of containers and you want to wrap an existing object in a parent container with some sort of proxy which will have the same name as the parent object.
 
 ```xml
 <!-- in the parent context -->
@@ -477,7 +477,7 @@ Specifying the target object through the `parent` attribute creates a reference 
 
 ### Inner objects {#objects-inline-object}
 
-An `<object/>` element inside the <`constructor-arg/> or <property/>` element defines so called inner object.
+An `<object/>` element inside the `<constructor-arg/>` or `<property/>` element defines so called inner object.
 
 ```xml
 <object id="outer" type="...">
@@ -880,9 +880,9 @@ You can use compound or nested property names when you set object properties. Pr
 As an example of some alternative ways to declare the property name, you can use SpEL's support for indexers to configure a Dictionary key value pair as an alternative to the nested `<dictionary>` element. More importantly, you can use the 'expression' element to refer to a Spring expression as the value of the property. Simple examples of this are shown below
 
 ```xml
-<property name=“minValue” expression=“int.MinValue” />
+<property name="minValue" expression="int.MinValue" />
 
-<property name=“weekFromToday” expression="DateTime.Today + 7"/>
+<property name="weekFromToday" expression="DateTime.Today + 7"/>
 ```
 
 Using SpEL's support for method evaluation, you can easily call static method on various helper classes in your XML configuraiton.
@@ -1027,7 +1027,7 @@ The `depends-on` attribute in the object definition can specify both an initiali
 
 By default, `IApplicationContext` implementations eagerly pre-instantiate all singleton objects as part of the initialization process. Generally this pre-instantiation is desirable, because errors in configuration or the surrounding environment are discovered immediately, as opposed to hours or even days later. When this behavior is not desirable, you can prevent pre-instantiation of a singleton object by marking the object definition as lazy-initialized. A lazy-initialized object tells the IoC container to create an object instance when it is first requested, rather than at startup.
 
-In XML, this behavior is controlled by the `'lazy-init'`attribute on the `<object/>` element; for example:
+In XML, this behavior is controlled by the `'lazy-init'` attribute on the `<object/>` element; for example:
 
 ```xml
 <object id="lazy" type="MyCompany.ExpensiveToCreateObject, MyApp" lazy-init="true"/>
@@ -1361,7 +1361,7 @@ Lookup method injection is the ability of the container to override methods on *
 
 :::note
 
-You can read more about the motivation for Method Injection in [this blog entry](http://blog.springframework.com/rod/?p=1).
+You can read more about the motivation for Method Injection in [this blog entry](https://web.archive.org/web/20060615100208/http://blog.springframework.com/rod/?p=1).
 
 :::
 
@@ -1461,9 +1461,9 @@ The object definition to deploy the original class and specify the method overri
 <object id="replacementComputeValue" type="Examples.ReplacementComputeValue, ExampleAssembly"/>
 ```
 
-You can use one or more contained `arg-type` elements within the `replaced-method` element to indicate the method signature of the method being overridden. The signature for the arguments is necessaryonly if the method is overloaded and multiple variants exist within the class. For convenience, the type string for an argument may be a substring of the fully qualified type name. For example, the following all match `System.String`.
+You can use one or more contained `arg-type` elements within the `replaced-method` element to indicate the method signature of the method being overridden. The signature for the arguments is necessary only if the method is overloaded and multiple variants exist within the class. For convenience, the type string for an argument may be a substring of the fully qualified type name. For example, the following all match `System.String`.
 
-```csharp
+```text
 System.String
 String
 Str

@@ -23,7 +23,7 @@ To communicate between th client and server a pair of queues will be used. Messa
 
 :::note
 
-You must create the queues mentioned previously using standard Windows Computer Management console to manage MSMQ. This [article](http://www.worldofasp.net/tut/MSMQ/Basic_Introduction_about_MSMQ_in_NET_Framework_98.aspx) covers the basics of creating the queus in the management console.
+You must create the queues mentioned previously using standard Windows Computer Management console to manage MSMQ. This [article](https://web.archive.org/web/20100611231110/http://www.worldofasp.net/tut/MSMQ/Basic_Introduction_about_MSMQ_in_NET_Framework_98.aspx) covers the basics of creating the queus in the management console.
 
 :::
 

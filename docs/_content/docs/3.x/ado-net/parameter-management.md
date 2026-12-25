@@ -60,4 +60,4 @@ The parameter prefix, i.e. '@' in Sql Server, is not required to be added to the
 
 ## Parameter names in SQL text
 
-While the use of `IDbParameters` or `IDbParametersBuilder` will remove the need for use to vendor specific parameter prefixes when creating a parameter collection, @User in Sql SqlSerer vs. :User in Oracle, you still need to specify the vendor specific parameter prefix in the SQL Text. Portable SQL in this regard is possible to implement, it is available as a feature in Spring Java. If you would like such a feature, please [raise an issue](http://jira.springsource.org/secure/CreateIssue!default.jspa?pid=10020).
+While the use of `IDbParameters` or `IDbParametersBuilder` will remove the need for use to vendor specific parameter prefixes when creating a parameter collection, @User in Sql SqlSerer vs. :User in Oracle, you still need to specify the vendor specific parameter prefix in the SQL Text. Portable SQL in this regard is possible to implement, it is available as a feature in Spring Java. If you would like such a feature, please raise an issue.

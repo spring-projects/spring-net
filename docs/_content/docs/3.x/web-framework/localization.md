@@ -13,7 +13,7 @@ Spring.Web supports several different approaches to localization within a web ap
 
 :::tip
 
-For introductory information covering ASP.NET globalization and localization, see [Globalization Architecture for ASP.NET](http://msdn.microsoft.com/asp.net/community/authors/mlb/default.aspx?pull=/library/en-us/dnaspp/html/aspnet-globalarchi.asp) and [Localization Practices for ASP.NET 2.0](http://www.theserverside.net/articles/showarticle.tss?id=LocalizationPractices) by Michele Leroux Bustamante.
+For introductory information covering ASP.NET globalization and localization, see [Globalization Architecture for ASP.NET](https://web.archive.org/web/20060617205527/http://msdn.microsoft.com/asp.net/community/authors/mlb/default.aspx?pull=/library/en-us/dnaspp/html/aspnet-globalarchi.asp) and [Localization Practices for ASP.NET 2.0](https://web.archive.org/web/20060423061940/http://www.theserverside.net/articles/showarticle.tss?id=LocalizationPractices) by Michele Leroux Bustamante.
 
 :::
 

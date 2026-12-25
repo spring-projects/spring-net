@@ -12,4 +12,4 @@ In early 2004, Martin Fowler asked the readers of his site: when talking about I
 Other references you may find useful are
 
 - Wikipedia Article - [Dependency Injection](http://en.wikipedia.org/wiki/Dependency_injection)
-- CodeProject article - [Dependency Injection for Loose Coupling](http://www.codeproject.com/cs/design/DependencyInjection.asp)
+- CodeProject article - [Dependency Injection for Loose Coupling](https://web.archive.org/web/20070423105339/http://www.codeproject.com/cs/design/DependencyInjection.asp)

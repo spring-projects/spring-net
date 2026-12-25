@@ -175,7 +175,7 @@ command.DoExecute();
 
 The result of executing the above snippet of code will look something like this...
 
-```csharp
+```text
 Intercepted call : about to invoke next item in chain...
 Service implementation...
 Intercepted call : returned
@@ -547,8 +547,6 @@ In case it is not immediately apparent, remember that advice is just a plain old
 Consider the case of throws advice that needs to report (fatal) exceptions to a first line support centre. The throws advice could declare a dependency on a reporting service via a .NET property, and the Spring.NET container could dependency inject the reporting service dependency into the throws advice when it is being created; the reporting dependency might be a simple Log4NET wrapper, or a Windows EventLog wrapper, or a custom reporting exception reporting service that sends detailed emails concerning the fatal exception.
 
 Also bear in mind the fact that Spring.NET's AOP implementation is quite independent of Spring.NET's IoC container. As you have seen, the various examples used in this have illustrated both programmatic and declarative AOP configuration (the latter being illustrated via Spring.NET's IoC XML configuration mechanism).
-
-### Using Attributes to define Pointcuts {#aop-quickstart-going-deeper-attribute-pointcuts}
 
 ## The Spring.NET AOP Cookbook {#aop-quickstart-cookbook}
 

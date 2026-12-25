@@ -21,7 +21,7 @@ Note: If you previously installed Spring .xsd files to your VS.NET installation 
 
 The names of the section handlers to register custom schemas has changed, from ConfigParsersSectionHandler to `NamespaceParsersSectionHandler`.
 
-The target namespaces have changed, the 'directory' named /schema/ has been removed. For example, the target schema changed from http://www.springframework.net/schema/tx to `http://www.springframework.net/tx.`
+The target namespaces have changed, the 'directory' named /schema/ has been removed. For example, the target schema changed from `http://www.springframework.net/schema/tx` to `http://www.springframework.net/tx`.
 
 A typical declaration to use custom schemas within your configuration file looks like this
 

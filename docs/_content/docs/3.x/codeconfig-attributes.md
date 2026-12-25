@@ -145,7 +145,7 @@ public class MyConfigurationClass
   public virtual AboutController AboutController()
   {
     return new AboutController();
-  }b
+  }
 }
 ```
 
@@ -157,7 +157,7 @@ The `[Import]` attribute allows you to identify one or more additional types tha
 
 #### Specifying Additional Types to Scan
 
-To support your specifying additional types to scan, the `[Import]` attribute accepts one or more comman-delimited Types to scan as well. To be candidates for scanning, the types listed in this array must also have the [`[Configuration]`](#attribute-reference) attribute applied to them. Note that no error is reported if these types lack the`[Configuration`] attribute, but without it they will not satisfy the scanner's requirements for Configuration candidates.
+To support your specifying additional types to scan, the `[Import]` attribute accepts one or more comman-delimited Types to scan as well. To be candidates for scanning, the types listed in this array must also have the [`[Configuration]`](#attribute-reference) attribute applied to them. Note that no error is reported if these types lack the `[Configuration]` attribute, but without it they will not satisfy the scanner's requirements for Configuration candidates.
 
 ```csharp
 [Configuration]
@@ -194,7 +194,7 @@ public class MyThirdConfiguration
 
 #### Chaining \[Import] Directives
 
-Types pointed to by one `[Import]` attribute may in turn have their own `[Import]` attributes pointing to yet more types to scan. Using this approach, its possible to specify perhaps only a single 'root' class from which to 'begin' the scan and leverage the `[Import]` attribute to 'chain' successive types into the scanning scope, transitively pointing from one [`[Configuration]`](#attribute-reference)-attributed type to the next as in the following example where `MyConfigurationClass` has an `[Import]` attribute pointing to the `MySecondConfiguration` class which in turn has an `[Import`] attribute pointing to the `MyThirdConfiguration` class.
+Types pointed to by one `[Import]` attribute may in turn have their own `[Import]` attributes pointing to yet more types to scan. Using this approach, its possible to specify perhaps only a single 'root' class from which to 'begin' the scan and leverage the `[Import]` attribute to 'chain' successive types into the scanning scope, transitively pointing from one [`[Configuration]`](#attribute-reference)-attributed type to the next as in the following example where `MyConfigurationClass` has an `[Import]` attribute pointing to the `MySecondConfiguration` class which in turn has an `[Import]` attribute pointing to the `MyThirdConfiguration` class.
 
 ```csharp
 [Configuration]
@@ -230,7 +230,7 @@ public class MyThirdConfiguration
 }
 ```
 
-Given this series of transitive or 'chained' `[Import]`attributes, the `CodeConfigApplicationContext` would only need to be told to scan the single `MyConfigurationClass` type in order to effectively scan and discover the [`[ObjectDef]`](#objectdef-attribute-reference) methods contained all three [`[Configuration]`](#attribute-reference) types. Using this approach, its possible to use a compositional approach to segregate [`[ObjectDef]`](#objectdef-attribute-reference) methods into multiple [`[Configuration]`](#attribute-reference) classes and then chain them together just as one might do with XML based configuration files for many of the other `IApplicationContext` implementations.
+Given this series of transitive or 'chained' `[Import]` attributes, the `CodeConfigApplicationContext` would only need to be told to scan the single `MyConfigurationClass` type in order to effectively scan and discover the [`[ObjectDef]`](#objectdef-attribute-reference) methods contained all three [`[Configuration]`](#attribute-reference) types. Using this approach, its possible to use a compositional approach to segregate [`[ObjectDef]`](#objectdef-attribute-reference) methods into multiple [`[Configuration]`](#attribute-reference) classes and then chain them together just as one might do with XML based configuration files for many of the other `IApplicationContext` implementations.
 
 ## \[ImportResource] Attribute {#importresource-attribute-reference}
 
@@ -299,7 +299,7 @@ The `[Lazy]` attribute allows you to specify that the object described by the [`
 
 #### Specifying Lazy Instantiation
 
-To specify Lazy Instantiation of any singleton object by the `CodeConfigApplicationContext`, apply the `[Lazy]` attribute to any [`[ObjectDef]`](#objectdef-attribute-reference)-attributed method as in the following example. Note that the default usage of the`[Lazy]` attribute sets Lazy = true and so `[Lazy]` and `[Lazy(true)]` are considered functionally equivalent. Also note that specification of lazy instantiation is only valid for Singleton-scoped objects; any attempt to apply the `[Lazy]` attribute to a non-singleton-scoped [`[ObjectDef]`](#objectdef-attribute-reference) method will result in an exception thrown by the underlying ApplicationContext.
+To specify Lazy Instantiation of any singleton object by the `CodeConfigApplicationContext`, apply the `[Lazy]` attribute to any [`[ObjectDef]`](#objectdef-attribute-reference)-attributed method as in the following example. Note that the default usage of the `[Lazy]` attribute sets Lazy = true and so `[Lazy]` and `[Lazy(true)]` are considered functionally equivalent. Also note that specification of lazy instantiation is only valid for Singleton-scoped objects; any attempt to apply the `[Lazy]` attribute to a non-singleton-scoped [`[ObjectDef]`](#objectdef-attribute-reference) method will result in an exception thrown by the underlying ApplicationContext.
 
 ```csharp
 [Configuration]

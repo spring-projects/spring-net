@@ -15,7 +15,7 @@ The Spring CodeConfig for .NET project includes three sample applications:
 
 ## Spring.IoCQuickStart.MovieFinder {#sample-moviefinder-codeconfig}
 
-The Spring.IoCQuickStart.MovieFinder sample application is the same fundamental code as provided in the sample app by the same name that is provided with [the main Spring.NET Framework download package](http://springframework.net/download.html). This section assumes you are already familiar with the sample application as provided in that download package. This version of this sample application has been modified to rely upon CodeConfig for its Object Definitions.
+The Spring.IoCQuickStart.MovieFinder sample application is the same fundamental code as provided in the sample app by the same name that is provided with [the main Spring.NET Framework download package](https://web.archive.org/web/20120617232656/http://springframework.net/download.html). This section assumes you are already familiar with the sample application as provided in that download package. This version of this sample application has been modified to rely upon CodeConfig for its Object Definitions.
 
 ### Modifying App.config
 
@@ -87,7 +87,7 @@ Using a combination of [`[Configuration]`](codeconfig-attributes.md#attribute-re
 
 ## Spring.MvcQuickStart {#sample-mvc-codeconfig}
 
-The Spring.MvcQuickStart sample application is the same fundamental code as provided in the sample app by the same name that is provided with [the main Spring.NET Framework download package](http://springframework.net/download.html). This section assumes you are already familiar with the sample application as provided in that download package. This version of this sample application has been modified to rely upon CodeConfig for its Object Definitions.
+The Spring.MvcQuickStart sample application is the same fundamental code as provided in the sample app by the same name that is provided with [the main Spring.NET Framework download package](https://web.archive.org/web/20120617232656/http://springframework.net/download.html). This section assumes you are already familiar with the sample application as provided in that download package. This version of this sample application has been modified to rely upon CodeConfig for its Object Definitions.
 
 ### Modifying Web.config
 
@@ -106,7 +106,7 @@ The first modification to the existing sample application involves changes to th
 </spring>
 ```
 
-The important changes here are the introducton of the`<parsers>` section (to register the `ContextNamespaceParser` required for CodeConfig) and the change of the `<resource>` element to point to the `CodeConfigBootstrap.xml` file instead of the `controllers.xml` file as before.
+The important changes here are the introducton of the `<parsers>` section (to register the `ContextNamespaceParser` required for CodeConfig) and the change of the `<resource>` element to point to the `CodeConfigBootstrap.xml` file instead of the `controllers.xml` file as before.
 
 In addition, the section name for the `<parsers>` element must be registered with the `<spring>` sectionGroup as shown here so that the element can be properly interpreted:
 

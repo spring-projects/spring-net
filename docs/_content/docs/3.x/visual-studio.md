@@ -93,7 +93,7 @@ As shown in the section [Using the container](ioc-container/container-overview.m
 </configuration>
 ```
 
-In this case VS.NET 2003 will still provide you with intellisense help but you will not be able to fully validate the document as the entire schema for App.config is not known. To be able to validate this document one would need to install the [.NET Configuration File schema](http://www.radsoftware.com.au/articles/intellisensewebconfig.aspx) and an additional schema that incorporates the `<spring>` and `<context>` section in addition to the `<objects>` would need to be created.
+In this case VS.NET 2003 will still provide you with intellisense help but you will not be able to fully validate the document as the entire schema for App.config is not known. To be able to validate this document one would need to install the [.NET Configuration File schema](https://web.archive.org/web/20080616033752/http://www.radsoftware.com.au/articles/intellisensewebconfig.aspx) and an additional schema that incorporates the `<spring>` and `<context>` section in addition to the `<objects>` would need to be created.
 
 Validating schema is a new feature in VS 2005 or later. It is validating all the time while you edit, you will see any errors that it finds in the Error List window.
 
@@ -101,7 +101,7 @@ Keep these trade offs in mind as you decide where to place the bulk of your conf
 
 ## Enhancing the XML Editing and Validation Experience using the Spring.NET Visual Studio 2010 Extension
 
-If you are using VS.NET 2010, you are encouraged to install the Spring.NET Visual Studio 2010 Extension. For more information and to download the latest version of this 100% free tool, visit [http://springframework.net/vsaddin/](http://springframework.net/vsaddin/).
+If you are using VS.NET 2010, you are encouraged to install the Spring.NET Visual Studio 2010 Extension. For more information and to download the latest version of this 100% free tool, visit [http://springframework.net/vsaddin/](https://web.archive.org/web/20120121092820/http://springframework.net/vsaddin/).
 
 The latest release of the Spring.NET Visual Studio 2010 Extension provides Intellisense<sup>tm</sup> support in VS.NET 2010 for the following areas of editing Spring XML configuration files:
 
@@ -119,11 +119,11 @@ A brief screencast demonstrating the use of this tool can be viewed here: [http:
 
 ## Solution Templates
 
-Solution templates for VS.NET 2008 are provided to get you up and running quickly with a Spring.NET based application or library. Four templates are provided and there are plans for more. All the templates aside from the web template have been created using [SolutionFactory VS.NET Add-in](http://solutionfactory.codeplex.com/). The source to creating the templates is not included in the distribution now, so please download the source from the [subversion repository](https://src.springframework.org/svn/spring-net/trunk) if you are interested in making modifications.
+Solution templates for VS.NET 2008 are provided to get you up and running quickly with a Spring.NET based application or library. Four templates are provided and there are plans for more. All the templates aside from the web template have been created using [SolutionFactory VS.NET Add-in](https://web.archive.org/web/20110609175436/http://solutionfactory.codeplex.com/). The source to creating the templates is not included in the distribution now, so please download the source from the [subversion repository](https://web.archive.org/web/20100706054946/https://src.springframework.org/svn/spring-net/trunk) if you are interested in making modifications.
 
 To install the templates
 
-1. Add the registry key `[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\.NETFramework\AssemblyFolders\MyAssemblies]` and set the value to be the directory `<spring.net-install-directory\bin\net\2.0`
+1. Add the registry key `[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\.NETFramework\AssemblyFolders\MyAssemblies]` and set the value to be the directory `<spring.net-install-directory>\bin\net\2.0`
 2. In the directory `<spring.net-install-directory>\dev-support\vs.net-2008` run the batch file `install-templates.bat`
 
 In VS.NET 2008 when you create a new project you will see the category Spring.NET and the four solution templates as shown below

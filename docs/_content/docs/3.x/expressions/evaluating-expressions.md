@@ -35,7 +35,7 @@ The value of 'evaluatedName' is 'Nikola Tesla' and that of 'evaluatedCity' is 'S
 ExpressionEvaluator.SetValue(tesla, "PlaceOfBirth.City", "Novi Sad");
 ```
 
-A much better way to evaluate expressions is to parse them once and then evaluate as many times as you want using`Expression`class. Unlike `ExpressionEvaluator`, which parses expression every time you invoke one of its methods, `Expression` class will cache the parsed expression for increased performance. The methods of this class are listed below:
+A much better way to evaluate expressions is to parse them once and then evaluate as many times as you want using `Expression` class. Unlike `ExpressionEvaluator`, which parses expression every time you invoke one of its methods, `Expression` class will cache the parsed expression for increased performance. The methods of this class are listed below:
 
 ```csharp
 public static IExpression Parse(string expression)

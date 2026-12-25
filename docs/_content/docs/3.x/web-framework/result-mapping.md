@@ -7,7 +7,7 @@ description: "Map the results of page actions to target pages in the configurati
 
 In many ASP.NET applications, no built-in way exists to externalize the flow of the application. The most common way of defining application flow is by hardcoding calls to the `Response.Redirect` and `Server.Transfer` methods within event handlers.
 
-This approach is problematic because any changes to the flow of an application necessitates code changes (with the attendant recompilation, testing, redeployment, and so on). A better way, which works in many MVC ( [Model-View-Controller](http://msdn.microsoft.com/library/default.asp?url=/library/en-us/dnpatterns/html/DesMVC.asp)) web frameworks, is to enable you to externalize the mapping of action results to target pages.
+This approach is problematic because any changes to the flow of an application necessitates code changes (with the attendant recompilation, testing, redeployment, and so on). A better way, which works in many MVC ( [Model-View-Controller](https://web.archive.org/web/20050209084059/http://msdn.microsoft.com/library/en-us/dnpatterns/html/DesMVC.asp)) web frameworks, is to enable you to externalize the mapping of action results to target pages.
 
 Spring.Web adds this functionality to ASP.NET by allowing you to define result mappings within the definition of a page, and to then simply use logical result names within event handlers to control application flow.
 
@@ -52,7 +52,7 @@ If your target page requires parameters, you can define them with the `Parameter
 
 :::note
 
-In Spring.NET 1.1.0 and earlier, the prefix indicated an object navigation expression in the `Parameters` dictionary property was the dollar sign, for example, `${UserInfo.FullName}.`This convention conflicted with the prefix used to perform property replacement, the dollar sign, as described in the section [PropertyPlaceholderConfigurer](../ioc-container/container-extension-points.md#objects-factory-placeholderconfigurer). As a workaround you can differentiate the prefix and suffix used in `PropertyPlaceholderConfigurer`, for example prefix = $${ and suffix = }. In Spring. NET 1.1.1, a new prefix character, the percent sign (i.e.`%{UserInfo.FullName}`.) can be used in the `Parameters` dictionary to avoid this conflict , so you can keep the familiar NAnt style PropertyPlaceholderConfigurer defaults.
+In Spring.NET 1.1.0 and earlier, the prefix indicated an object navigation expression in the `Parameters` dictionary property was the dollar sign, for example, `${UserInfo.FullName}`. This convention conflicted with the prefix used to perform property replacement, the dollar sign, as described in the section [PropertyPlaceholderConfigurer](../ioc-container/container-extension-points.md#objects-factory-placeholderconfigurer). As a workaround you can differentiate the prefix and suffix used in `PropertyPlaceholderConfigurer`, for example prefix = $${ and suffix = }. In Spring. NET 1.1.1, a new prefix character, the percent sign (i.e.`%{UserInfo.FullName}`.) can be used in the `Parameters` dictionary to avoid this conflict , so you can keep the familiar NAnt style PropertyPlaceholderConfigurer defaults.
 
 :::
 

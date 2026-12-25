@@ -139,7 +139,7 @@ The ReadLine prevents the console application from exiting. You can refer to the
 
 ### IIS Application Configuration {#iis-application}
 
-If you are deploying a .NET remoting application inside IIS there is a [sample project](http://forum.springframework.net/showthread.php?t=469) that demonstrates the necessary configuration using Spring.Web.
+If you are deploying a .NET remoting application inside IIS there is a [sample project](https://web.archive.org/web/20081221182406/http://forum.springframework.net/showthread.php?t=469) that demonstrates the necessary configuration using Spring.Web.
 
 Spring.Web ensures the application context is initialized, but if you don't use Spring.Web the idea is to start the initialization of the Spring IoC container inside the application start method defined in Global.asax, as shown below
 
@@ -278,4 +278,4 @@ Please install the XSD schemas into VS.NET as described in [Visual Studio.NET In
 
 ## Additional Resources {#remoting-additional}
 
-Two articles that describe the process of creating a standard SAO factory for returning CAO objects are [Implementing Broker with .NET Remoting Using Client-Activated Objects](http://msdn.microsoft.com/library/default.asp?url=/library/en-us/dnpatterns/html/ImpBrokerClient.asp) on MSDN and [Step by Step guide to CAO creation through SAO class factories](http://www.glacialcomponents.com/ArticleDetail/CAOGuide.aspx) on Glacial Components website.
+Two articles that describe the process of creating a standard SAO factory for returning CAO objects are [Implementing Broker with .NET Remoting Using Client-Activated Objects](https://web.archive.org/web/20051108194607/http://msdn.microsoft.com/library/en-us/dnpatterns/html/ImpBrokerClient.asp) on MSDN and [Step by Step guide to CAO creation through SAO class factories](https://web.archive.org/web/20081120181442/http://www.glacialcomponents.com/ArticleDetail/CAOGuide.aspx) on Glacial Components website.

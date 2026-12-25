@@ -386,4 +386,4 @@ Last but not least we have the tags in the `objects` schema. Examples of the var
 
 To setup VS.NET to provide intellisence while editing XML file for your custom XML schemas you will need to copy your XSD files to an appropriate VS.NET directory. Refer to the following chapter for details, [Visual Studio.NET Integration](visual-studio.md)
 
-For SharpDevelop, follow the directions on the "[Editing XML](http://community.sharpdevelop.net/blogs/mattward/articles/FeatureTourEditingXml.aspx)" product documentation.
+For SharpDevelop, follow the directions on the "[Editing XML](https://web.archive.org/web/20100626030639/http://community.sharpdevelop.net/blogs/mattward/articles/FeatureTourEditingXml.aspx)" product documentation.

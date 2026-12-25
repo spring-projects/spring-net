@@ -3,11 +3,7 @@ title: "The Spring.NET Framework"
 description: "The reference documentation of Spring.NET 3.x: the container, AOP, data access, the web, services and integration."
 ---
 
-Version 2.0.0. Last Updated January 11, 2013.
-
-By Mark Pollack, Rick Evans, Aleksandar Seovic, Bruno Baia, Erich Eichinger, Federico Spinazzi, Rob Harrop, Griffin Caprio, Ruben Bartelink, Choy Rim, Erez Mazor, Stephen Bohlen, The Spring Java Team.
-
-Copies of this document may be made for your own use and for distribution to others, provided that you do not charge any fee for such copies and further provided that each copy contains this Copyright Notice, whether distributed in print or electronically.
+This is the manual of Spring.NET 3.x. Its text was last revised for version 2.0, in January 2013. For Spring.NET 4.x, read the [4.x documentation](/docs/4.x/).
 
 ## Overview
 
@@ -129,3 +125,19 @@ This part of the reference documentation is for Java developers who would like a
 - [XML Schema-based configuration](xml-schema-configuration.md)
 - [Extensible XML authoring](extensible-xml.md)
 - [Spring.NET's `spring-objects.xsd`](spring-objects-xsd.md)
+
+## Copyright and authors {#copyright}
+
+By Mark Pollack, Rick Evans, Aleksandar Seovic, Bruno Baia, Erich Eichinger, Federico Spinazzi, Rob Harrop, Griffin Caprio, Ruben Bartelink, Choy Rim, Erez Mazor, Stephen Bohlen and the Spring Java Team.
+
+Copies of this document may be made for your own use and for distribution to others, provided that you do not charge any fee for such copies and further provided that each copy contains this Copyright Notice, whether distributed in print or electronically.
+
+The chapters carry this notice:
+
+> Copyright 2002-2010 the original author or authors.
+>
+> Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0)
+>
+> Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
+The pages were converted from the DocBook sources to Markdown. Links to sites that no longer exist go to copies in the Internet Archive.

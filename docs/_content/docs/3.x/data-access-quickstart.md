@@ -39,13 +39,13 @@ To get started running the 'unit test' you should configure the database connect
                 connectionString="Data Source=(local);Database=Northwind;User ID=springqa;Password=springqa;Trusted_Connection=False"/>
 
 
-  <! -- other definitions not shown
+  <!-- other definitions not shown
 
 
 </objects>
 ```
 
-You should change the value of the provider element to correspond to you database and the connection string as appropriate. Please refer to the documentation on the [DbProvider](db-provider.md) abstraction for details particular to your database configuration. You should also install the Northwind database, which is available for SqlServer 2005 from this [download location](http://www.microsoft.com/downloads/details.aspx?FamilyID=06616212-0356-46a0-8da2-eebc53a68034&DisplayLang=en). The minimal schema to support other database providers may be supported in the future.
+You should change the value of the provider element to correspond to you database and the connection string as appropriate. Please refer to the documentation on the [DbProvider](db-provider.md) abstraction for details particular to your database configuration. You should also install the Northwind database, which is available for SqlServer 2005 from this [download location](https://web.archive.org/web/20080501152226/http://www.microsoft.com/downloads/details.aspx?FamilyID=06616212-0356-46a0-8da2-eebc53a68034&DisplayLang=en). The minimal schema to support other database providers may be supported in the future.
 
 #### AdoTemplate Configuration
 

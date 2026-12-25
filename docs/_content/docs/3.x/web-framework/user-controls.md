@@ -17,7 +17,7 @@ Some standard controls are not easy to use with Spring's databinding support. Ex
 
 ## Calendar control
 
-A pop-up DHTML calendar control is provided. It is a slightly modified version of the [Dynarch.com DHTML Calendar](http://www.dynarch.com/projects/calendar) control written by Mihai Bazon.
+A pop-up DHTML calendar control is provided. It is a slightly modified version of the [Dynarch.com DHTML Calendar](https://web.archive.org/web/20080605031439/http://www.dynarch.com/projects/calendar) control written by Mihai Bazon.
 
 ## Panel control
 

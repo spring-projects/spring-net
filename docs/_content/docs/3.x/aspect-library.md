@@ -63,7 +63,7 @@ The first parameter is the cache name. The second string parameter is the cache 
 The configuration to enable the caching aspect is shown below
 
 ```xml
-<object" id="CacheAspect" type="Spring.Aspects.Cache.CacheAspect, Spring.Aop"/>
+<object id="CacheAspect" type="Spring.Aspects.Cache.CacheAspect, Spring.Aop"/>
 
 <object id="AspNetCache" type="Spring.Caching.AspNetCache, Spring.Web">
   <property name="SlidingExpiration" value="true"/>

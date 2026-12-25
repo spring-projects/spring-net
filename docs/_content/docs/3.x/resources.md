@@ -65,7 +65,7 @@ The resource implementations provided are
 - `InputStreamResource` a wrapper around a raw `System.IO.Stream` . Uri syntax is not supported.
 - `UriResource` accesses data from the standard System.Uri protocols such as http and https. In .NET 2.0 you can use this also for the ftp protocol. Standard Uri syntax is supported.
 
-Refer to the MSDN documentation for more information on [supported Uri scheme types](http://msdn.microsoft.com/library/default.asp?url=/library/en-us/cpref/html/frlrfsystemurimemberstopic.asp).
+Refer to the MSDN documentation for more information on [supported Uri scheme types](https://web.archive.org/web/20060207091541/http://msdn.microsoft.com/library/en-us/cpref/html/frlrfsystemurimemberstopic.asp).
 
 ### Registering custom IResource implementations
 

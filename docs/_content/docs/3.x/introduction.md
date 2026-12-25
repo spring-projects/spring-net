@@ -7,7 +7,7 @@ description: "An overview of Spring.NET: its modules, usage scenarios, quickstar
 
 ## Overview {#introduction-overview}
 
-Spring.NET is an application framework that provides comprehensive infrastructural support for developing enterprise .NET applications. It allows you to remove incidental complexity when using the base class libraries makes best practices, such as test driven development, easy practices. Spring.NET is created, supported and sustained by [SpringSource](http://www.springsource.com).
+Spring.NET is an application framework that provides comprehensive infrastructural support for developing enterprise .NET applications. It allows you to remove incidental complexity when using the base class libraries makes best practices, such as test driven development, easy practices. Spring.NET is created, supported and sustained by [SpringSource](https://web.archive.org/web/20110609064253/http://www.springsource.com/).
 
 The design of Spring.NET is based on the Java version of the Spring Framework, which has shown real-world benefits and is used in thousands of enterprise applications world wide. Spring .NET is not a quick port from the Java version, but rather a 'spiritual port' based on following proven architectural and design patterns in that are not tied to a particular platform. The breadth of functionality in Spring .NET spans application tiers which allows you to treat it as a ‘one stop shop’ but that is not required. Spring .NET is not an all-or-nothing solution. You can use the functionality in its modules independently. These [modules](#intro-modules) are described below.
 
@@ -55,7 +55,7 @@ Click on the module name for more information.
 
 [Spring.Testing.NUnit](testing.md) - Use this module to perform integration testing with NUnit.
 
-Spring.Testing.MSTest - Use this module to perform integration testing with MSTest
+[Spring.Testing.MSTest](testing.md) - Use this module to perform integration testing with MSTest
 
 [Spring.Scheduling.Quartz](scheduling.md) - Use this module to support interacting with the Quartz.NET job scheduler infrastructure.
 
@@ -104,22 +104,22 @@ There is a lot more to Spring.NET than just the Spring.NET project itself. Sprin
 Spring.NET CodeConfig
 
 - *Spring.NET CodeConfig* provides the ability to configure a Spring container using standard .NET code instead of or in addition to XML configuration.
-- See [`http://springframework.net/codeconfig/`](http://springframework.net/codeconfig/) for resources, downloads, and more information
+- See [`http://springframework.net/codeconfig/`](https://web.archive.org/web/20120901013858/http://springframework.net/codeconfig/) for resources, downloads, and more information
 
 Spring.NET REST Client
 
 - *Spring.NET REST Client* simplifies communication with HTTP servers, and enforces RESTful principles. It handles HTTP connections, leaving application code to provide URLs (with possible template variables) and extract results.
-- See [`http://springframework.net/rest/`](http://springframework.net/rest/) for resources, downloads, and more information
+- See [`http://springframework.net/rest/`](https://web.archive.org/web/20120825153320/http://springframework.net/rest/) for resources, downloads, and more information
 
 Spring.NET AMQP
 
 - *Spring.NET AMQP* supports the Spring programming model with AMQP, especially but not limited to RabbitMQ
-- See [`http://springframework.net/amqp/`](http://springframework.net/amqp/) for resources, downloads, and more information
+- See [`http://springframework.net/amqp/`](https://web.archive.org/web/20120901010307/http://springframework.net/amqp/) for resources, downloads, and more information
 
 Spring.NET Visual Studio Add-In
 
 - *Spring.NET Visual Studio Add-In* provides intellisense assistance in authoring Spring XML configuration files in VS.NET 2010
-- See [`http://springframework.net/vsaddin/`](http://springframework.net/vsaddin/) for resources, downloads, and more information
+- See [`http://springframework.net/vsaddin/`](https://web.archive.org/web/20120121092820/http://springframework.net/vsaddin/) for resources, downloads, and more information
 
 Adopters of Spring.NET are encouraged to explore these projects (and more!) that help to round out the comprehensive Spring.NET experience and provide additional capabilities beyond those of the core Spring.NET Framework to increase developer efficiency and effectiveness.
 
@@ -129,4 +129,4 @@ Spring.NET is licensed according to the terms of the Apache License, Version 2.0
 
 ## Support
 
-Training and support are available through [SpringSource](http://www.springsource.com) in addition to the mailing lists and forums you can find on the main [Spring.NET](http://www.springframework.net) website.
+Training and support are available through [SpringSource](https://web.archive.org/web/20110609064253/http://www.springsource.com/) in addition to the mailing lists and forums you can find on the main [Spring.NET](http://www.springframework.net) website.

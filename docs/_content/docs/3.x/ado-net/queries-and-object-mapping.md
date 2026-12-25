@@ -249,7 +249,7 @@ public interface IDbCommandCreator
 
 The created IDbCommand object is used when performing the QueryWithCommandCreator method.
 
-To process multiple result sets specify a list of named result set processors,( i.e. `IResultSetExtractor`, `IRowCallback`, or `IRowMapper).` This method is shown below
+To process multiple result sets specify a list of named result set processors,( i.e. `IResultSetExtractor`, `IRowCallback`, or `IRowMapper`). This method is shown below
 
 - `IDictionary QueryWithCommandCreator(IDbCommandCreator cc, IList namedResultSetProcessors)`
 

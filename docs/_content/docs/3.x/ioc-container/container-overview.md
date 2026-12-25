@@ -100,7 +100,7 @@ In the preceeding example, the service layer consists of the class `PetStoreServ
 
 ### Loading configuration meta data from non-default resource locations
 
-In the previous example the configuration resources are assumed to be located in the bin\Debug directory. You can use Spring's [`IResource`](http://www.springframework.net/doc-latest/api/net-2.0/html/Spring.Core~Spring.Core.IO.IResource.html) abstraction to load resources from other locations.
+In the previous example the configuration resources are assumed to be located in the bin\Debug directory. You can use Spring's [`IResource`](/docs/3.x/api/spring.core.io.iresource/) abstraction to load resources from other locations.
 
 The following example shows how to create an IoC container referring to resources located in the root directory of the filesystem an as an embedded assembly resource.
 
@@ -110,11 +110,11 @@ IApplicationContext context = new XmlApplicationContext(
                  "assembly://MyAssembly/MyDataAccess/data-access.xml");
 ```
 
-The above example uses Spring.NET's [`IResource`](http://www.springframework.net/doc-latest/api/net-2.0/html/Spring.Core~Spring.Core.IO.IResource.html) abstraction. The `IResource` interface provides a simple and uniform interface to a wide array of IO resources that can represent themselves as `System.IO.Stream`.
+The above example uses Spring.NET's [`IResource`](/docs/3.x/api/spring.core.io.iresource/) abstraction. The `IResource` interface provides a simple and uniform interface to a wide array of IO resources that can represent themselves as `System.IO.Stream`.
 
 :::note
 
-After you learn about Spring's IoC container, you may want to know more about Spring's [`IResource`](http://www.springframework.net/doc-latest/api/net-2.0/html/Spring.Core~Spring.Core.IO.IResource.html) abstraction to load meta data from other locations as desribed below and alsoin the chapter [Resources](../resources.md)
+After you learn about Spring's IoC container, you may want to know more about Spring's [`IResource`](/docs/3.x/api/spring.core.io.iresource/) abstraction to load meta data from other locations as desribed below and also in the chapter [Resources](../resources.md)
 
 :::
 
@@ -292,7 +292,7 @@ Naming object consistently makes your configuration easier to read and understan
 
 :::
 
-When using XML-based configuration meta data, you use the `'id'` and/or `'name'`attributes to specify the object identifier(s). The `'id'` attribute allows you to specify exactly one id, and because it is a real XML element ID attribute, the XML parser is able to do some extra validation when other elements reference the id. As such, it is the preferred way to specify an object id. However, the XML specification does limit the characters which are legal in XML IDs. This is usually not a constraint, but if you have a need to use one of these special XML characters, or want to introduce other aliases to the object, you can specify them in the `'name'` attribute , separated by a comma (`,`), semicolon (`;`), or whitespace.
+When using XML-based configuration meta data, you use the `'id'` and/or `'name'` attributes to specify the object identifier(s). The `'id'` attribute allows you to specify exactly one id, and because it is a real XML element ID attribute, the XML parser is able to do some extra validation when other elements reference the id. As such, it is the preferred way to specify an object id. However, the XML specification does limit the characters which are legal in XML IDs. This is usually not a constraint, but if you have a need to use one of these special XML characters, or want to introduce other aliases to the object, you can specify them in the `'name'` attribute , separated by a comma (`,`), semicolon (`;`), or whitespace.
 
 :::note
 

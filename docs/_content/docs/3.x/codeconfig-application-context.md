@@ -118,72 +118,13 @@ While the scanning process is very rapid (as compared to the overhead of parsing
 
 The list of scan methods and brief description is shown below
 
-**Description**
-
-<table>
-<tbody>
-<tr>
-<td>
-
-`ScanAllAssemblies()`
-
-</td>
-<td>
-
-Scans all assemblies, except those in the .NET BCL and Spring distribution
-
-</td>
-</tr>
-<tr>
-<td>
-
-`ScanWithTypeFilter(Predicate<Type> typePredicate)`
-
-</td>
-<td>
-
-Scans only those types that match the `typePredicate`
-
-</td>
-</tr>
-<tr>
-<td>
-
-`ScanWithAssemblyFilter(Predicate<Assembly> assemblyPredicate)`
-
-</td>
-<td>
-
-Scans only those assemblines that match the `assemblyPredicate`
-
-</td>
-</tr>
-<tr>
-<td>
-
-`Scan(Predicate<Assembly> assemblyPredicate, Predicate<Type> typePredicate)`
-
-</td>
-<td>
-
-Scans the AppDomain root path for assemblies that match the `assemblyPredicate` and types that match the `typePredicate`
-
-</td>
-</tr>
-<tr>
-<td>
-
-`Scan(AssemblyObjectDefinitionScanner scanner)`
-
-</td>
-<td>
-
-Performs the scan using the settings encapsulated in the provided `ObjectDefintionScanner`
-
-</td>
-</tr>
-</tbody>
-</table>
+| Method | Description |
+|---|---|
+| `ScanAllAssemblies()` | Scans all assemblies, except those in the .NET BCL and Spring distribution |
+| `ScanWithTypeFilter(Predicate<Type> typePredicate)` | Scans only those types that match the `typePredicate` |
+| `ScanWithAssemblyFilter(Predicate<Assembly> assemblyPredicate)` | Scans only those assemblines that match the `assemblyPredicate` |
+| `Scan(Predicate<Assembly> assemblyPredicate, Predicate<Type> typePredicate)` | Scans the AppDomain root path for assemblies that match the `assemblyPredicate` and types that match the `typePredicate` |
+| `Scan(AssemblyObjectDefinitionScanner scanner)` | Performs the scan using the settings encapsulated in the provided `ObjectDefintionScanner` |
 
 Other sections below provide a more detailed description and usage examples for the scan methods.
 
@@ -325,5 +266,5 @@ The following example shows the XML configuration ignoring all \[Repository] att
       <context:exclude-filter type="annotation" expression="Spring.Stereotype.RepositoryAttribute, Spring.Core"/>
    </context:component-scan>
 
-</beans>
+</objects>
 ```

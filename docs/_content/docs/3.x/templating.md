@@ -7,7 +7,7 @@ description: "Generate text with the NVelocity template engine, configured in th
 
 ## Introduction {#templating-introduction}
 
-The Spring Framework features integration classes for templating engine support. Spring 1.3 provides support for the [NVelocity](http://www.castleproject.org/others/nvelocity/index.html) templating engine.
+The Spring Framework features integration classes for templating engine support. Spring 1.3 provides support for the [NVelocity](https://web.archive.org/web/20100608121610/http://www.castleproject.org/others/nvelocity/index.html) templating engine.
 
 ## Dependencies {#templating-nvelocity-dependencies}
 

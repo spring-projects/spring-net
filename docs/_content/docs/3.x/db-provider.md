@@ -118,11 +118,11 @@ The class `DbProviderFactory` creates IDbProvider instances given a provider nam
 
 - `SQLite-1.0.65` - SQLite provider 1.0.66 for .NET Framework 2.0
 
-- `SQLite-1.0.72` - SQLite provider 1.0.72 for .NET Framework 2.0 from http://sqlite.phxsoftware.com/
+- `SQLite-1.0.72` - SQLite provider 1.0.72 for .NET Framework 2.0 from [http://sqlite.phxsoftware.com/](https://web.archive.org/web/20090215010014/http://sqlite.phxsoftware.com/)
 
-- `SQLite-1.0.80` - SQLite provider 1.0.80 for .NET Framework 2.0 SP2 and higher; from http://system.data.sqlite.org/. For the `System.Data.SQLite.Linq` assembly, .NET Framework 3.5 SP1 is required.
+- `SQLite-1.0.80` - SQLite provider 1.0.80 for .NET Framework 2.0 SP2 and higher; from [http://system.data.sqlite.org/](http://system.data.sqlite.org/). For the `System.Data.SQLite.Linq` assembly, .NET Framework 3.5 SP1 is required.
 
-- :::note
+  :::note
 
   The default parameter prefix used in SQLite is : and not @, please write your SQL accordingly or define a provider definition for SQLite.
 
@@ -321,7 +321,7 @@ Spring provides some convenient implementations of the IDbProvider interface tha
 
 :::note
 
-These provider implementations do not take into account usage with NHibernate. NHibernate scopes a SessionFactory, where second level caching is managed, to each connection. This [forum thread](http://forum.springframework.net/showthread.php?t=4462), contains an implementation of the class LocalDelegatingSessionFactoryObject that will create multiple SessionFactories for each database connection.
+These provider implementations do not take into account usage with NHibernate. NHibernate scopes a SessionFactory, where second level caching is managed, to each connection. This [forum thread](https://web.archive.org/web/20100206181840/http://forum.springframework.net/showthread.php?t=4462), contains an implementation of the class LocalDelegatingSessionFactoryObject that will create multiple SessionFactories for each database connection.
 
 :::
 
@@ -405,6 +405,6 @@ As seen above, MultidelegatingDbProvider works via a thread local storage mechan
 
 :::note
 
-This class is not recommended for usage with NHibernate. NHibernate usage typically involves caches that are scoped at the level of the SessionFactory. If you switch the database that hibernate is pointing to and do not also managed switching the cache, then the cache will end up with results from two different databases - which of course you don't want to have. The helper class contained in this [post](http://forum.springframework.net/showthread.php?p=11234#post11234) may help you if you when using NHibernate with multiple databases.
+This class is not recommended for usage with NHibernate. NHibernate usage typically involves caches that are scoped at the level of the SessionFactory. If you switch the database that hibernate is pointing to and do not also managed switching the cache, then the cache will end up with results from two different databases - which of course you don't want to have. The helper class contained in this [post](https://web.archive.org/web/20110310020247/http://forum.springframework.net/showthread.php?p=11234#post11234) may help you if you when using NHibernate with multiple databases.
 
 :::

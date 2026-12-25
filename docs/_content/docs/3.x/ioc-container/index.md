@@ -14,7 +14,7 @@ description: "How the Inversion of Control container creates, configures and con
 - [Type conversion](type-conversion.md): How the strings of the configuration become the types of your properties.
 - [Customizing the nature of an object](object-lifecycle.md): Run code when an object is created or destroyed, and let an object know its container.
 - [Object definition inheritance](object-definition-inheritance.md): Reuse the configuration of one object definition in others.
-- [Container extension points](interacting-with-the-container.md): Get objects from an IObjectFactory, and tell a factory object from its product.
+- [Interacting with the container](interacting-with-the-container.md): Get objects from an IObjectFactory, and tell a factory object from its product.
 - [Container extension points](container-extension-points.md): Extend the container with object post-processors, factory post-processors and factory objects.
 - [The `IApplicationContext`](application-context.md): What IApplicationContext adds to IObjectFactory.
 - [Configuration of IApplicationContext](application-context-configuration.md): Register parsers, resource handlers, type aliases and type converters in the application configuration file.

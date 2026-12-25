@@ -59,7 +59,7 @@ The NMS project from Apache addresses the lack of a common API across .NET messa
 
 Windows Communication Foundation (WCF) also supports message oriented middleware. Not surprisingly, a Microsoft Message Queuing (MSMQ) binding is provided as part of WCF. The WCF programming model is higher level than the traditional messaging APIs such as JMS and NMS since you are programing to a service interface and use metadata (either XML or attributes) to configure the messaging behavior. If you prefer to use this service-oriented, RPC style approach, then look to see if a vendor provides a WCF binding for your messaging provider. Note that even with the option of using WCF, many people prefer to sit 'closer to the metal' when using messaging middleware, to access specific features and functionality not available in WCF, or simply because they are more comfortable with that programming model.
 
-A WCF binding for Apache NMS is being developed as a separate project under the [Spring Extensions](http://www.springframework.org/extensions/faq) umbrella project. Stay tuned for details.
+A WCF binding for Apache NMS is being developed as a separate project under the [Spring Extensions](https://web.archive.org/web/20081019004103/http://www.springframework.org/extensions/faq) umbrella project. Stay tuned for details.
 
 ## Using Spring Messaging {#activemq-using}
 
@@ -93,7 +93,7 @@ To create a ActivfeMQ ConnectionFactory define can create an object definition a
 
 The standard API usage of NMS and other JMS inspired APIs involves creating many intermediate objects. To send a message the following 'API' walk is performed
 
-```csharp
+```text
 IConnectionFactory->IConnection->ISession->IMessageProducer->Send
 ```
 

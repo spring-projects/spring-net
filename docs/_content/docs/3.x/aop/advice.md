@@ -56,7 +56,7 @@ Note the call to the IMethodInvocation's `Proceed()` method. This proceeds down 
 
 A simpler advice type is a **before advice**. This does not need an `IMethodInvocation` object, since it will only be called before entering the method.
 
-The main advantage of a before advice is that there is no need to invoke the `Proceed()`method, and therefore no possibility of inadvertently failing to proceed down the interceptor chain.
+The main advantage of a before advice is that there is no need to invoke the `Proceed()` method, and therefore no possibility of inadvertently failing to proceed down the interceptor chain.
 
 The `IMethodBeforeAdvice` interface is shown below.
 
@@ -325,6 +325,6 @@ public class AuditableAdvisor : DefaultIntroductionAdvisor
 
 Other constructors let you explicitly specify the interfaces of the class that will be introduced. See the SDK documentation for more details.
 
-We can apply this advisor Programatically, using the `IAdvised.AddIntroduction(),` method, or (the recommended way) in XML configuration using the `IntroductionNames` property on `ProxyFactoryObject`, which will be discussed later.
+We can apply this advisor Programatically, using the `IAdvised.AddIntroduction()`, method, or (the recommended way) in XML configuration using the `IntroductionNames` property on `ProxyFactoryObject`, which will be discussed later.
 
 *Unlike the AOP implementation in the Spring Framework for Java, introduction advice in Spring.NET is not implemented as a specialized type of interception advice. The advantage of this approach is that introductions are not kept in the interceptor chain, which allows some significant performance optimizations. When a method is called that has no interceptors, a direct call is used instead of reflection regardless of whether the target method is on the target object itself or one of the introductions. This means that introduced methods perform the same as target object methods, which could be useful for adding introductions to fine grained objects. The disadvantage is that if the mixin functionality would benefit from having access to the calling stack, it is not available. Introductions with this functionality will be addressed in a future version of Spring.NET AOP.*

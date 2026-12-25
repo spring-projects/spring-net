@@ -105,13 +105,11 @@ public interface IDbCommandCallback<T>
 }
 ```
 
-Internally the `AdoTemplate` implementation delegates to implementations of `IDbCommandCallback` so that the 'lowest common denominator' API is used to have maximum portability. If you accidentally call `Execute<T>(ICommandCallback action)`and the command does not inherit from `DbCommand`, an `InvalidDataAccessApiUsageException` will be thrown.
+Internally the `AdoTemplate` implementation delegates to implementations of `IDbCommandCallback` so that the 'lowest common denominator' API is used to have maximum portability. If you accidentally call `Execute<T>(ICommandCallback action)` and the command does not inherit from `DbCommand`, an `InvalidDataAccessApiUsageException` will be thrown.
 
 Depending on how portable you would like your code to be, you can choose among the two callback styles. The one based on `DbCommand` has the advantage of access to the more user friendly `DbParameter` class as compared to `IDbParameter` obtained from `IDbCommand`.
 
 ## Execute Callback in .NET 1.1 {#ado-execute-callback-net11}
-
-\>
 
 AdoTemplate differs from its .NET 2.0 generic counterpart in that it exposes the interface `IDbCommand` in its 'Execute' callback methods and delegate as compared to the abstract base class `DbProvider`. Also, since anonymous delegates are not available in .NET 1.1, the typical usage pattern requires you to create a explicitly delegate and/or class that implements the `ICommandCallback` interface. Example code to query In .NET 1.1 the 'Northwind' database is done to determine the number of customers who have a particular postal code is shown below.
 
@@ -243,7 +241,7 @@ In turn each method typically has four overloads, one with no parameters and thr
 
 The CallbackInterfaceOrDelegate is one of the three types listed previously. The parameters setting arguments are of the form
 
-- `MethodName( ... string parameterName, Enum dbType, int size, object parameterValue`)
+- `MethodName( ... string parameterName, Enum dbType, int size, object parameterValue)`
 - `MethodName( ... IDbParameters parameters)`
 - `MethodName( ... ICommandSetter commandSetter)`
 

@@ -150,4 +150,4 @@ Now we've set up two triggers, one running every 50 seconds with a starting dela
 </object>
 ```
 
-More properties are available for the `SchedulerFactoryObjecct` for you to set, such as the calendars used by the job details, properties to customize Quartz with, etc. Have a look at the [SchedulerFactoryObject SDK docs](http://static.springframework.org/spring/docs/2.5.x/api/org/springframework/scheduling/quartz/SchedulerFactoryBean.html) for more information.
+More properties are available for the `SchedulerFactoryObjecct` for you to set, such as the calendars used by the job details, properties to customize Quartz with, etc. Have a look at the [SchedulerFactoryObject SDK docs](https://web.archive.org/web/20090417023137/http://static.springframework.org/spring/docs/2.5.x/api/org/springframework/scheduling/quartz/SchedulerFactoryBean.html) for more information.

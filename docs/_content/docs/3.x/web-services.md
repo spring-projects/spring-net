@@ -195,8 +195,6 @@ One can also export only certain interfaces that a service class implements by s
 
 :::caution[Distributed Objects Warning]
 
-Distributed Objects Warning
-
 Just because you *can* export any object as a web service, doesn't mean that you *should*. Distributed computing principles still apply and you need to make sure that your services are not chatty and that arguments and return values are Serializable.
 
 You still need to exercise common sense when deciding whether to use web services (or remoting in general) at all, or if local service objects are all you need.
@@ -327,4 +325,4 @@ The `WebServiceProxyFactory` also implements the interface, `Spring.Objects.Fact
 </object>
 ```
 
-For an example of how using SOAP headers for authentication using the WebServiceExporter and WebServiceProxyFactory, refer to this [solution](http://opensource.atlassian.com/confluence/spring/download/attachments/708/Spring.Examples.SoapHeader.rar?version=1) on our wiki.
+For an example of how using SOAP headers for authentication using the WebServiceExporter and WebServiceProxyFactory, refer to this solution on our wiki.

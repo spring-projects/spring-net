@@ -118,7 +118,7 @@ The '`DeriveParameters`' method saves you the trouble of having to declare each 
 
 :::note
 
-If you would like to have the return value of the stored procedure included in the returned dictionary, pass in `true` as a method parameter to `DeriveParameters`().
+If you would like to have the return value of the stored procedure included in the returned dictionary, pass in `true` as a method parameter to `DeriveParameters()`.
 
 :::
 

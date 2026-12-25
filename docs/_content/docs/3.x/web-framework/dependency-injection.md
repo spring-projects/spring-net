@@ -86,7 +86,7 @@ You can see this example in action in the Web Quick Start.
 
 ## Injecting dependencies into HTTP handlers and handler factories {#web-di-handler}
 
-Performing dependency injection on instances of `IHttpHandlers` and `IHttpHandlerFactory` allows for a fully Spring-managed `<httpHandlers>` configuration section. To perform dependency injection onan `IHttpHandler` or `IHttpHandlerFactory,` register Spring's `MappingHandlerFactory` with a specific path or wildcard string (that is, \*.aspx) using the standard configuration of an `<httpHandler>` in web.config. For example:
+Performing dependency injection on instances of `IHttpHandlers` and `IHttpHandlerFactory` allows for a fully Spring-managed `<httpHandlers>` configuration section. To perform dependency injection on an `IHttpHandler` or `IHttpHandlerFactory,` register Spring's `MappingHandlerFactory` with a specific path or wildcard string (that is, \*.aspx) using the standard configuration of an `<httpHandler>` in web.config. For example:
 
 ```xml
 <system.web>
