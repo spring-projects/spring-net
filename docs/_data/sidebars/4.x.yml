@@ -1,0 +1,26 @@
+# Sidebar of the 4.x documentation. A new page is added here by hand.
+- { label: Overview, link: /docs/4.x/ }
+- label: Start
+  items:
+    - /docs/4.x/start/what-is-spring-net/
+    - /docs/4.x/start/when-to-use/
+    - /docs/4.x/start/quick-start/
+    - /docs/4.x/start/concepts/
+    - /docs/4.x/start/packages/
+    - /docs/4.x/start/code-or-xml/
+    - /docs/4.x/start/java-developers/
+- label: Upgrade
+  items:
+    - /docs/4.x/upgrade/
+    - /docs/4.x/upgrade/3-to-4/
+    - /docs/4.x/upgrade/removed-packages/
+    - /docs/4.x/upgrade/binding-redirects/
+    - /docs/4.x/upgrade/logging/
+    - /docs/4.x/upgrade/to-modern-dotnet/
+    - /docs/4.x/upgrade/what-differs/
+    - /docs/4.x/upgrade/web-applications/
+    - /docs/4.x/upgrade/async/
+    - /docs/4.x/upgrade/quartz-3-to-4/
+    - /docs/4.x/upgrade/tests/
+    - /docs/4.x/upgrade/2-and-older/
+- { label: API reference, link: /docs/4.x/api/ }

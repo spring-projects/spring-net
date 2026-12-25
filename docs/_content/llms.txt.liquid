@@ -1,0 +1,17 @@
+---
+title: Spring.NET
+permalink: /llms.txt
+layout: none
+---
+# Spring.NET
+
+> Spring.NET is a community-maintained port of the ideas of the Java Spring Framework to .NET: dependency injection, aspects, transactions, ADO.NET and NHibernate support, messaging, scheduling and test support, for modern .NET and .NET Framework 4.7.2.
+
+Use the 4.x pages. The 3.x manual is an archive: it describes features that version 4 removed (.NET Remoting, WCF, Enterprise Services, TIBCO EMS, ASP.NET AJAX, NVelocity) and code of the .NET 2.0 to 4.0 era. Read it only for applications that still run on 3.x.
+
+## Documentation of 4.x
+{% for p in collections.all %}{% if p.url contains "/docs/4.x/" %}
+- [{{ p.data.title }}](https://springframework.net{{ p.url | replace: "index.html", "index.html.md" }}): {{ p.data.description }}{% endif %}{% endfor %}
+
+## Optional
+- [3.x manual, archived](https://springframework.net/docs/3.x/index.html.md): the documentation of the previous version

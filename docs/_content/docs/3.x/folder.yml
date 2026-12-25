@@ -1,0 +1,3 @@
+# The samples contain {{ }} and {% %} of other languages.
+liquid: false
+sidebar: "3.x"

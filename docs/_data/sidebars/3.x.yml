@@ -1,0 +1,179 @@
+# Sidebar of the 3.x manual, in the order of doc/reference/src/index.xml.
+- { label: Contents, link: /docs/3.x/ }
+- label: "Overview"
+  collapsed: true
+  items:
+    - /docs/3.x/preface/
+    - /docs/3.x/introduction/
+    - /docs/3.x/background/
+    - /docs/3.x/migrating-from-1.1-m2/
+- label: "Core Technologies"
+  collapsed: true
+  items:
+    - label: "The IoC container"
+      link: /docs/3.x/ioc-container/
+      collapsed: true
+      items:
+        - /docs/3.x/ioc-container/introduction/
+        - /docs/3.x/ioc-container/container-overview/
+        - /docs/3.x/ioc-container/dependencies/
+        - /docs/3.x/ioc-container/object-scopes/
+        - /docs/3.x/ioc-container/type-conversion/
+        - /docs/3.x/ioc-container/object-lifecycle/
+        - /docs/3.x/ioc-container/object-definition-inheritance/
+        - /docs/3.x/ioc-container/interacting-with-the-container/
+        - /docs/3.x/ioc-container/container-extension-points/
+        - /docs/3.x/ioc-container/application-context/
+        - /docs/3.x/ioc-container/application-context-configuration/
+        - /docs/3.x/ioc-container/application-context-features/
+        - /docs/3.x/ioc-container/application-context-customization/
+        - /docs/3.x/ioc-container/configuration-without-xml/
+        - /docs/3.x/ioc-container/service-locator/
+        - /docs/3.x/ioc-container/stereotype-attributes/
+    - /docs/3.x/object-wrapper-and-type-conversion/
+    - /docs/3.x/resources/
+    - /docs/3.x/threading/
+    - /docs/3.x/object-pooling/
+    - /docs/3.x/path-matching/
+    - label: "Expression Evaluation"
+      link: /docs/3.x/expressions/
+      collapsed: true
+      items:
+        - /docs/3.x/expressions/introduction/
+        - /docs/3.x/expressions/evaluating-expressions/
+        - /docs/3.x/expressions/language-reference/
+        - /docs/3.x/expressions/example-classes/
+    - /docs/3.x/validation/
+    - label: "Aspect Oriented Programming with Spring.NET"
+      link: /docs/3.x/aop/
+      collapsed: true
+      items:
+        - /docs/3.x/aop/introduction/
+        - /docs/3.x/aop/pointcuts/
+        - /docs/3.x/aop/advice/
+        - /docs/3.x/aop/advisors/
+        - /docs/3.x/aop/proxy-factory-object/
+        - /docs/3.x/aop/proxying-mechanisms/
+        - /docs/3.x/aop/proxy-factory/
+        - /docs/3.x/aop/advised-objects/
+        - /docs/3.x/aop/autoproxying/
+        - /docs/3.x/aop/aop-namespace/
+        - /docs/3.x/aop/target-sources/
+        - /docs/3.x/aop/custom-advice-types/
+        - /docs/3.x/aop/further-reading/
+    - /docs/3.x/aspect-library/
+    - /docs/3.x/logging/
+    - /docs/3.x/testing/
+- label: "Middle Tier Data Access"
+  collapsed: true
+  items:
+    - label: "Transaction management"
+      link: /docs/3.x/transactions/
+      collapsed: true
+      items:
+        - /docs/3.x/transactions/introduction/
+        - /docs/3.x/transactions/motivations/
+        - /docs/3.x/transactions/key-abstractions/
+        - /docs/3.x/transactions/resource-synchronization/
+        - /docs/3.x/transactions/declarative-transactions/
+        - /docs/3.x/transactions/programmatic-transactions/
+        - /docs/3.x/transactions/choosing-a-style/
+        - /docs/3.x/transactions/transaction-status/
+    - /docs/3.x/dao-support/
+    - /docs/3.x/db-provider/
+    - label: "Data access using ADO.NET"
+      link: /docs/3.x/ado-net/
+      collapsed: true
+      items:
+        - /docs/3.x/ado-net/introduction/
+        - /docs/3.x/ado-net/motivations/
+        - /docs/3.x/ado-net/provider-abstraction/
+        - /docs/3.x/ado-net/namespaces/
+        - /docs/3.x/ado-net/approaches/
+        - /docs/3.x/ado-net/ado-template/
+        - /docs/3.x/ado-net/transaction-management/
+        - /docs/3.x/ado-net/exception-translation/
+        - /docs/3.x/ado-net/parameter-management/
+        - /docs/3.x/ado-net/custom-data-readers/
+        - /docs/3.x/ado-net/basic-operations/
+        - /docs/3.x/ado-net/queries-and-object-mapping/
+        - /docs/3.x/ado-net/datatable-and-dataset/
+        - /docs/3.x/ado-net/table-adapters/
+        - /docs/3.x/ado-net/database-operations-as-objects/
+    - /docs/3.x/orm/
+- label: "The Web"
+  collapsed: true
+  items:
+    - label: "Spring.NET Web Framework"
+      link: /docs/3.x/web-framework/
+      collapsed: true
+      items:
+        - /docs/3.x/web-framework/introduction/
+        - /docs/3.x/web-framework/comparison-with-aspnet/
+        - /docs/3.x/web-framework/context-loading/
+        - /docs/3.x/web-framework/dependency-injection/
+        - /docs/3.x/web-framework/object-scopes/
+        - /docs/3.x/web-framework/master-pages/
+        - /docs/3.x/web-framework/data-binding/
+        - /docs/3.x/web-framework/localization/
+        - /docs/3.x/web-framework/result-mapping/
+        - /docs/3.x/web-framework/client-side-scripting/
+        - /docs/3.x/web-framework/user-controls/
+    - /docs/3.x/aspnet-ajax/
+    - /docs/3.x/aspnet-mvc-2/
+    - /docs/3.x/aspnet-mvc-3/
+- label: "Services"
+  collapsed: true
+  items:
+    - /docs/3.x/portable-service-abstractions/
+    - /docs/3.x/remoting/
+    - /docs/3.x/enterprise-services/
+    - /docs/3.x/web-services/
+    - /docs/3.x/wcf/
+- label: "Integration"
+  collapsed: true
+  items:
+    - /docs/3.x/messaging-activemq/
+    - /docs/3.x/messaging-tibco-ems/
+    - /docs/3.x/messaging-msmq/
+    - /docs/3.x/scheduling/
+    - /docs/3.x/templating/
+- label: "Code-Based Configuration"
+  collapsed: true
+  items:
+    - /docs/3.x/codeconfig-introduction/
+    - /docs/3.x/codeconfig-application-context/
+    - /docs/3.x/codeconfig-attributes/
+    - /docs/3.x/codeconfig-samples/
+- label: "VS.NET Integration"
+  collapsed: true
+  items:
+    - /docs/3.x/visual-studio/
+- label: "Quickstart applications"
+  collapsed: true
+  items:
+    - /docs/3.x/ioc-quickstarts/
+    - /docs/3.x/aop-quickstart/
+    - /docs/3.x/remoting-quickstart/
+    - /docs/3.x/web-quickstarts/
+    - /docs/3.x/springair/
+    - /docs/3.x/data-access-quickstart/
+    - /docs/3.x/transactions-quickstart/
+    - /docs/3.x/nhibernate-quickstart/
+    - /docs/3.x/quartz-quickstart/
+    - /docs/3.x/activemq-quickstart/
+    - /docs/3.x/tibco-ems-quickstart/
+    - /docs/3.x/msmq-quickstart/
+    - /docs/3.x/wcf-quickstart/
+- label: "Spring.NET for Java developers"
+  collapsed: true
+  items:
+    - /docs/3.x/for-java-developers/
+- label: "Appendices"
+  collapsed: true
+  items:
+    - /docs/3.x/classic-spring/
+    - /docs/3.x/xml-schema-configuration/
+    - /docs/3.x/extensible-xml/
+    - /docs/3.x/spring-objects-xsd/
+- { label: API reference, link: /docs/3.x/api/ }

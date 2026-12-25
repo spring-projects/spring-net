@@ -1,0 +1,44 @@
+title: Spring.NET
+description: Spring.NET is an open-source application framework for .NET Framework and modern .NET.
+# The logo of the present website, as it is. logo-dark.svg is the same file with ".net" in white instead of black.
+logo: /assets/logo.svg
+logo_dark: /assets/logo-dark.svg
+icon: /assets/favicon.ico
+strip: /assets/extra-1.svg
+repo: https://github.com/spring-projects/spring-net
+nav:
+  - { label: Quick start, link: /docs/4.x/start/quick-start/ }
+  - { label: Docs, link: /docs/4.x/ }
+  - { label: API, link: /docs/4.x/api/ }
+  - { label: Releases, link: "https://github.com/spring-projects/spring-net/releases" }
+  - { label: Discussions, link: "https://github.com/spring-projects/spring-net/discussions" }
+footer:
+  # PLACEHOLDER, for the maintainer to approve. The trademark sentence is the wording of https://spring.io/trademarks, section 6.
+  label: Spring.NET is maintained by its community. It is not an official Spring project site. Spring is a trademark of Broadcom Inc. and/or its subsidiaries.
+  items:
+    - { label: License, link: "https://github.com/spring-projects/spring-net/blob/main/license.txt" }
+    - { label: NuGet, link: "https://www.nuget.org/profiles/spring-net" }
+    - { label: Issues, link: "https://github.com/spring-projects/spring-net/issues" }
+stylesheets: [/assets/site.css]
+# The colours of the present website (website/src/styles/_variable.scss). Links are its #086dc3; its greens are for areas
+# and buttons (site.css), because #6db33f as text on white has a contrast of only 2.57 to 1.
+variables:
+  accent: "light-dark(#086dc3, #6cb8f7)"
+  on-accent: "light-dark(#ffffff, #0b1a26)"
+  background: "light-dark(#ffffff, #151a1a)"
+  surface: "light-dark(#f4f8f8, #1e2525)"
+  text: "light-dark(#111111, #e8eeee)"
+  muted: "light-dark(#4f5c5c, #a7b5b5)"
+  border: "light-dark(#d9e9e9, #313c3c)"
+  control: "light-dark(#738383, #748585)"
+  focus: "light-dark(#086dc3, #6cb8f7)"
+  note: "light-dark(#086dc3, #6cb8f7)"
+  tip: "light-dark(#36701a, #80ea6e)"
+  caution: "light-dark(#855000, #f0b95c)"
+  danger: "light-dark(#b3261e, #ff9d94)"
+  font: '"Open Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'
+  font-heading: '"Metropolis", "Open Sans", system-ui, sans-serif'
+  radius: 6px
+  content-width: 48rem
+  sidebar-width: 18rem
+  header-height: 4.25rem

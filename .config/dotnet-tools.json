@@ -7,6 +7,12 @@
       "commands": [
         "fallout"
       ]
+    },
+    "douze": {
+      "version": "0.6.1",
+      "commands": [
+        "douze"
+      ]
     }
   }
 }

@@ -1,0 +1,63 @@
+site:
+  theme: docs
+  output: _site
+  url: https://springframework.net
+
+vars:
+  version: "*"
+
+markdown:
+  mermaid: true
+
+steps:
+  site-data:       { inputs: "_data/**/*.{yml,yaml,json}", uses: data, with: { scope: site } }
+  folder-data:     { inputs: "_content/**/*.yml", uses: data, with: { scope: folder, root: _content } }
+  pages:
+    inputs: ["_content/**", "!_content/docs/*/**", "_content/docs/{{ vars.version }}/**", "!_content/**/*.yml"]
+    needs: [site-data, folder-data]
+    uses: frontmatter
+
+  # API references. The last api-pages step owns the `api:` links, so 4.x comes last.
+  api-3:           { inputs: "_api/3.x/*.{dll,xml,pdb}", uses: dotnet-api, with: { as: api3, url: /docs/3.x/api/ } }
+  api-pages-3:     { needs: api-3, uses: api-pages, with: { data: api3, title: Spring.NET 3.x API, layout: api/doc.html, stylesheet: false } }
+  api-4:           { inputs: "_api/4.x/*.{dll,xml,pdb}", uses: dotnet-api, with: { as: api4, url: /docs/4.x/api/ } }
+  api-pages-4:     { needs: [api-4, api-pages-3], uses: api-pages, with: { data: api4, title: Spring.NET 4.x API, layout: api/doc.html, stylesheet: /assets/api.css } }
+
+  permalink:       { needs: pages, uses: permalink, with: { root: _content } }
+  versions:        { needs: [permalink, api-pages-3, api-pages-4], uses: versions }
+  collections:     { needs: permalink, uses: collect }
+  paginate:        { needs: [permalink, collections, versions], uses: paginate }
+
+  render:          { needs: [paginate, api-pages-3, api-pages-4], uses: liquid }
+  check-markdown:  { needs: render, uses: check-markdown }
+  # A Markdown copy of each page beside its HTML, for AI tools. The first lines say which version it is about.
+  twins:
+    needs: check-markdown
+    uses: fork
+    match: "docs/**/*.md"
+    with:
+      permalink: "{{ url | replace: 'index.html', 'index.html.md' }}"
+      content: "# {{ title }}\n\n> {% if url contains '/3.x/' %}Spring.NET 3.x, the archived manual. Version 4 removed or changed parts of what is described here. Current documentation: https://springframework.net/docs/4.x/{% else %}Spring.NET 4.x, the current documentation.{% endif %}\n\n{{ content }}"
+      data: { markdown: false }
+  markdown:        { needs: twins, uses: markdown }
+  check-code:      { needs: markdown, uses: check-code, match: "docs/4.x/**/*.html" }
+  headings:        { needs: check-code, uses: headings, with: { anchors: true } }
+  highlight:       { needs: headings, uses: highlight, with: { themes: [github-light, github-dark], stylesheet: assets/code.css, aliases: { "C#": csharp } } }
+
+  theme-nav-html:  { inputs: _includes/theme/theme_nav.json, needs: [site-data, collections], uses: liquid, with: { encode: html } }
+  theme-nav:       { needs: theme-nav-html, uses: data, match: "**/theme_nav.json", with: { scope: site, root: _includes/theme } }
+  layout:          { needs: [highlight, theme-nav], uses: layout }
+
+  links:           { needs: layout, uses: links }
+  redirects:       { needs: layout, uses: redirects, with: { data: _data/redirects.yml } }
+  theme-nav-check: { inputs: _includes/theme/theme_nav.html, needs: [site-data, collections], uses: liquid }
+  theme-nav-links: { needs: theme-nav-check, uses: links }
+  check-links:     { needs: [links, theme-nav-links, redirects], uses: check-links, enabled: "vars.version == '*'" }
+  search:
+    needs: headings
+    uses: minisearch
+    group-by: "{% if data.url contains '/api/' %}api-{% endif %}{{ data.page_versions[data.url].version.name | default: 'site' }}"
+    with: { output: "search/{group}" }
+  sitemap:         { needs: links, uses: sitemap }
+
+  write:           { needs: [links, search, redirects, sitemap], uses: write }

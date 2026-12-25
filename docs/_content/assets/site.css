@@ -1,0 +1,114 @@
+/* Spring.NET on top of Douze's docs theme. The other colours are in _data/theme.yml. */
+@font-face { font-family: "Open Sans"; src: url("fonts/open-sans-v17-latin-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Open Sans"; src: url("fonts/open-sans-v17-latin-600.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "Metropolis"; src: url("fonts/metropolis-bold.woff2") format("woff2"); font-weight: 600 800; font-display: swap; }
+:root {
+  --leaf: light-dark(#36701a, #80ea6e); /* green as text and lines */
+  --band: light-dark(#ebf2f2, #1b2222);
+  --code-bg: light-dark(#fafcfc, #1a2020);
+  --button: #6db33f;
+  --button-hover: #80ea6e;
+  --on-button: #111111;
+}
+
+/* Header and side navigation */
+.brand img { height: 34px; }
+.brand span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } /* the logo says it; screen readers need it */
+.header__nav a[aria-current] { box-shadow: inset 0 -2px 0 var(--button); border-radius: 0; color: var(--text); }
+/* Diagrams have Mermaid's own colours; the shapes take ours. */
+.diagram :is(.participant, .node) :is(rect, path, polygon, circle) { fill: var(--band); stroke: var(--leaf); }
+.version-picker summary { white-space: nowrap; border: 1px solid var(--control); color: var(--text) !important; font-weight: 600; }
+.version-picker li a { display: flex; justify-content: space-between; gap: 1.5rem; }
+.version-picker small { color: var(--muted); font-weight: 400; }
+.sidebar nav > ul > li > details > summary { color: var(--leaf); }
+.sidebar details details > summary { color: var(--text); font-weight: 500; }
+.sidebar a[aria-current="page"] { background: var(--band); color: var(--text); box-shadow: inset 3px 0 0 var(--button); border-radius: 0 6px 6px 0; }
+.version-banner { margin: 0 0 1.5rem; padding: .6rem 1rem; border-radius: var(--radius); background: var(--band); font-size: .925rem; }
+
+/* Text */
+.doc h1 { font-size: clamp(2rem, 4vw, 2.6rem); line-height: 1.15; }
+.prose table { border: 0; }
+.prose :is(th, td) { border: 0; border-block-end: 1px solid var(--border); }
+.prose th { background: none; border-block-end: 2px solid var(--leaf); }
+.aside { border: 0; border-inline-start: 4px solid var(--kind); background: color-mix(in srgb, var(--kind) 7%, var(--background)); }
+.prose td code { overflow-wrap: normal; white-space: nowrap; } /* a table scrolls rather than break code */
+.code { overflow: hidden; }
+.code pre code { display: block; width: max-content; min-width: 100%; } /* marked lines keep one width when the code scrolls */
+/* Douze 0.6.1 does not write the `markers` option of the highlight step to code.css. */
+.code .line.mark { background: light-dark(#d5e9e9, #264346); }
+.code .line.ins { background: light-dark(#d3ecc6, #28491c); }
+/* Code in a tab fills it, without a second frame. */
+.douze-tabs__panel > .code { margin-inline: calc(-1 * var(--douze-tabs-padding, 1rem)); border-width: 0 0 1px; border-radius: 0; }
+.douze-tabs__panel > .code:first-of-type { margin-block-start: calc(-1 * var(--douze-tabs-padding, 1rem)); }
+.douze-tabs__panel > .code:last-child { margin-block-end: calc(-1 * var(--douze-tabs-padding, 1rem)); border: 0; }
+.douze-tabs { overflow: hidden; }
+:root .code pre { background: var(--code-bg); }
+.code-title { border-block-end: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+.button { transition: background-color .15s, border-color .15s; }
+.button:hover { border-color: var(--text); }
+.button--main { border-color: var(--button); background: var(--button); color: var(--on-button); }
+.button--main:hover { border-color: var(--button-hover); background: var(--button-hover); }
+
+/* Home */
+.shell--wide { max-width: none; }
+.home { padding: 0 0 5rem; }
+.home :is(.hero, .release, .part) { width: min(76rem, 100% - 3rem); max-width: none; margin-inline: auto; }
+.band { background: var(--band); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 4rem; align-items: center; padding-block: 4.5rem; }
+.home h1 { font-size: clamp(2.1rem, 3.7vw, 3.1rem); font-weight: 700; line-height: 1.12; letter-spacing: -.02em; }
+.hero .hero__text p { font-size: 1.15rem; }
+.hero__code { margin: 0; }
+.hero__code > :last-child { margin-block-end: 0; }
+.hero__code .douze-tabs { background: var(--background); }
+.strip { display: block; width: 100%; height: 12px; object-fit: cover; }
+/* What the container builds from the sample: two objects and the interface between them. */
+.wiring { display: flex; align-items: center; margin: 1.25rem 0 0; font: .85rem var(--font-code); }
+.wiring b { padding: .55rem .8rem; border: 1.5px solid var(--leaf); border-radius: var(--radius); background: var(--background); font-weight: 600; }
+.wiring i { position: relative; flex: 1; min-width: 7rem; margin-block-start: -1.45rem; padding: 0 .75rem .3rem; border-block-end: 1.5px solid var(--leaf); color: var(--muted); font-style: normal; text-align: center; line-height: 1.35; }
+.wiring i::after { content: ""; position: absolute; inset-block-end: -.36rem; inset-inline-end: 1px; width: .55rem; height: .55rem; border: solid var(--leaf); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.hero .wiring-note { margin: .75rem 0 0; font-size: .925rem; }
+.release { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; padding-block: 1.5rem; border-block-end: 1px solid var(--border); }
+.release p { margin: 0; }
+.release code { padding: .35rem .75rem; border-radius: 6px; background: var(--surface); font: .9rem var(--font-code); }
+.release a { margin-inline-start: auto; }
+.part { margin-block-start: 5rem; }
+.part > h2, .part.prose > h2 { margin: 0 0 1.75rem; font-size: clamp(1.6rem, 3vw, 2.1rem); }
+.part.prose > h2:not(:first-child) { margin-block-start: 5rem; }
+.home > .part.prose { max-width: none; margin-block-start: 5rem; }
+.features { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.25rem 2.5rem; max-width: none; margin: 0; }
+.features li { padding: 0; border: 0; border-radius: 0; background: none; }
+.features a { color: var(--accent); text-decoration: none; }
+.features a:hover { text-decoration: underline; }
+.features h3 { font-size: 1.15rem; }
+.features p { font-size: .975rem; }
+.works { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.works li { display: flex; flex-direction: column; counter-increment: step; }
+.works h3 { font-size: 1.25rem; }
+.works h3::before { content: counter(step) ". "; color: var(--leaf); }
+.works p { margin: .5rem 0 1rem; color: var(--muted); }
+.works code { padding: .7rem .9rem; border-inline-start: 3px solid var(--leaf); background: var(--code-bg); font: .85rem/1.5 var(--font-code); overflow-wrap: anywhere; }
+@media (max-width: 59.99rem) {
+  .home { padding: 0 0 3rem; }
+  .home :is(.hero, .release, .part) { width: calc(100% - 2rem); }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; padding-block: 2.5rem; }
+  .features { grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1.75rem 2rem; }
+  .works { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .release a { margin-inline-start: 0; }
+  .part, .home > .part.prose, .part.prose > h2:not(:first-child) { margin-block-start: 3.25rem; }
+}
+@media (max-width: 30rem) {
+  .wiring { font-size: .72rem; }
+  .wiring b { padding: .5rem; }
+  .wiring i { min-width: 0; padding-inline: .25rem; }
+  .version-picker summary { padding-inline: .5rem !important; }
+  .brand img { height: 29px; }
+  .repo-button { display: none; } /* the footer and the menu have the links to GitHub */
+  .home .prose table { font-size: .85rem; }
+  .home .prose :is(th, td) { padding-inline: 0 .75rem; }
+}
+
+/* API pages: names wrap, so that the description stays in view. */
+.prose.api td code { white-space: normal; overflow-wrap: anywhere; }
+.prose.api table { width: 100%; }
+.prose.api td:first-child { width: 48%; }
+.prose.api .api-breadcrumb { font-size: .9rem; color: var(--muted); }
