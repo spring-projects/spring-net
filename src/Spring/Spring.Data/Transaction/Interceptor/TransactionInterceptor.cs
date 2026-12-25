@@ -16,6 +16,7 @@
 
 using System.Reflection;
 using AopAlliance.Intercept;
+using Spring.Aop.Framework;
 
 namespace Spring.Transaction.Interceptor;
 
@@ -34,6 +35,13 @@ namespace Spring.Transaction.Interceptor;
 /// <p>
 /// <see cref="Spring.Transaction.Interceptor.TransactionInterceptor"/>s are thread-safe.
 /// </p>
+/// <p>
+/// The transaction ends when the method returns. A method that returns a <see cref="Task"/>, a
+/// <see cref="ValueTask"/> or an <see cref="IAsyncEnumerable{T}"/> still has work to do then, so
+/// a call to it throws a <see cref="TransactionUsageException"/>. Only the propagations
+/// <see cref="TransactionPropagation.Never"/> and <see cref="TransactionPropagation.NotSupported"/>,
+/// which run the method without a transaction, allow it.
+/// </p>
 /// </remarks>
 /// <author>Rod Johnson</author>
 /// <author>Juergen Hoeller</author>
@@ -49,6 +57,9 @@ public class TransactionInterceptor : TransactionAspectSupport, IMethodIntercept
     /// The method that is to execute in the context of a transaction.
     /// </param>
     /// <returns>The return value from the method invocation.</returns>
+    /// <exception cref="TransactionUsageException">
+    /// If the method is asynchronous and needs a transaction. The method has not been called then.
+    /// </exception>
     public object Invoke(IMethodInvocation invocation)
     {
         // Work out the target class: may be <code>null</code>.
@@ -57,7 +68,13 @@ public class TransactionInterceptor : TransactionAspectSupport, IMethodIntercept
         Type targetType = (invocation.This != null) ? invocation.This.GetType() : null;
 
         // If the transaction attribute is null, the method is non-transactional.
-        TransactionInfo txnInfo = CreateTransactionIfNecessary(invocation.Method, targetType);
+        ITransactionAttribute attribute = TransactionAttributeSource.ReturnTransactionAttribute(invocation.Method, targetType);
+        if (attribute != null)
+        {
+            RefuseAsyncMethod(invocation, attribute);
+        }
+
+        TransactionInfo txnInfo = CreateTransactionIfNecessary(attribute, MethodIdentification(invocation.Method));
         object returnValue = null;
 
         try
@@ -80,5 +97,20 @@ public class TransactionInterceptor : TransactionAspectSupport, IMethodIntercept
 
         CommitTransactionAfterReturning(txnInfo);
         return returnValue;
+    }
+
+    private static void RefuseAsyncMethod(IMethodInvocation invocation, ITransactionAttribute attribute)
+    {
+        if (attribute.PropagationBehavior is TransactionPropagation.Never or TransactionPropagation.NotSupported
+            || !TaskLike.Is(invocation.Method.ReturnType))
+        {
+            return;
+        }
+
+        Type type = (invocation.This != null ? AopUtils.GetTargetType(invocation.This) : null) ?? invocation.Method.DeclaringType;
+        throw new TransactionUsageException(
+            $"The async method '{type.FullName}.{invocation.Method.Name}' cannot have a transaction: the transaction would end when " +
+            "the method returns, before its work is done. Make the method synchronous, or take the transaction off and open a " +
+            $"System.Transactions.TransactionScope inside the method. See {TaskLike.DocumentationUrl}");
     }
 }

@@ -40,6 +40,7 @@ Only Quartz 3 can do this: when `DbProvider` is set on the `SchedulerFactoryObje
 
 `DbProvider` alone isn't enough:
 
+- The method with the transaction must be synchronous, although the methods of the scheduler return tasks. `[Transaction]` refuses [async methods](../aspects/async.md).
 - Create the tables with the script for your database from the [3.x branch of Quartz.NET](https://github.com/quartznet/quartznet/tree/3.x/database/tables).
 - Add the package `Quartz.Serialization.Json`, and set `quartz.serializer.type` to `json` in `QuartzProperties`.
 - Set `quartz.jobStore.driverDelegateType` there to the class for your database, such as `Quartz.Impl.AdoJobStore.SqlServerDelegate, Quartz`.

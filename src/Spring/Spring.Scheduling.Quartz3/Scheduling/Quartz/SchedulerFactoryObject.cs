@@ -63,7 +63,7 @@ namespace Spring.Scheduling.Quartz;
 /// The preferred way to achieve transactional execution is to demarcate
 /// declarative transactions at the business facade level, which will
 /// automatically apply to Scheduler operations performed within those scopes.
-/// Alternatively, define a TransactionProxyFactoryObject for the Scheduler itself.
+/// A transactional proxy for the Scheduler itself doesn't work, because its methods are async.
 /// </p>
 /// </remarks>
 /// <author>Juergen Hoeller</author>

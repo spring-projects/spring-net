@@ -170,7 +170,7 @@ These are two classes for a reason: the second gets the finished `ISessionFactor
 | `GetCurrentSession()` without a transaction | `HibernateException` |
 | Two objects in one transaction | They get the same session |
 | `ReadOnly = true` | Changed objects are not saved, without an error. It is no protection: SQL, HQL updates and `Save` with a key from the database (`identity`) still write |
-| Async method | The transaction commits at the first `await` that waits, and the session is gone after it. See [async methods](../aspects/async.md) |
+| `[Transaction]` on an async method | `TransactionUsageException`. See [async methods](../aspects/async.md) |
 | `Nested` | Doesn't work, as [elsewhere](transaction-settings.md#propagation) |
 
 An object that you keep after the transaction can't load anything any more: what NHibernate loads late fails. Load what you need inside.

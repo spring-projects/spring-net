@@ -1,49 +1,54 @@
 ---
 title: Spring aspects and async methods
-description: Why a transaction, retry or cache aspect does not work on an async method, and what to do instead.
+description: Why [Transaction] refuses an async method, why a retry or cache aspect does not work on one, and what to do instead.
 ---
 
-:::danger[A transaction on an async method commits too early]
-`[Transaction]` on a method that returns a `Task` commits when the method returns the `Task`: at the first `await` that has to wait, or at its end. No exception of the method rolls it back. There is no error and no warning.
-:::
+A method with `[Transaction]` must be synchronous. A call to one that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` throws a `TransactionUsageException`, and the method doesn't run. The other aspects accept such a method, but they don't wait for its work.
 
-Every aspect has this limit, in every version. Search your code before you move to modern .NET, because more of it becomes async there.
+## Why
 
-## What happens
+An aspect runs around the *call* of a method. An async method returns its `Task` at the first `await` that has to wait, long before the work is done, and every exception goes into the `Task`. For the aspect, the method has always ended well. A transaction would commit too early, and no failure would roll it back. So it doesn't begin:
 
-An aspect runs around the *call* of a method. An async method returns its `Task` at the first `await`, long before the work is done, and every exception goes into the `Task`. For the aspect, the method has always ended well:
-
-<!-- snippet: async-transaction title="Payments.cs" {8} -->
-```csharp title="Payments.cs" {8}
+<!-- snippet: async-transaction title="Payments.cs" {4} -->
+```csharp title="Payments.cs" {4}
 public class Payments(AdoTemplate ado) : IPayments
 {
     [Transaction]
-    public async Task Save(Task bankAnswer)
+    public async Task Save(Task bankAnswer) // throws a TransactionUsageException
     {
         ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
-        await bankAnswer; // the transaction is committed here
-        throw new InvalidOperationException("nothing is rolled back");
+        await bankAnswer;
     }
 }
 ```
 <!-- endsnippet -->
 
-The row stays in the database.
-
 | Aspect | On an async method |
 |---|---|
-| `[Transaction]` | Commits at the first `await`; no failure is rolled back |
+| `[Transaction]`, `<tx:advice>` | Throws a `TransactionUsageException` |
 | `RetryAdvice` | Does not retry: the failure is in the `Task`, which it does not look at |
 | `CacheAspect` | Stores the `Task`, also one that fails later |
 | `ExceptionHandlerAdvice` | Does not see the exception |
 | Your own `IMethodInterceptor` | The code after `Proceed()` runs before the work is done |
 
+## Which methods are refused
+
+- The return type that the method declares decides. It makes no difference that a task is already complete.
+- With `[Transaction]` on a class, only its async methods throw. The others have their transactions.
+- The propagations `Never` and `NotSupported` are allowed, because the method then runs without a transaction. To exempt one async method of a class that has the attribute, put `[Transaction(TransactionPropagation.NotSupported)]` on it.
+- `DisposeAsync` counts, too. When `[Transaction]` on the class or `<tx:method name="*">` covers it, `await using` on the proxy fails. Give this method `NotSupported`.
+- A type that is also `IEnumerable`, such as a query of an object-relational mapper, isn't refused. The transaction then ends before the query is read.
+
+:::danger[async void is not recognized]
+Its return type doesn't tell that the method is async. The transaction commits at the first `await` that has to wait, and what comes after it runs without a transaction.
+:::
+
 ## Find them
 
-Search for methods that have both, in your classes and in the names that your `<tx:advice>` elements match:
+The exception comes with the first call, not when the container starts. Search for methods that have both, in your classes and in the names that your `<tx:advice>` elements match:
 
 ```text
-\[Transaction[^\]]*\]\s*public\s+(override\s+|virtual\s+)?(async|Task|ValueTask)
+\[Transaction[^\]]*\]\s*public\s+(override\s+|virtual\s+)?(async|Task|ValueTask|IAsyncEnumerable)
 ```
 
 This finds the attribute on methods. It can also be on a class: check the async methods of those classes, too.
@@ -97,7 +102,7 @@ public async Task Save(Task bankAnswer)
 ```
 <!-- endsnippet -->
 
-`AdoTemplate` works inside it. Do not put `[Transaction]` on the same method.
+`AdoTemplate` works inside it. Take `[Transaction]` off the method.
 
 This scope runs at the isolation level `Serializable`, and `[Transaction]` at `ReadCommitted`. Pass `TransactionOptions` to the constructor to keep `ReadCommitted`, which locks less.
 
@@ -107,4 +112,4 @@ Each call of `AdoTemplate` opens a connection. Two that are open together need a
 
 ## Values that belong to a thread
 
-What you store in `LogicalThreadContext` can be gone after an `await` as well. [Keep a value for the thread](../reference/utilities.md#keep-a-value-for-the-thread) has a switch for your own values. It doesn't repair `[Transaction]`.
+What you store in `LogicalThreadContext` can be gone after an `await` as well. [Keep a value for the thread](../reference/utilities.md#keep-a-value-for-the-thread) has a switch for your own values. It changes nothing for `[Transaction]`.

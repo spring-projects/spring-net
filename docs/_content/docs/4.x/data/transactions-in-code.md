@@ -55,7 +55,7 @@ transactions.Execute(status =>
 Set them before the first use, because all threads share them.
 
 :::danger[Not with async code]
-A lambda that returns a `Task` compiles, and the transaction commits before the task is done. Use a [`TransactionScope`](../aspects/async.md) for async code.
+A lambda that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` compiles, but `Execute` throws a `TransactionUsageException`, with every propagation. It rolls back the transaction that it began or joined. The work has begun by that time: what comes after its first `await` can still run, without a transaction. Use a [`TransactionScope`](../aspects/async.md) for async code.
 :::
 
 ## Without a lambda

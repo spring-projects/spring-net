@@ -40,6 +40,7 @@
 
   <ItemGroup>
     <Compile Include="..\Obsoletions.cs" Link="Obsoletions.cs" />
+    <Compile Include="..\TaskLike.cs" Link="TaskLike.cs" />
   </ItemGroup>
 
 </Project>

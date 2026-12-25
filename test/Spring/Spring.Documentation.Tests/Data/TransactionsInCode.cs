@@ -85,22 +85,23 @@ public class TransactionsInCodeTests
     }
 
     [Test]
-    public void ATaskIsNotAwaited()
+    public async Task ATaskRollsBack()
     {
         var answer = new TaskCompletionSource<bool>();
         async Task SaveAsync()
         {
             _ado.Insert("tea");
             await answer.Task;
-            throw new InvalidOperationException("late");
+            _ado.Insert("milk");
         }
 
-        var save = (Task) new TransactionTemplate(_manager).Execute(status => SaveAsync());
-        Assert.That(_ado.Entries(), Has.Count.EqualTo(1), "committed while SaveAsync() still waits");
+        Task save = null;
+        Assert.That(() => new TransactionTemplate(_manager).Execute(status => save = SaveAsync()), Throws.TypeOf<TransactionUsageException>());
+        Assert.That(_ado.Entries(), Is.Empty);
 
         answer.SetResult(true);
-        Assert.That(() => save, Throws.InvalidOperationException);
-        Assert.That(_ado.Entries(), Has.Count.EqualTo(1));
+        await save;
+        Assert.That(_ado.Entries(), Is.EqualTo(new[] { "milk" }), "what runs after the await has no transaction");
     }
 
     [Test]
