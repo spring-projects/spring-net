@@ -44,7 +44,7 @@ The exception of the driver is in `InnerException`. All derive from `DataAccessE
 
 ## Add a code
 
-Each provider has a list of codes, and it isn't complete. SQL Server reports a violated foreign key as 547, a missing value as 515, and a duplicate in a unique index as 2601. All three are "uncategorized", until you add them where you create the provider:
+Each provider has a list of codes, and it isn't complete. An error whose code is missing is an `UncategorizedAdoException`, until you add the code where you create the provider:
 
 <!-- snippet: exceptions-codes title="DatabaseConfiguration.cs" -->
 ```csharp title="DatabaseConfiguration.cs"
