@@ -15,7 +15,7 @@
  */
 
 using System.Collections;
-using System.Collections.Specialized;
+using System.Collections.Concurrent;
 using System.Xml;
 using System.Xml.Schema;
 using Spring.Collections;
@@ -63,7 +63,9 @@ public class NamespaceParserRegistry
     /// </summary>
     private const string ConfigParsersSectionName = "spring/parsers";
 
-    private static IDictionary parsers;
+    // read without a lock, also while another thread registers
+    private static ConcurrentDictionary<string, INamespaceParser> parsers;
+    private static readonly object s_registration = new();
     private readonly static IDictionary wellknownNamespaceParserTypeNames;
     private static XmlSchemaSet schemas;
 
@@ -116,9 +118,12 @@ public class NamespaceParserRegistry
     /// <remarks>use for unit tests only</remarks>
     public static void Reset()
     {
-        parsers = new HybridDictionary();
-        schemas = new XmlSchemaSet();
-        schemas.XmlResolver = new XmlResourceUrlResolver();
+        lock (s_registration)
+        {
+            parsers = new ConcurrentDictionary<string, INamespaceParser>();
+            schemas = new XmlSchemaSet();
+            schemas.XmlResolver = new XmlResourceUrlResolver();
+        }
 
         RegisterParser(new ObjectsNamespaceParser());
         // register custom config parsers
@@ -131,7 +136,7 @@ public class NamespaceParserRegistry
     /// <returns><c>true</c> if the parser could be registered, <c>false</c> otherwise</returns>
     internal static bool RegisterWellknownNamespaceParserType(string namespaceUri)
     {
-        if (parsers[namespaceUri] != null) return true;
+        if (parsers.ContainsKey(namespaceUri)) return true;
 
         if (wellknownNamespaceParserTypeNames.Contains(namespaceUri))
         {
@@ -177,18 +182,17 @@ public class NamespaceParserRegistry
     /// </returns>
     public static INamespaceParser GetParser(string namespaceURI)
     {
-        INamespaceParser parser = (INamespaceParser) parsers[namespaceURI];
-        if (parser == null)
+        if (!parsers.TryGetValue(namespaceURI, out INamespaceParser parser))
         {
             bool ok = RegisterWellknownNamespaceParserType(namespaceURI);
             if (ok)
             {
-                parser = (INamespaceParser) parsers[namespaceURI];
+                parsers.TryGetValue(namespaceURI, out parser);
 
                 //work-around for SPRNET-1277 where we're inconsistent re: exposing /db or /database as the final namespace element
                 if (parser == null && namespaceURI == "http://www.springframework.net/db")
                 {
-                    parser = (INamespaceParser) parsers["http://www.springframework.net/database"];
+                    parsers.TryGetValue("http://www.springframework.net/database", out parser);
                 }
             }
         }
@@ -380,14 +384,16 @@ public class NamespaceParserRegistry
         parser.Init();
 
         // register parser
-        lock (parsers.SyncRoot)
+        lock (s_registration)
         lock (schemas)
         {
-            parsers[namespaceUri] = parser;
+            // the schema first: who finds the parser doesn't register it again, and needs the schema to be there
             if (StringUtils.HasText(schemaLocation) && !schemas.Contains(namespaceUri))
             {
                 RegisterSchema(namespaceUri, schemaLocation);
             }
+
+            parsers[namespaceUri] = parser;
         }
     }
 

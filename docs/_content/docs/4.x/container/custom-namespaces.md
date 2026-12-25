@@ -80,9 +80,7 @@ SchemaLocationAssemblyHint = typeof(ShopNamespaceParser), SchemaLocation = "/Sho
 
 That is the namespace and the name of the embedded resource, after a `/`.
 
-:::danger[Never leave out the schema]
-Without a `SchemaLocation`, the program hangs as soon as it reads a file with one of your elements. There is no error message.
-:::
+Without a `SchemaLocation`, a file with one of your elements doesn't load. The error names your namespace and says `No XML schema is registered` for it.
 
 ## Register it
 

@@ -90,6 +90,6 @@ The case of the values matters.
 | `<db:provider>` | **`connectionString`** | Can be a [setting](../container/settings.md): `${shop.connectionString}` |
 | `<db:additionalProviders>` | **`resource`** | A file with [providers of your own](../data/providers.md) |
 
-:::danger[Write `/database`, not `/db`]
-With `http://www.springframework.net/db` as the namespace, the program hangs while it reads the file. There is no error message. Wrong capitals, such as `/Database` or `/AOP`, do the same.
+:::caution[Write `/database`, not `/db`]
+With `http://www.springframework.net/db` as the namespace, the file doesn't load: `No XML schema is registered for the namespace`. Wrong capitals, such as `/Database` or `/AOP`, fail in the same way.
 :::
