@@ -16,6 +16,7 @@
 
 using System.Collections;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using AopAlliance.Intercept;
 using Microsoft.Extensions.Logging;
 using Spring.Util;
@@ -159,46 +160,39 @@ public class ExceptionHandlerAdvice : AbstractExceptionHandlerAdvice
         {
             return invocation.Proceed();
         }
-        catch (TargetInvocationException ex)
-        {
-            Exception realException = ex.InnerException;
-            InvokeHandlers(realException, invocation);
-            throw realException;
-        }
         catch (Exception ex)
         {
-            object returnVal = InvokeHandlers(ex, invocation);
+            // the rules are about the exception that a reflective call has put into a TargetInvocationException
+            Exception thrown = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+            object returnVal = InvokeHandlers(thrown, invocation);
 
             if (returnVal == null)
             {
                 return null;
             }
 
-            // if only logged
-            if (returnVal.Equals("logged"))
+            // only logged, or no matching handler
+            if (returnVal.Equals("logged") || returnVal.Equals("nomatch"))
             {
+                if (thrown != ex)
+                {
+                    ExceptionDispatchInfo.Capture(thrown).Throw();
+                }
+
                 throw;
             }
 
-            //only here if we only are swallowing, returning alternative value, no matching handler was found.
+            //only here if we are swallowing or returning an alternative value.
 
-            // no matching handler.
-            if (returnVal.Equals("nomatch"))
+            //TODO make spring specific value.
+            if (!returnVal.Equals("swallow"))
             {
-                throw;
+                return returnVal;
             }
             else
             {
-                //TODO make spring specific value.
-                if (!returnVal.Equals("swallow"))
-                {
-                    return returnVal;
-                }
-                else
-                {
-                    Type returnType = invocation.Method.ReturnType;
-                    return returnType.IsValueType && !returnType.Equals(typeof(void)) ? Activator.CreateInstance(returnType) : null;
-                }
+                Type returnType = invocation.Method.ReturnType;
+                return returnType.IsValueType && !returnType.Equals(typeof(void)) ? Activator.CreateInstance(returnType) : null;
             }
         }
     }

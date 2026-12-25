@@ -271,7 +271,7 @@ public class RetryAdvice : AbstractExceptionHandlerAdvice
 
         if (match.Success)
         {
-            handler.MaximumRetryCount = int.Parse(match.Groups[1].Value.Trim());
+            handler.MaximumRetryCount = ParseRetryCount(match.Groups[1].Value, retryExpressionString);
             handler.IsDelayBased = true;
 
             try
@@ -292,7 +292,7 @@ public class RetryAdvice : AbstractExceptionHandlerAdvice
             match = GetMatchForActionExpression(parsedAdviceExpression.ActionExpressionText, rateRegex);
             if (match.Success)
             {
-                handler.MaximumRetryCount = int.Parse(match.Groups[1].Value.Trim());
+                handler.MaximumRetryCount = ParseRetryCount(match.Groups[1].Value, retryExpressionString);
                 handler.IsDelayBased = false;
                 handler.DelayRateExpression = match.Groups[3].Value.Trim();
                 return handler;
@@ -302,6 +302,17 @@ public class RetryAdvice : AbstractExceptionHandlerAdvice
                 return null;
             }
         }
+    }
+
+    private static int ParseRetryCount(string count, string retryExpressionString)
+    {
+        int retryCount = int.Parse(count.Trim());
+        if (retryCount < 1)
+        {
+            throw new ArgumentException("The retry count is the number of calls in all and must be at least 1 in retry expression string [" + retryExpressionString + "]");
+        }
+
+        return retryCount;
     }
 
     /// <summary>

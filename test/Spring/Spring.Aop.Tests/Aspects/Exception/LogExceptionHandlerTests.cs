@@ -261,7 +261,7 @@ public class LogExceptionHandlerTests
         Assert.That(warning.Exception, Is.TypeOf<InvalidOperationException>());
     }
 
-    private sealed class ThrowingLoggerFactory : ILoggerFactory
+    internal sealed class ThrowingLoggerFactory : ILoggerFactory
     {
         public ILogger CreateLogger(string categoryName) => new ThrowingLogger();
 

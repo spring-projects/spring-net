@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-using Microsoft.Extensions.Logging;
 using Spring.Expressions;
 
 namespace Spring.Aspects.Exceptions;
@@ -41,12 +40,16 @@ public class TranslationExceptionHandler : AbstractExceptionHandler
     }
 
     /// <summary>
-    /// Handles the exception.
+    /// Handles the exception by throwing the exception that the action expression gives.
     /// </summary>
+    /// <remarks>
+    /// If the expression fails or gives no exception, the mistake is logged as an error and the original
+    /// exception is rethrown.
+    /// </remarks>
     /// <returns>The return value from handling the exception, if not rethrown or a new exception is thrown.</returns>
     public override object HandleException(IDictionary<string, object> callContextDictionary)
     {
-        object o = null;
+        object o;
         try
         {
             IExpression expression = Expression.Parse(ActionExpressionText);
@@ -54,15 +57,17 @@ public class TranslationExceptionHandler : AbstractExceptionHandler
         }
         catch (Exception e)
         {
-            log.LogWarning(e, "Was not able to evaluate action expression [{ActionExpression}]", ActionExpressionText);
+            return RethrowOriginalException(callContextDictionary, e);
         }
 
         Exception translatedException = o as Exception;
-        if (translatedException != null)
+        if (translatedException == null)
         {
-            ThrowTranslatedException(translatedException);
+            var mistake = new InvalidCastException($"The expression gave {o?.GetType().FullName ?? "null"}, not an exception.");
+            return RethrowOriginalException(callContextDictionary, mistake);
         }
 
+        ThrowTranslatedException(translatedException);
         return null;
     }
 

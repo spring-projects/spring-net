@@ -15,6 +15,7 @@
  */
 
 using System.Collections;
+using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.Logging;
 using Spring.Expressions;
 
@@ -180,4 +181,37 @@ public abstract class AbstractExceptionHandler : IExceptionHandler, ICloneable
     /// </summary>
     /// <returns>The return value from handling the exception, if not rethrown or a new exception is thrown.</returns>
     public abstract object HandleException(IDictionary<string, object> callContextDictionary);
+
+    /// <summary>
+    /// Reports that the action of this handler can't be carried out, and rethrows the exception that was to be
+    /// handled, so that the caller still learns that the method failed.
+    /// </summary>
+    /// <returns>
+    /// <c>"logged"</c> if <see cref="ContinueProcessing"/> is set, which leaves the decision to the later handlers
+    /// and lets the advice rethrow the exception if none of them matches. Otherwise <c>null</c> if the call context
+    /// holds no exception to rethrow.
+    /// </returns>
+    private protected object RethrowOriginalException(IDictionary<string, object> callContextDictionary, Exception mistake)
+    {
+        try
+        {
+            log.LogError(mistake, "Was not able to carry out action expression [{ActionExpression}]", ActionExpressionText);
+        }
+        catch (Exception)
+        {
+            // a logging provider that fails must not replace the exception of the advised method
+        }
+
+        if (ContinueProcessing)
+        {
+            return "logged";
+        }
+
+        if (callContextDictionary.TryGetValue("e", out object thrown) && thrown is Exception original)
+        {
+            ExceptionDispatchInfo.Capture(original).Throw();
+        }
+
+        return null;
+    }
 }

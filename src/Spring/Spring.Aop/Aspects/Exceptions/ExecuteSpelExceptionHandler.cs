@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Spring.Expressions;
 
 namespace Spring.Aspects.Exceptions;
@@ -25,8 +24,13 @@ public class ExecuteSpelExceptionHandler : AbstractExceptionHandler
     }
 
     /// <summary>
-    /// Handles the exception.
+    /// Handles the exception by evaluating the action expression.
     /// </summary>
+    /// <remarks>
+    /// The value of the expression is not used: <see cref="ExceptionHandlerAdvice"/> swallows the exception, so the
+    /// method returns the default value of its return type. If the expression fails, the mistake is logged as an
+    /// error and the original exception is rethrown.
+    /// </remarks>
     /// <returns>The return value from handling the exception, if not rethrown or a new exception is thrown.</returns>
     public override object HandleException(IDictionary<string, object> callContextDictionary)
     {
@@ -37,9 +41,9 @@ public class ExecuteSpelExceptionHandler : AbstractExceptionHandler
         }
         catch (Exception e)
         {
-            log.LogWarning(e, "Was not able to evaluate action expression [{ActionExpression}]", ActionExpressionText);
+            return RethrowOriginalException(callContextDictionary, e);
         }
 
-        return null;
+        return "swallow";
     }
 }
