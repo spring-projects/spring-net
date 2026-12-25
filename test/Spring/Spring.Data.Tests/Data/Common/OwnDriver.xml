@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- What an application can have in its own dbProviders.xml: a driver that the built-in list has too, under a name
+     that it doesn't have. -->
+<objects xmlns='http://www.springframework.net'>
+
+    <object id="Own" type="Spring.Data.Common.DbProvider, Spring.Data" singleton="false">
+        <constructor-arg name="dbMetaData">
+            <object type="Spring.Data.Common.DbMetadata">
+                <constructor-arg name="productName" value="Own description" />
+                <constructor-arg name="assemblyName" value="FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="connectionType" value="FirebirdSql.Data.FirebirdClient.FbConnection, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="commandType" value="FirebirdSql.Data.FirebirdClient.FbCommand, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="parameterType" value="FirebirdSql.Data.FirebirdClient.FbParameter, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="dataAdapterType" value="FirebirdSql.Data.FirebirdClient.FbDataAdapter, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="commandBuilderType" value="FirebirdSql.Data.FirebirdClient.FbCommandBuilder, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="commandBuilderDeriveParametersMethod" value="DeriveParameters" />
+                <constructor-arg name="parameterDbType" value="FirebirdSql.Data.FirebirdClient.FbDbType, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="parameterDbTypeProperty" value="FbDbType" />
+                <constructor-arg name="parameterIsNullableProperty" value="IsNullable" />
+                <constructor-arg name="parameterNamePrefix" value="@" />
+                <constructor-arg name="exceptionType" value="FirebirdSql.Data.FirebirdClient.FbException, FirebirdSql.Data.FirebirdClient" />
+                <constructor-arg name="useParameterNamePrefixInParameterCollection" value="true" />
+                <constructor-arg name="useParameterPrefixInSql" value="true" />
+                <constructor-arg name="bindByName" value="true" />
+                <constructor-arg name="errorCodeExceptionExpression" value="ErrorCode.ToString()" />
+            </object>
+        </constructor-arg>
+    </object>
+
+</objects>

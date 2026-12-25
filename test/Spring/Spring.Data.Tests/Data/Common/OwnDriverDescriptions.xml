@@ -1,30 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- What an application can have in its own dbProviders.xml: a driver under its own name, or as an alias. -->
+<!-- What an application can have in its own dbProviders.xml: descriptions under names that the built-in list has
+     too. All of them are one driver here, because only the names matter to the tests. -->
 <objects xmlns='http://www.springframework.net'>
 
-    <object id="Own" type="Spring.Data.Common.DbProvider, Spring.Data" singleton="false">
-        <constructor-arg name="dbMetaData">
-            <object type="Spring.Data.Common.DbMetadata">
-                <constructor-arg name="productName" value="Own description" />
-                <constructor-arg name="assemblyName" value="System.Data.SqlClient" />
-                <constructor-arg name="connectionType" value="System.Data.SqlClient.SqlConnection, System.Data.SqlClient" />
-                <constructor-arg name="commandType" value="System.Data.SqlClient.SqlCommand, System.Data.SqlClient" />
-                <constructor-arg name="parameterType" value="System.Data.SqlClient.SqlParameter, System.Data.SqlClient" />
-                <constructor-arg name="dataAdapterType" value="System.Data.SqlClient.SqlDataAdapter, System.Data.SqlClient" />
-                <constructor-arg name="commandBuilderType" value="System.Data.SqlClient.SqlCommandBuilder, System.Data.SqlClient" />
-                <constructor-arg name="commandBuilderDeriveParametersMethod" value="DeriveParameters" />
-                <constructor-arg name="parameterDbType" value="System.Data.SqlDbType, System.Data" />
-                <constructor-arg name="parameterDbTypeProperty" value="SqlDbType" />
-                <constructor-arg name="parameterIsNullableProperty" value="IsNullable" />
-                <constructor-arg name="parameterNamePrefix" value="@" />
-                <constructor-arg name="exceptionType" value="System.Data.SqlClient.SqlException, System.Data.SqlClient" />
-                <constructor-arg name="useParameterNamePrefixInParameterCollection" value="true" />
-                <constructor-arg name="useParameterPrefixInSql" value="true" />
-                <constructor-arg name="bindByName" value="true" />
-                <constructor-arg name="errorCodeExceptionExpression" value="Errors[0].Number.ToString()" />
-            </object>
-        </constructor-arg>
-    </object>
+    <import resource="assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriver.xml" />
 
     <object id="Npgsql" parent="Own" singleton="false" />
 

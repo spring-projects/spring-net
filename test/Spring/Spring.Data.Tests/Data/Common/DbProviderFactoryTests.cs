@@ -17,7 +17,6 @@
 using System.Data;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using FirebirdSql.Data.FirebirdClient;
 using Npgsql;
 using NUnit.Framework;
@@ -64,7 +63,7 @@ public class DbProviderFactoryTests
         //Reset it back to null so that tests for specifying additional database providers will be able 're-initialize'
         //the internal Context of DbProviderFactory.
         //Spring.Objects.Factory.Xml.NamespaceParserRegistry.RegisterParser(typeof(Spring.Data.Config.DatabaseNamespaceParser));
-        ResetProviders();
+        AdditionalDbProviders.Reset();
 
         ctx = new XmlApplicationContext("assembly://Spring.Data.Tests/Spring.Data.Common/DbProviderFactoryTests.xml");
     }
@@ -73,12 +72,6 @@ public class DbProviderFactoryTests
     public void TearDown()
     {
         ctx?.Dispose();
-    }
-
-    private static void ResetProviders()
-    {
-        FieldInfo fieldInfo = typeof(DbProviderFactory).GetField("ctx", BindingFlags.NonPublic | BindingFlags.Static);
-        fieldInfo.SetValue(null, null);
     }
 
     [Test]
@@ -204,17 +197,9 @@ public class DbProviderFactoryTests
     [TestCase("Npgsql")]
     public void OwnDescriptionReplacesNameOfCurrentDriver(string name)
     {
-        string additionalResourceName = DbProviderFactory.DBPROVIDER_ADDITIONAL_RESOURCE_NAME;
-        DbProviderFactory.DBPROVIDER_ADDITIONAL_RESOURCE_NAME = "assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriverDescriptions.xml";
-        ResetProviders();
-        try
+        using (new AdditionalDbProviders("assembly://Spring.Data.Tests/Spring.Data.Common/OwnDriverDescriptions.xml"))
         {
             Assert.That(DbProviderFactory.GetDbProvider(name).DbMetadata.ProductName, Is.EqualTo("Own description"));
-        }
-        finally
-        {
-            DbProviderFactory.DBPROVIDER_ADDITIONAL_RESOURCE_NAME = additionalResourceName;
-            ResetProviders();
         }
     }
 

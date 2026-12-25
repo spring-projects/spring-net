@@ -34,6 +34,7 @@
     <EmbeddedResource Include="Data\AutoDeclarativeTxTests.xml" />
     <EmbeddedResource Include="Data\Common\AdditionalProviders.xml" />
     <EmbeddedResource Include="Data\Common\DbProviderFactoryTests.xml" />
+    <EmbeddedResource Include="Data\Common\OwnDriver.xml" />
     <EmbeddedResource Include="Data\Common\OwnDriverDescriptions.xml" />
     <EmbeddedResource Include="Transaction\Interceptor\MatchAlwaysTransactionAttributeSourceTests.xml" />
     <EmbeddedResource Include="Transaction\Config\TxNamespaceParserTests.xml" />

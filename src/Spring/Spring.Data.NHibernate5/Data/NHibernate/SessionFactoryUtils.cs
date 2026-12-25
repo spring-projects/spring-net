@@ -26,6 +26,7 @@ using Spring.Dao;
 using Spring.Data.Common;
 using Spring.Data.Support;
 using Spring.Objects.Factory.Config;
+using Spring.Objects.Factory.Support;
 using Spring.Threading;
 using Spring.Transaction.Support;
 using Spring.Util;
@@ -649,8 +650,9 @@ public abstract class SessionFactoryUtils
     /// </summary>
     /// <remarks>The matching is performed by comparing the assembly qualified
     /// name string of the hibernate Driver.ConnectionType to those in
-    /// the DbProviderFactory definitions.  No connections are created
-    /// in performing this comparison.</remarks>
+    /// the DbProviderFactory definitions.  If several definitions match, the last one is
+    /// used, so one that the application added comes before a built-in one.  No connections
+    /// are created in performing this comparison.</remarks>
     /// <param name="sessionFactory">The session factory.</param>
     /// <returns>The corresponding IDbProvider, null if no mapping was found.</returns>
     /// <exception cref="InvalidOperationException">If DbProviderFactory's ApplicaitonContext is not
@@ -679,9 +681,12 @@ public abstract class SessionFactoryUtils
                     var providerNames = ctx.GetObjectNamesForType(typeof(DbProvider), true, false);
                     string hibCommandAQN = hibCommandType.AssemblyQualifiedName;
                     string hibCommandAQNWithoutVersion = hibCommandType.FullName + ", " + hibCommandType.Assembly.GetName().Name;
-                    foreach (string providerName in providerNames)
+                    AbstractObjectFactory objectFactory = (AbstractObjectFactory) ctx.ObjectFactory;
+                    for (int i = providerNames.Count - 1; i >= 0; i--)
                     {
-                        IObjectDefinition objectdef = ctx.ObjectFactory.GetObjectDefinition(providerName);
+                        string providerName = providerNames[i];
+                        // Merged, because a definition with a parent can have the arguments there.
+                        IObjectDefinition objectdef = objectFactory.GetMergedObjectDefinition(providerName, true);
                         ConstructorArgumentValues ctorArgs = objectdef.ConstructorArgumentValues;
                         ConstructorArgumentValues.ValueHolder vh = ctorArgs.NamedArgumentValues["dbmetadata"] as ConstructorArgumentValues.ValueHolder;
                         IObjectDefinition od = ((ObjectDefinitionHolder) vh.Value).ObjectDefinition;
