@@ -35,16 +35,4 @@ public partial class Build
         .Executes(() =>
         {
         });
-
-    Target Website => _ => _
-        .DependsOn(DocsReference, DocsSdk)
-        .Executes(() =>
-        {
-            var webSiteDir = RootDirectory / "website";
-            ProcessTasks.StartProcess("yarn", arguments: "install", workingDirectory: webSiteDir).AssertWaitForExit();
-            ProcessTasks.StartProcess("yarn", arguments: "build", workingDirectory: webSiteDir).AssertWaitForExit();
-
-            // copy reference docs
-            (ReferenceDocumentationPath / "target" / "html").CopyToDirectory(webSiteDir / "public" / "doc-latest" / "reference" / "html", ExistsPolicy.MergeAndOverwrite);
-        });
 }

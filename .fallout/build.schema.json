@@ -37,8 +37,7 @@
         "PackBinaries",
         "Publish",
         "Restore",
-        "Test",
-        "Website"
+        "Test"
       ]
     },
     "Verbosity": {
