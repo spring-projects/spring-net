@@ -259,7 +259,9 @@
                 <xs:attribute name="validate-all" type="xs:boolean" use="optional" default="false">
                     <xs:annotation>
                         <xs:documentation>Whether to force validating all collection elements, regardless of errors.
-                            This attribute is just an alias for 'fast-validate' and kept for backwards compatibility.
+                            This attribute is the opposite of 'fast-validate' and kept for backwards compatibility.
+                            If neither is specified, validation stops at the first error. If both are specified, this
+                            attribute wins.
                         </xs:documentation>
                     </xs:annotation>
                 </xs:attribute>

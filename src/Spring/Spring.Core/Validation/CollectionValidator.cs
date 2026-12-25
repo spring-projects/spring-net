@@ -31,7 +31,10 @@ namespace Spring.Validation;
 /// You can specify if you want to validate all of the collection elements regardless of the errors by
 /// setting the <see cref="BaseValidatorGroup.FastValidate"/> property to <c>false</c>.
 /// </p>
-/// <p><b>Note</b>, that <see cref="BaseValidatorGroup.FastValidate"/> defaults to <c>true</c> for this validator type!</p>
+/// <p>
+/// <b>Note</b>, that <see cref="BaseValidatorGroup.FastValidate"/> defaults to <c>false</c> for a validator created
+/// in code, but to <c>true</c> for a <c>collection</c> element of the XML configuration!
+/// </p>
 /// <p>
 /// If you set the <c>IncludeElementErrors</c> property to <c>true</c>,
 /// <c>ValidationErrors</c> collection will contain a union of all validation error messages
@@ -50,7 +53,7 @@ public class CollectionValidator : BaseValidatorGroup
     /// Gets or sets the value that indicates whether to validate all elements of the collection
     /// regardless of the errors.
     /// </summary>
-    /// <remarks>This is just an alias for <see cref="BaseValidatorGroup.FastValidate"/> property</remarks>
+    /// <remarks>This is the opposite of the <see cref="BaseValidatorGroup.FastValidate"/> property.</remarks>
     public bool ValidateAll
     {
         get { return !base.FastValidate; }
@@ -94,7 +97,7 @@ public class CollectionValidator : BaseValidatorGroup
     /// all error messages returned by the item validators</param>
     public CollectionValidator(bool validateAll, bool includeElementErrors)
     {
-        this.FastValidate = validateAll;
+        ValidateAll = validateAll;
         this.includeElementErrors = includeElementErrors;
     }
 
@@ -110,7 +113,6 @@ public class CollectionValidator : BaseValidatorGroup
     public CollectionValidator(string when, bool validateAll, bool includeElementErrors)
         : this((when != null ? Expression.Parse(when) : null), validateAll, includeElementErrors)
     {
-        this.FastValidate = validateAll;
     }
 
     /// <summary>
@@ -125,7 +127,7 @@ public class CollectionValidator : BaseValidatorGroup
     public CollectionValidator(IExpression when, bool validateAll, bool includeElementErrors)
         : base(when)
     {
-        this.FastValidate = validateAll;
+        ValidateAll = validateAll;
         this.includeElementErrors = includeElementErrors;
     }
 

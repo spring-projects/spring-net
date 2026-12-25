@@ -136,7 +136,7 @@ For a list, `context` names it. The rules inside are about one element:
 ```
 <!-- endsnippet -->
 
-Set both attributes. Without `validate-all`, the check stops at the first wrong element. Without `include-element-errors`, the messages of the elements are lost. `<v:ref name="linesValidator" />` adds this check to a group.
+Set both attributes. Without `validate-all="true"` (or `fast-validate="false"`, which means the same), the check stops at the first wrong element. Without `include-element-errors`, the messages of the elements are lost. `<v:ref name="linesValidator" />` adds this check to a group.
 
 ## Show the errors
 

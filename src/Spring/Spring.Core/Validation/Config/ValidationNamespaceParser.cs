@@ -123,7 +123,13 @@ public sealed class ValidationNamespaceParser : ObjectsNamespaceParser
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.WhenAttribute, properties, "When");
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.GroupFastValidateAttribute, properties, "FastValidate");
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.RegexExpressionAttribute, properties, "Expression");
-        ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.CollectionValidateAllAttribute, properties, "ValidateAll");
+        // The schema adds validate-all="false" to a collection without it. That default must not override fast-validate.
+        if (!element.HasAttribute(ValidatorDefinitionConstants.GroupFastValidateAttribute)
+            || element.GetAttributeNode(ValidatorDefinitionConstants.CollectionValidateAllAttribute) is { Specified: true })
+        {
+            ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.CollectionValidateAllAttribute, properties, "ValidateAll");
+        }
+
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.CollectionContextAttribute, properties, "Context");
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.CollectionIncludeElementsErrors, properties, "IncludeElementErrors");
 
