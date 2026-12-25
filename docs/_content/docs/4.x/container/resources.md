@@ -68,6 +68,8 @@ The container turns the text into an `IResource`:
 
 The container loads its XML files by the same names. Use `file://~/` for files that you deploy, because the current folder of a service or a test is often another one.
 
+In a web application on .NET Framework, a name without a protocol is a `web://` name: `~/terms.txt` is in the root of the application.
+
 An unknown protocol throws a `UriFormatException`.
 
 ## When it is not there

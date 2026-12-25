@@ -7,29 +7,9 @@ Since 3.0.3, Spring.NET logs through `Microsoft.Extensions.Logging`. It no longe
 
 ## Give it a factory
 
-Do this once, before the first container is created:
+Set `Spring.LogManager.LoggerFactory` once, before the first container is created. [Turn on logging](../container/logging.md) has the code, the place for it in a host or a web application, and the categories to filter.
 
-<!-- snippet: logging-setup title="Program.cs" -->
-```csharp title="Program.cs"
-using var loggers = LoggerFactory.Create(logging => logging
-    .AddConsole()
-    .AddFilter("Spring", LogLevel.Information));
-
-// Before the first container: the loggers it has made already stay as they are.
-Spring.LogManager.LoggerFactory = loggers;
-```
-<!-- endsnippet -->
-
-`AddConsole` is in the package `Microsoft.Extensions.Logging.Console`. Serilog, NLog, log4net and others have a provider for `Microsoft.Extensions.Logging`, so your log files stay as they are.
-
-The category of a message is the full name of the class that writes it, so `AddFilter("Spring", …)` covers them. `LogExceptionHandler`, and the `log` statements of `ExceptionHandlerAdvice` with it, are the exception: they write to the category `LogExceptionHandler`, or the one you set as `LogName`, at the level `Trace` unless you set `LogLevel`. Give that category a filter of its own.
-
-:::caution[Order and lifetime]
-- A logger that was created before the factory was set stays silent.
-- Do not dispose the factory while a container can still be created. In a Generic Host, the host owns the factory and disposes it at the end. A container made after that fails with an `ObjectDisposedException`. In tests, set `LogManager.LoggerFactory` back to `null`.
-:::
-
-In a web application on .NET Framework, set it in the static constructor of the class in `Global.asax.cs`. That runs before `Spring.Web` creates the container.
+Serilog, NLog, log4net and others have a provider for `Microsoft.Extensions.Logging`, so your log files stay as they are.
 
 ## Remove the old configuration
 

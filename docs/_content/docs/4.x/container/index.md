@@ -21,7 +21,7 @@ var orders = context.GetObject<OrderService>();
 
 `Refresh()` starts the container, once: a second call fails. Add everything before it. The methods of a configuration class that comes later are ignored, without an error.
 
-`Register` also takes classes with `[Component]`, and [several at once](scanning.md#name-the-types). To find classes instead of naming them, [scan an assembly](scanning.md).
+`Register` needs version 4, which is [not released yet](../start/packages.md). It also takes classes with `[Component]`, and [several at once](scanning.md#name-the-types). To find classes instead of naming them, [scan an assembly](scanning.md).
 
 :::
 
@@ -53,7 +53,7 @@ Start one container when the program starts, and keep it until the end.
 | [XML files](xml-configuration.md) | [XmlApplicationContext](api:Spring.Context.Support.XmlApplicationContext) |
 | Both | Either one: [mix them](../start/code-or-xml.md#mix-them) |
 | A `<spring>` section in [App.config](../reference/xml-app-config.md) | `ContextRegistry.GetContext()` |
-| A Generic Host or ASP.NET Core | [A bridge class](host.md) |
+| A Generic Host or ASP.NET Core | [The container as a service of the host](host.md) |
 
 ## Get objects
 

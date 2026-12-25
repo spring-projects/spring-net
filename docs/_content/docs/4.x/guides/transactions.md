@@ -108,7 +108,7 @@ Remove `[Ignore]` from the test `TransferAboveMaxAmountNoRollbackFor`, and run t
 
 ## Two databases
 
-`system-test-dtc-config.xml` puts the tables into two databases. That takes a [distributed transaction](../upgrade/what-differs.md#distributed-transactions), which works on Windows only, and not with the container from this page.
+`system-test-dtc-config.xml` puts the tables into two databases. That takes a [distributed transaction](../data/transaction-managers.md#distributed-transactions), which works on Windows only, and not with the container from this page.
 
 ## Next
 

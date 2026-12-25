@@ -30,7 +30,7 @@ var order = new Order
 
 ## Values
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `42` | `42` | `int`, or `long` if it is too large |
 | `5L` | `5L` | `long`. Also `5u` and `5UL` |
@@ -47,7 +47,7 @@ var order = new Order
 
 ## Members
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `Customer.Name` | `"Ada"` | |
 | `customer.name` | `"Ada"` | Upper and lower case don't matter |
@@ -67,7 +67,7 @@ The words `and`, `between`, `false`, `in`, `is`, `like`, `matches`, `new`, `null
 
 ## Calculate
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `7 / 2` | `3` | Two integers give an integer |
 | `7 / 2.0` | `3.5` | |
@@ -84,7 +84,7 @@ The words `and`, `between`, `false`, `in`, `is`, `like`, `matches`, `new`, `null
 
 ## Compare
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `1 == 1.0` | `true` | Numbers of different types can be compared |
 | `1 == '1'` | `ArgumentException` | Other types can't |
@@ -108,7 +108,7 @@ In a pattern of `like`, `*` is any text, `?` one character, `#` one digit, `[a-c
 
 ## Combine and choose
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `Coupon != null and Coupon.Length > 3` | `false` | The right side is evaluated only if it matters |
 | `Status == 'Paid' or Coupon == null` | `true` | |
@@ -122,7 +122,7 @@ In a pattern of `like`, `*` is any text, `?` one character, `#` one digit, `[a-c
 
 ## Types and new objects
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `DateTime.IsLeapYear(2028)` | `true` | |
 | `T(System.Math).Max(1, 2)` | `2` | |
@@ -169,7 +169,7 @@ var large = ExpressionEvaluator.GetValue(order, "Lines[0].Price > #limit", varia
 
 ## Assign
 
-| Expression | Result | |
+| Expression | Result | Note |
 |---|---|---|
 | `Coupon = 'SPRING'` | `"SPRING"` | |
 | `(Coupon = 'SPRING'; Coupon.Length)` | `6` | Several steps. The last one is the result |

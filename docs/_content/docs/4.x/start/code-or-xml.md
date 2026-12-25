@@ -73,14 +73,8 @@ Without `<context:component-scan>` or `<context:attribute-config/>` in the file,
 Scanning skips assemblies whose names start with `Spring.`, `Quartz`, `NHibernate.` and some others. An application called `Spring.Shop` finds nothing.
 :::
 
-## Rules for configuration classes
+## What is shorter in XML
 
-- The class is not `sealed`, and the methods are `public virtual` without parameters.
-- To use another object of the same class, call its method. To use one from elsewhere, take it through an `[Autowired]` property.
-- `[Import(typeof(OtherConfiguration))]` adds another class, and `[ImportResource("file://~/objects.xml")]` an XML file beside the program.
+`<tx:attribute-driven/>` and `<aop:config>` have no attribute that replaces them. Import a small XML file with `[ImportResource("file://~/objects.xml")]`, or define the objects behind them in code: [transactions](../data/transactions.md#without-xml), [aspects](../aspects/index.md#switch-it-on).
 
-## What only XML can do
-
-The short elements, such as `<tx:attribute-driven/>` or `<aop:config>`, have no attribute that replaces them. Put them into a small XML file, and import it with `[ImportResource]`.
-
-More about each way: [configuration in code](../container/code-configuration.md), [scanning](../container/scanning.md) and [configuration in XML](../container/xml-configuration.md). All [attributes](../reference/attributes.md) and [XML elements](../reference/xml-objects.md) are in the reference.
+More about each way: [configuration in code](../container/code-configuration.md), whose classes have [a few rules](../container/code-configuration.md#rules), [scanning](../container/scanning.md) and [configuration in XML](../container/xml-configuration.md). All [attributes](../reference/attributes.md) and [XML elements](../reference/xml-objects.md) are in the reference.

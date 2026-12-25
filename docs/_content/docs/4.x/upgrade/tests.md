@@ -3,12 +3,7 @@ title: Upgrade the test projects
 description: Move tests that use the Spring.NET base classes to NUnit 5 or MSTest 4.
 ---
 
-The base classes for tests kept their names and members. The test frameworks under them moved up.
-
-| Package | Needs | Runs on |
-|---|---|---|
-| `Spring.Testing.NUnit` | NUnit 5.0.0 or later; it was 3.14 | .NET 10, .NET Framework 4.7.2 |
-| `Spring.Testing.Microsoft` | MSTest 4.5.3 or later; it was 3.4.3 | .NET 8 to 10, .NET Framework 4.7.2 |
+The base classes for tests kept their names and members. The test frameworks under them moved up: `Spring.Testing.NUnit` needs NUnit 5.0.0, where it was 3.14, and `Spring.Testing.Microsoft` needs MSTest 4.5.3, where it was 3.4.3. [Test with the container](../testing/index.md) says on which versions of .NET each package runs.
 
 ## NUnit
 
@@ -31,16 +26,4 @@ Update `Spring.Testing.Microsoft`, `MSTest.TestFramework` and `MSTest.TestAdapte
 
 ## What to test first
 
-Write one test that creates the whole container with the real configuration. It finds missing types, wrong property names and removed packages in seconds:
-
-```csharp
-[Test]
-public void ContainerStarts()
-{
-    using var context = new XmlApplicationContext("file://~/objects.xml");
-}
-```
-
-It doesn't look at objects with `singleton="false"` or `lazy-init="true"`: get each of those once with `GetObject`.
-
-More about these classes: [Test with the container](../testing/index.md).
+Start with [a test that starts the container](../testing/index.md#test-that-the-container-starts) with the real configuration. It finds most mistakes of an upgrade.

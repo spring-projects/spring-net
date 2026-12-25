@@ -68,6 +68,22 @@ It needs `using Spring.Testing.Microsoft;`.
 
 ::::
 
+## Test that the container starts
+
+Write this test first, with the real configuration. It finds missing types, wrong names of properties and removed packages in seconds:
+
+<!-- snippet: testing-container-starts title="ContainerTests.cs" -->
+```csharp title="ContainerTests.cs"
+[Test]
+public void ContainerStarts()
+{
+    using var context = new XmlApplicationContext("file://~/objects.xml");
+}
+```
+<!-- endsnippet -->
+
+It doesn't look at objects with `singleton="false"` or `lazy-init="true"`. Get each of those once with `GetObject`.
+
 ## Use a configuration class
 
 `ConfigLocations` is for XML files. For a `[Configuration]` class, start the container yourself, in a base class for all your tests:
@@ -92,7 +108,19 @@ public abstract class ShopTests : AbstractDependencyInjectionSpringContextTests
 
 ## Replace an object
 
-Give a test its own version of an object in a second file:
+**With a configuration class**, derive a class for the tests, and override the method. Register the derived class in the place of the other:
+
+<!-- snippet: testing-replace-code title="TestConfiguration.cs" -->
+```csharp title="TestConfiguration.cs"
+[Configuration]
+public class TestConfiguration : ShopConfiguration
+{
+    public override IOrderRepository OrderRepository() => new NoOrders();
+}
+```
+<!-- endsnippet -->
+
+**With XML**, give the test its own version of the object in a second file:
 
 <!-- snippet: testing-replace -->
 ```csharp
@@ -107,7 +135,7 @@ protected override string[] ConfigLocations => ["file://~/objects.xml", "file://
 </objects>
 ```
 
-`NoOrders` is a class of the test project that implements `IOrderRepository`. The build has to copy the file:
+In both, `NoOrders` is a class of the test project that implements `IOrderRepository`. The build has to copy the file:
 
 ```xml title="Shop.Tests.csproj"
 <ItemGroup>

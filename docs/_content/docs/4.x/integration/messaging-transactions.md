@@ -21,7 +21,7 @@ public virtual NmsTemplate Template() => new(ConnectionFactory()) { SessionTrans
 ```
 <!-- endsnippet -->
 
-Both settings are needed. Then the message waits for the end of the transaction:
+`Always` lets other resources, here the session with the broker, take part in the end of the transaction. `SessionTransacted` makes the template wait for it. With both, the message leaves after the commit:
 
 <!-- snippet: messaging-transactions-database title="Orders.cs" -->
 ```csharp title="Orders.cs"
@@ -38,9 +38,10 @@ public void Place(string order)
 If the transaction rolls back, the message is dropped. This works with `NmsTemplate` only. Don't use `NmsTemplateAsync` in such a transaction: it sends at once, or fails with an `InvalidOperationException`.
 
 :::danger[On .NET Framework]
-There, the message is sent at once, even if the transaction rolls back later. In a program that isn't a web application, this line at the start corrects it:
+There, the message is sent at once, even if the transaction rolls back later.
 
-`Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.ThreadStaticStorage());`
+- In a program that isn't a web application, this line at the start corrects it: `Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.ThreadStaticStorage());`
+- In a web application, don't change the storage, because `Spring.Web` sets its own. Send the message after the method with `[Transaction]` has returned.
 :::
 
 :::caution[Not a distributed transaction]

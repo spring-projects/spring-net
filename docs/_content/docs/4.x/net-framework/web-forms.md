@@ -116,9 +116,9 @@ Some of the next pages use controls such as `<spring:ValidationError>`. The pref
 
 ## Configure the rest
 
-- **All other objects** are described as in any container. It reads XML only, but can [scan](../container/scanning.md) for classes with attributes: add `<context:component-scan>`.
+- **All other objects** are described as in any container. It starts from XML; a `<context:component-scan>` in it also finds [classes with attributes](../container/scanning.md), `[Configuration]` classes among them.
 - **More files:** add a `<resource>` for each. `~/` is the root of the application, and `assembly://` reads [from a library](../container/resources.md).
-- **Logging:** set the [logger factory](../container/logging.md) in `Application_Start` of `Global.asax`. That runs before the container starts.
+- **Logging:** set the [logger factory](../container/logging.md) in the static constructor of the class in `Global.asax.cs`. That runs before the container starts.
 - **Code that isn't a page** can call `ContextRegistry.GetContext()`, but not in `Application_Start`: the container starts after it. Prefer to [inject](web-forms-injection.md) what it needs.
 
 ## When it fails

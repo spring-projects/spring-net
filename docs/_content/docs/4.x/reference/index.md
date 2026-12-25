@@ -12,7 +12,6 @@ Each page lists all names of one kind, with their defaults and limits. The other
 | `<context:…>`, `<aop:…>`, `<tx:…>`, `<db:…>` | [XML: context, aop, tx and db](xml-context-aop-tx.md) |
 | `<v:…>`, `<nms:…>` | [XML: validation and nms](xml-validation-nms.md) |
 | The `<spring>` section of `app.config` | [XML: app.config sections](xml-app-config.md) |
-| Elements of your own | [Write an XML namespace of your own](custom-namespaces.md) |
 | Operators, literals, types in an expression | [Expression language](expression-language.md) |
 | `sum()`, `orderBy()`, `?{…}`, lambdas | [Collections, lambdas and functions](expression-collections.md) |
 | Names for `<db:provider>` | [Database providers](providers.md) |

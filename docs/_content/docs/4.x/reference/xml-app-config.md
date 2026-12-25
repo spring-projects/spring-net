@@ -59,20 +59,20 @@ The handlers are in `Spring.Context.Support`, in the assembly `Spring.Core`.
 |---|---|---|
 | `context` | `Spring.Context.Support.ContextHandler` | `<resource uri="…">` for each [file](../container/resources.md). `<context>` for a [child container](../container/index.md). Each needs at least one `<resource>` |
 | `objects` | `Spring.Context.Support.DefaultSectionHandler` | [Object definitions](xml-objects.md) in the file itself. The `context` reads them with `<resource uri="config://spring/objects"/>` |
-| `parsers` | `Spring.Context.Support.NamespaceParsersSectionHandler` | `<parser type="…">`: [your own namespaces](custom-namespaces.md). The namespaces of Spring.NET need no entry |
+| `parsers` | `Spring.Context.Support.NamespaceParsersSectionHandler` | `<parser type="…">`: [your own namespaces](../container/custom-namespaces.md). The namespaces of Spring.NET need no entry |
 | `resourceHandlers` | `Spring.Context.Support.ResourceHandlersSectionHandler` | `<handler protocol="db" type="…">`: a class for [addresses](../container/resources.md) such as `db://…` |
 | `typeAliases` | `Spring.Context.Support.TypeAliasesSectionHandler` | `<alias name="…" type="…">`: short names for `type="…"` and [expressions](expression-language.md#types-and-new-objects) |
 | `typeConverters` | `Spring.Context.Support.TypeConvertersSectionHandler` | `<converter for="…" type="…">`: a [type converter](converters-and-variables.md) |
 
 A `<context>` has these attributes:
 
-| Attribute | Default | |
+| Attribute | Default | Meaning |
 |---|---|---|
 | `name` | `spring.root` for the outer one | The name for `ContextRegistry.GetContext("…")` |
 | `type` | `XmlApplicationContext` | The class of the container |
 | `caseSensitive` | `true` | `false` ignores the case of object names |
 
-- In a web application, the handler is `Spring.Context.Support.WebContextHandler, Spring.Web`, or `MvcContextHandler` of `Spring.Web.Mvc5`.
+- In a web application, the handler is `Spring.Context.Support.WebContextHandler, Spring.Web`, or `MvcContextHandler` of `Spring.Web.Mvc5`. With both, the defaults are `WebApplicationContext` and `caseSensitive="false"`, and a `<context>` inside another one stops the start.
 - `Spring.Objects.Factory.Xml.ObjectFactorySectionHandler` makes an object factory of a section of your own. It is rarely useful.
 
 ## On modern .NET
@@ -82,4 +82,4 @@ A `<context>` has these attributes:
 - `web.config` isn't read.
 - Sections of your own keep working, also with the handler `System.Configuration.NameValueSectionHandler, System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089`.
 
-[Move to modern .NET](../upgrade/to-modern-dotnet.md) has a complete file with settings, and shows the way to the Generic Host and `appsettings.json`.
+[Move to modern .NET](../upgrade/to-modern-dotnet.md) has a complete file with settings. To use `appsettings.json`, put the container into the [Generic Host](../container/host.md).

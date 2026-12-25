@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- #region auto-proxy-retry-transaction-xml -->
+<objects xmlns="http://www.springframework.net"
+         xmlns:aop="http://www.springframework.net/aop"
+         xmlns:tx="http://www.springframework.net/tx">
+
+  <object id="retry" type="Spring.Aspects.RetryAdvice, Spring.Aop">
+    <property name="RetryExpression" value="on exception name TimeoutException retry 3x delay 100ms" />
+  </object>
+
+  <object id="transactional" type="Spring.Aop.Support.AttributeMatchMethodPointcut, Spring.Aop">
+    <property name="Attribute" value="Spring.Transaction.Interceptor.TransactionAttribute, Spring.Data" />
+  </object>
+
+  <!-- Outside of the transaction, which has no order. -->
+  <aop:config>
+    <aop:advisor pointcut-ref="transactional" advice-ref="retry" order="1" />
+  </aop:config>
+
+  <tx:attribute-driven transaction-manager="transactionManager" />
+
+</objects>
+<!-- #endregion -->

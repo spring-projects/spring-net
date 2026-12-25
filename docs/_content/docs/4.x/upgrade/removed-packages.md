@@ -9,7 +9,7 @@ Five packages have no version 4. Each one served a technology that .NET itself d
 
 | Package | Last version | What it was for |
 |---|---|---|
-| `Spring.Services` | 3.1.1 | .NET Remoting, WCF, web service proxies, Enterprise Services, Windows services |
+| `Spring.Services` | 3.1.1 | .NET Remoting, WCF, web service proxies, the exporter for Enterprise Services, Windows services |
 | `Spring.Messaging.Ems` | 2.0.1 | TIBCO EMS |
 | `Spring.Web.Extensions` | 3.1.1 | ASP.NET AJAX |
 | `Spring.Template.Velocity` | 3.1.1 | NVelocity templates |
@@ -80,13 +80,15 @@ Then remove the `*.asmx` handler of `Spring.Web.Services.WebServiceHandlerFactor
 
 ### Enterprise Services
 
-There is no replacement in .NET. If you used it for transactions over several databases, see [distributed transactions](what-differs.md#distributed-transactions).
+`EnterpriseServicesExporter` made a COM+ component of an object. On .NET Framework, derive a class from `ServicedComponent` yourself, and get the object from the container in it. Modern .NET has no Enterprise Services.
+
+The [transaction manager for COM+](../net-framework/enterprise-services.md) is still there, in `Spring.Data`. For several databases without COM+, see [distributed transactions](../data/transaction-managers.md#distributed-transactions).
 
 *In 3.x:* [Enterprise Services](../../3.x/enterprise-services.md)
 
 ### Windows services
 
-Use the Generic Host with the package `Microsoft.Extensions.Hosting.WindowsServices`, and [put the container into it](to-modern-dotnet.md#put-the-container-into-the-generic-host). On .NET Framework, derive from `ServiceBase`, create the container in `OnStart`, and dispose it in `OnStop`.
+Use the Generic Host with the package `Microsoft.Extensions.Hosting.WindowsServices`, and [put the container into it](../container/host.md). On .NET Framework, derive from `ServiceBase`, create the container in `OnStart`, and dispose it in `OnStop`.
 
 ### TIBCO EMS
 

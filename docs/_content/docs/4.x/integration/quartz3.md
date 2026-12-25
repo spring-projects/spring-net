@@ -5,7 +5,7 @@ description: Use Spring.Scheduling.Quartz3 on .NET Framework and on .NET 8 and 9
 
 On .NET Framework, .NET 8 and .NET 9, schedule jobs with the package `Spring.Scheduling.Quartz3`, which is for Quartz.NET 3. It gets fixes only, so on .NET 10 start with [Quartz 4](scheduling.md).
 
-Jobs, triggers and the scheduler are defined as [on that page](scheduling.md), with three differences.
+Jobs, triggers and the scheduler are defined as [on that page](scheduling.md), with the differences below. [From Quartz3 to Quartz4](../upgrade/quartz-3-to-4.md) lists the rest.
 
 **The assembly in XML** is `Spring.Scheduling.Quartz3`:
 

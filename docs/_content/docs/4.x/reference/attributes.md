@@ -19,7 +19,7 @@ In `Spring.Context.Attributes`. [Configure in code](../container/code-configurat
 | `[ImportResource("…")]` | Configuration class | Adds XML files | `DefinitionReader`: a reader for another format |
 | `[Lazy]` | Method, class | Creates the object when it is first used | `[Lazy(false)]` overrides `default-lazy-init` |
 | `[ObjectDef]` | `virtual` method | The result is an object with the name of the method | `Names = "a,b"`, without spaces, adds two more names. `InitMethod`, `DestroyMethod` |
-| `[Scope(…)]` | Method, class | `Singleton`, or a new object each time with `Prototype` | `Singleton`. `Request` and `Session` need Spring.Web, and mean `Singleton` elsewhere |
+| `[Scope(…)]` | Method, class | `Singleton`, or a new object each time with `Prototype` | `Singleton`. `Request` and `Session` need Spring.Web and a scanned class. On an `[ObjectDef]` method [they don't work](../net-framework/web-scopes.md), and without Spring.Web they mean `Singleton` |
 
 In `Spring.Stereotype`, for scanned classes:
 
@@ -67,7 +67,7 @@ The first three have `CacheName` and `Key`, which are required, `Condition` and 
 
 | Attribute | On | Effect | Defaults and limits |
 |---|---|---|---|
-| `[Transaction]` | Method, class | Runs in a [transaction](../data/transactions.md) | `Required`, `ReadCommitted`, `Timeout = -1`, `ReadOnly = false`, `RollbackFor`, `NoRollbackFor`, `AsyncFlowOption`. Not for [async methods](../upgrade/async.md) |
+| `[Transaction]` | Method, class | Runs in a [transaction](../data/transactions.md) | `Required`, `ReadCommitted`, `Timeout = -1`, `ReadOnly = false`, `RollbackFor`, `NoRollbackFor`, `AsyncFlowOption`. Not for [async methods](../aspects/async.md) |
 | `[Validated("…")]` | Parameter | Checks the argument with this [validator](../aspects/logging-and-validation.md) | Can be repeated |
 
 `[Transaction]` is in `Spring.Transaction.Interceptor`, and [Propagation, isolation and rollback rules](../data/transaction-settings.md) explains its values. `[Validated]` is in `Spring.Validation`.
@@ -76,7 +76,7 @@ The first three have `CacheName` and `Key`, which are required, `Condition` and 
 
 | Attribute | On | Effect |
 |---|---|---|
-| `[NamespaceParser]` | Class | `Namespace` and `SchemaLocation` of [your own XML elements](custom-namespaces.md) |
+| `[NamespaceParser]` | Class | `Namespace` and `SchemaLocation` of [your own XML elements](../container/custom-namespaces.md) |
 | `[ProxyIgnore]` | Interface | [Proxies](../aspects/proxies.md) don't implement this interface |
 
 ## Without effect

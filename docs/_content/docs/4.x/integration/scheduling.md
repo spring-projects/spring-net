@@ -5,7 +5,7 @@ description: Let Quartz.NET call a method of your objects at a time of day or at
 
 Define a job (what to call), a trigger (when), and a `SchedulerFactoryObject` that gets the trigger. It starts a [Quartz.NET](https://www.quartz-scheduler.net/) scheduler once the container has started, and shuts it down when the container is disposed.
 
-Add the package `Spring.Scheduling.Quartz4`. It needs .NET 10; everywhere else, use [Quartz 3](quartz3.md). If your jobs don't need objects of a Spring.NET container, you can do without it: Quartz.NET has `AddQuartz` and `AddQuartzHostedService`.
+Add the package `Spring.Scheduling.Quartz4`, which comes [with version 4](../start/packages.md). It needs .NET 10; everywhere else, use [Quartz 3](quartz3.md). If your jobs don't need objects of a Spring.NET container, you can do without it: Quartz.NET has `AddQuartz` and `AddQuartzHostedService`.
 
 ## Call a method each day
 

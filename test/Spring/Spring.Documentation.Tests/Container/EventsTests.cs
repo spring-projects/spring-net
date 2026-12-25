@@ -230,6 +230,18 @@ namespace Shop.Tests
             Assert.That(output, Is.EqualTo(new[] { "Booked 5" }));
         }
 
+        [Test]
+        public void ListenerInXml()
+        {
+            var output = ConsoleOutput.Of(() =>
+            {
+                using var context = new XmlApplicationContext("file://~/Container/events-listener.xml");
+                context.GetObject<Payments>().Receive(5);
+            });
+
+            Assert.That(output, Is.EqualTo(new[] { "Booked 5" }));
+        }
+
         private static CodeConfigApplicationContext Start(Type configuration)
         {
             var context = new CodeConfigApplicationContext();

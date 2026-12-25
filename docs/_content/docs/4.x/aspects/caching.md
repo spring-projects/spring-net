@@ -134,5 +134,5 @@ Each has a `Condition`. This one doesn't store `null`, which is stored otherwise
 - **Two callers at the same time** both run the method if the value is missing.
 - **An old value can come back.** A read that began before a change can store its value after `[InvalidateCache]`. Always set a `TimeToLive`, so that it goes away again.
 - **A key that is `null`** throws an `ArgumentNullException`.
-- **Async methods:** the cache keeps the `Task`, [also one that fails](../upgrade/async.md).
+- **Async methods:** the cache keeps the `Task`, [also one that fails](async.md).
 - **Calls inside the class** [don't pass the cache](proxies.md#calls-to-self).

@@ -125,7 +125,7 @@ The report in the XML still finds it, because `ref="OutputFormatter"` is the nam
 
 **3. Go on with the objects that need only moved ones**, here `PrimeGenerator`, then `ConsoleReport`. If you have to move an object earlier than something it needs, take that [through an `[Autowired]` property](../start/code-or-xml.md#mix-them).
 
-**4. Delete the file and `[ImportResource]`** when nothing is left. Elements such as `<tx:attribute-driven/>` have no attribute that replaces them: leave them in a small file.
+**4. Delete the file and `[ImportResource]`** when nothing is left. Elements such as `<tx:attribute-driven/>` have no attribute that replaces them: leave them in a small file, or [define the objects behind them](../data/transactions.md#without-xml).
 
 :::caution[Delete the element in the same step]
 If the XML has an object with the name of your method, the one from the XML is used, and your new method never runs. If the name is in `Names`, it is the other way round: the object from the XML is never created. Neither case gives an error.

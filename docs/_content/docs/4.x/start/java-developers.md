@@ -29,10 +29,10 @@ In XML, `<beans>` and `<bean class="…">` become `<objects>` and `<object type=
 
 - **No component model beyond the container.** There is no auto-configuration, no starter and no embedded server. The Generic Host and ASP.NET Core do that work in .NET.
 - **`[ObjectDef]` methods are `virtual` and take no parameters.** In Java, a `@Bean` method can ask for its dependencies as parameters. Here they come from another method or from an `[Autowired]` property.
-- **No `@Profile`, `@Conditional` or `@Scheduled`.** Use an `if` in the program that builds the context, and [Quartz.NET](../upgrade/quartz-3-to-4.md) for jobs.
+- **No `@Profile`, `@Conditional` or `@Scheduled`.** Use an `if` in the program that builds the context, and [Quartz.NET](../integration/scheduling.md) for jobs.
 - **Transactions roll back for every exception.** .NET has no checked exceptions. `NoRollbackFor` names the ones to commit for.
 - **Proxies are for interfaces, or for virtual methods.** A class that implements an interface is proxied through it.
-- **Aspects do not understand async methods.** See [Spring aspects and async methods](../upgrade/async.md).
+- **Aspects do not understand async methods.** See [Spring aspects and async methods](../aspects/async.md).
 - **No AspectJ expressions.** Pointcuts are objects that match by attribute, by regular expression or by type.
 
 Start with the [quick start](quick-start.md).

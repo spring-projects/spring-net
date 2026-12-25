@@ -27,7 +27,7 @@ Create each once. `AdoTemplate` and the transaction manager must get **the same 
 | Fill a `DataTable` or `DataSet` | [`ClassicAdoTemplate`](datasets.md) |
 | Use Dapper or EF Core | Your library, inside the transaction of Spring.NET: see below |
 
-`AdoTemplate` has no async methods. If you need them, use Dapper or EF Core, and [open the transaction yourself](../upgrade/async.md).
+`AdoTemplate` has no async methods. If you need them, use Dapper or EF Core, and [open the transaction yourself](../aspects/async.md).
 
 ## Use Dapper, EF Core or plain ADO.NET beside it
 

@@ -38,7 +38,7 @@ The exception of the driver is in `InnerException`. All derive from `DataAccessE
 
 ## Try again or not
 
-`TransientDataAccessException` is the base of those that can go away by themselves, such as a deadlock. Repeat the whole transaction then, not only the last statement. [Retry and exceptions](../aspects/retry-and-exceptions.md) does it with an aspect, which must be outside the transaction.
+`TransientDataAccessException` is the base of those that can go away by themselves, such as a deadlock. Repeat the whole transaction then, not only the last statement. [An aspect](../aspects/retry-and-exceptions.md) can do it, which must be [outside of the transaction](../aspects/auto-proxy.md#transactions-and-other-aspects).
 
 `NonTransientDataAccessException` is the base of those that come again, such as a violated constraint.
 

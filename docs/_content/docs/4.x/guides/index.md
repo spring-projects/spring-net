@@ -19,8 +19,8 @@ The commands in the guides start in this folder, the root of the repository. The
 | [Event registry](event-registry.md) | Loosely coupled events | | `Spring.IoCQuickStart.EventRegistry/src` |
 | [XML to code](xml-to-code.md) | Both configurations | | `Spring.CodeConfig.Migration/src/SpringApp` |
 | [Aspects](aspects-step-by-step.md) | Seven ways to a proxy | | `Spring.AopQuickStart/src/Spring.AopQuickStart.Step1` to `Step7` |
-| [ADO.NET](ado-net.md) | Queries | SQL Server | `Spring.DataQuickStart` |
 | [Transactions](transactions.md) | Commit, rollback | SQL Server | `Spring.TxQuickStart` |
+| [ADO.NET](ado-net.md) | Queries | SQL Server | `Spring.DataQuickStart` |
 | [Messaging](nms.md) | Queues, topics | ActiveMQ; Windows for the client | `Spring.NmsQuickStart/src/Spring/Spring.NmsQuickStart.Server`, then `.Client` |
 | [Quartz 3](quartz.md) | Scheduled jobs | | `Spring.Scheduling.Quartz.Example/src` |
 

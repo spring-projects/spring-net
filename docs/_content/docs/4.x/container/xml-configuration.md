@@ -84,7 +84,7 @@ To share values between some objects only, use a [parent definition](definition-
 
 ## Turn on attributes
 
-In XML, the container ignores `[Autowired]`, `[Value]`, `[Required]`, `[PostConstruct]` and `[PreDestroy]` in your classes, without an error. One element turns them on:
+In XML, the container ignores `[Autowired]`, `[Qualifier]`, `[Value]`, `[Required]`, `[PostConstruct]` and `[PreDestroy]` in your classes, without an error. One element turns them on:
 
 ```xml title="objects.xml" {4}
 <objects xmlns="http://www.springframework.net"
