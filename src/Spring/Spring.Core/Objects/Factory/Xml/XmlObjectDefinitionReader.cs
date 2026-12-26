@@ -317,20 +317,34 @@ public class XmlObjectDefinitionReader : AbstractObjectDefinitionReader
         {
             XmlSchemaException ex = args.Exception;
             XmlReader xmlReader = (XmlReader) sender;
-            if (!NamespaceParserRegistry.GetSchemas().Contains(xmlReader.NamespaceURI) && ex is XmlSchemaValidationException)
+            string namespaceUri = xmlReader.NamespaceURI;
+            // the reader has a copy of the schemas, so ask it: another thread can have added one since
+            if (!xmlReader.Settings.Schemas.Contains(namespaceUri) && ex is XmlSchemaValidationException)
             {
                 // try wellknown parsers
-                bool registered = NamespaceParserRegistry.RegisterWellknownNamespaceParserType(xmlReader.NamespaceURI);
-                if (registered)
+                NamespaceParserRegistry.RegisterWellknownNamespaceParserType(namespaceUri);
+
+                // read the file again only when that brought the schema, or it fails the same way forever
+                if (NamespaceParserRegistry.GetSchemas().Contains(namespaceUri))
                 {
                     throw new RetryParseException();
                 }
 
-                string removedPackage = NamespaceParserRegistry.GetRemovedNamespacePackage(xmlReader.NamespaceURI);
+                string removedPackage = NamespaceParserRegistry.GetRemovedNamespacePackage(namespaceUri);
                 if (removedPackage != null)
                 {
                     throw new XmlSchemaValidationException(
-                        $"The '{xmlReader.NamespaceURI}' namespace was provided by {removedPackage}, which was removed in Spring.NET 4.0. {ex.Message}",
+                        $"The '{namespaceUri}' namespace was provided by {removedPackage}, which was removed in Spring.NET 4.0. {ex.Message}",
+                        ex,
+                        ex.LineNumber,
+                        ex.LinePosition);
+                }
+
+                // no parser brings a schema for names without a namespace, or for those of the W3C
+                if (namespaceUri.Length > 0 && !namespaceUri.StartsWith("http://www.w3.org/", StringComparison.Ordinal))
+                {
+                    throw new XmlSchemaValidationException(
+                        $"No XML schema is registered for the namespace '{namespaceUri}'. Check the spelling, where upper and lower case count; a parser of your own needs a SchemaLocation. {ex.Message}",
                         ex,
                         ex.LineNumber,
                         ex.LinePosition);
