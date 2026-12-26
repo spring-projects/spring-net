@@ -125,8 +125,8 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         var comparer = (caseSensitive) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         aliasMap = new OrderedDictionary(comparer);
         singletonCache = new OrderedDictionary(comparer);
-        singletonLocks = new ConcurrentDictionary<string, Lazy<object>>(comparer);
-        singletonsInCreation = new OrderedDictionary(comparer);
+        singletonSlots = new ConcurrentDictionary<string, SingletonSlot>(comparer);
+        singletonsInCreation = new ConcurrentDictionary<string, object>(comparer);
         prototypesInCreation = new LogicalThreadContextSetVariable();
     }
 
@@ -467,10 +467,15 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         AssertUtils.ArgumentHasText(name, "The object name must not be empty.");
         AssertUtils.ArgumentNotNull(singleton, "singleton");
-        lock (GetSingletonLockFor(name))
+        SingletonSlot slot = GetSingletonSlot(name);
+        lock (slot)
         {
-            singletonCache[name] = singleton;
-            registeredSingletons.Add(name);
+            lock (singletonCache)
+            {
+                singletonCache[name] = singleton;
+                registeredSingletons.Add(name);
+                slot.Set(singleton);
+            }
         }
     }
 
@@ -1159,9 +1164,14 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     protected void RemoveSingleton(string name)
     {
         AssertUtils.ArgumentHasText(name, "name");
-        lock (GetSingletonLockFor(name))
+        SingletonSlot slot = GetSingletonSlot(name);
+        lock (slot)
         {
-            singletonCache.Remove(name);
+            lock (singletonCache)
+            {
+                singletonCache.Remove(name);
+                slot.Set(null);
+            }
         }
     }
 
@@ -1187,21 +1197,23 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </returns>
     public virtual IList<string> GetSingletonNames(Type type)
     {
+        DictionaryEntry[] singletons;
         lock (singletonCache)
         {
-            List<string> matches = new List<string>();
-            foreach (string name in singletonCache.Keys)
-            {
-                object singletonObject = singletonCache[name];
-                if (singletonObject != null && type.IsAssignableFrom(singletonObject.GetType())
-                                            && !matches.Contains(name))
-                {
-                    matches.Add(name);
-                }
-            }
-
-            return matches;
+            // not CopyTo, which doesn't keep the order
+            singletons = singletonCache.Cast<DictionaryEntry>().ToArray();
         }
+
+        List<string> matches = new List<string>();
+        foreach (DictionaryEntry singleton in singletons)
+        {
+            if (type.IsAssignableFrom(singleton.Value.GetType()))
+            {
+                matches.Add((string) singleton.Key);
+            }
+        }
+
+        return matches;
     }
 
     /// <summary>
@@ -1465,17 +1477,21 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <seealso cref="Spring.Objects.Factory.Support.AbstractObjectFactory.DestroyObject"/>
     protected virtual void DestroySingleton(string name)
     {
-        lock (singletonLocks)
+        SingletonSlot slot = GetSingletonSlot(name);
+        object singletonInstance;
+        lock (singletonCache)
         {
-            object tempObject = singletonCache[name];
+            singletonInstance = singletonCache[name];
             singletonCache.Remove(name);
             registeredSingletons.Remove(name);
+            slot.Set(null);
+        }
 
-            object singletonInstance = tempObject;
-            if (singletonInstance != null)
-            {
-                DestroyObject(name, singletonInstance);
-            }
+        // Without a lock, because the object can use the factory while it is destroyed. Only the thread that took it out
+        // of the cache comes here with it.
+        if (singletonInstance != null)
+        {
+            DestroyObject(name, singletonInstance);
         }
     }
 
@@ -1619,15 +1635,27 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
     private bool caseSensitive;
     private OrderedDictionary aliasMap;
+
+    /// <summary>
+    /// The singletons in the order in which they were cached.
+    /// </summary>
+    /// <remarks>
+    /// Every use of this field and of <see cref="registeredSingletons"/> is in a <c>lock</c> on this field. That lock is
+    /// taken last: no other lock is taken and no code of an object runs under it.
+    /// </remarks>
     private OrderedDictionary singletonCache;
-    private ConcurrentDictionary<string, Lazy<object>> singletonLocks;
+
+    /// <summary>
+    /// The lock of each singleton, with what <see cref="singletonCache"/> has under that name.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, SingletonSlot> singletonSlots;
 
     /// <summary>
     /// Set of registered singletons, containing the instance names in registration order
     /// </summary>
     private HashSet<string> registeredSingletons = new HashSet<string>();
 
-    private readonly IDictionary singletonsInCreation;
+    private readonly ConcurrentDictionary<string, object> singletonsInCreation;
 
     private readonly LogicalThreadContextSetVariable prototypesInCreation;
 
@@ -2342,9 +2370,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         RootObjectDefinition objectDefinition,
         object[] arguments)
     {
-        lock (GetSingletonLockFor(objectName))
+        SingletonSlot slot = GetSingletonSlot(objectName);
+        lock (slot)
         {
-            object sharedInstance = singletonCache[objectName];
+            object sharedInstance = slot.Current;
             if (sharedInstance == null)
             {
                 log.LogDebug("Creating shared instance of singleton object '{ObjectName}'", objectName);
@@ -2360,6 +2389,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 }
 
                 AddSingleton(objectName, sharedInstance);
+                FinishSingleton(slot);
 
                 log.LogDebug("Cached shared instance of singleton object '{ObjectName}'", objectName);
             }
@@ -2391,17 +2421,17 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
         prototypesInCreation.Dispose();
 
+        ArrayList names;
         lock (singletonCache)
         {
-            // copy the keys into a new set, 'cos we are going to modifying the
-            // original collection (_singletonCache) as we destroy each singleton.
-            // we also want to traverse the keys in reverse order to destroy correctly
-            ArrayList keys = new ArrayList(singletonCache.Keys);
-            keys.Reverse();
-            foreach (string name in keys)
-            {
-                DestroySingleton(name);
-            }
+            names = new ArrayList(singletonCache.Keys);
+        }
+
+        // in reverse order, so that an object is destroyed before those that were there when it was created
+        names.Reverse();
+        foreach (string name in names)
+        {
+            DestroySingleton(name);
         }
     }
 
@@ -2438,27 +2468,23 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
     private void AfterSingletonCreation(string name)
     {
-        if (!IsSingletonCurrentlyInCreation(name))
+        if (!singletonsInCreation.TryRemove(name, out _))
         {
             throw new InvalidOperationException("Singleton " + name + " isn't currently in creation.");
         }
-
-        singletonsInCreation.Remove(name);
     }
 
     private void BeforeSingletonCreation(string name)
     {
-        if (singletonsInCreation.Contains(name))
+        if (!singletonsInCreation.TryAdd(name, EmptyObject))
         {
             throw new ObjectCurrentlyInCreationException(name);
         }
-
-        singletonsInCreation.Add(name, EmptyObject);
     }
 
     private bool IsSingletonCurrentlyInCreation(string name)
     {
-        return singletonsInCreation.Contains(name);
+        return singletonsInCreation.ContainsKey(name);
     }
 
     /// <summary>
@@ -2577,9 +2603,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     public virtual void RegisterSingleton(string name, object singletonObject)
     {
         AssertUtils.ArgumentHasText(name, "name", "The singleton object cannot be registered under an empty name.");
-        lock (GetSingletonLockFor(name))
+        SingletonSlot slot = GetSingletonSlot(name);
+        lock (slot)
         {
-            object oldObject = singletonCache[name];
+            object oldObject = slot.Current;
             if (oldObject != null)
             {
                 throw new ObjectDefinitionStoreException(
@@ -2587,6 +2614,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             }
 
             AddSingleton(name, singletonObject);
+            if (!IsSingletonCurrentlyInCreation(name))
+            {
+                FinishSingleton(slot);
+            }
         }
     }
 
@@ -2598,10 +2629,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     public bool ContainsSingleton(string name)
     {
         AssertUtils.ArgumentHasText(name, "name");
-        lock (GetSingletonLockFor(name))
-        {
-            return singletonCache.Contains(name);
-        }
+        return GetCachedSingleton(name) != null;
     }
 
     /// <summary>
@@ -2671,9 +2699,33 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <returns>The cached object if found, <see langword="null"/> otherwise.</returns>
     public virtual object GetSingleton(string objectName)
     {
-        lock (GetSingletonLockFor(objectName))
+        return GetCachedSingleton(objectName);
+    }
+
+    private object GetCachedSingleton(string name)
+    {
+        SingletonSlot slot = GetSingletonSlot(name);
+        object finished = slot.Finished;
+        if (finished != null)
         {
-            return singletonCache[objectName];
+            return finished;
+        }
+
+        // Another thread can be creating the object, and has put it into the cache already. The lock waits for its end.
+        lock (slot)
+        {
+            return slot.Current;
+        }
+    }
+
+    /// <summary>
+    /// Lets all threads read what the cache has for a singleton without the lock of that singleton, which the caller has.
+    /// </summary>
+    private void FinishSingleton(SingletonSlot slot)
+    {
+        lock (singletonCache)
+        {
+            slot.Finish();
         }
     }
 
@@ -2706,14 +2758,41 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         return IsAlias(objectName) || ContainsLocalObject(objectName);
     }
 
-    /// <summary>
-    /// Gets the singleton lock for a given object name.
-    /// </summary>
-    /// <param name="objectName">Name of the object.</param>
-    /// <returns>lock object</returns>
-    private object GetSingletonLockFor(string objectName)
+    private SingletonSlot GetSingletonSlot(string name)
     {
-        return singletonLocks.GetOrAdd(objectName, key => new Lazy<object>(() => new object())).Value;
+        return singletonSlots.GetOrAdd(name, _ => new SingletonSlot());
+    }
+
+    /// <summary>
+    /// The place of one singleton. A thread keeps the lock on it while it creates the object.
+    /// </summary>
+    /// <remarks>
+    /// It is written under the lock on <see cref="singletonCache"/>, so that both always have the same object.
+    /// </remarks>
+    [Serializable]
+    private sealed class SingletonSlot
+    {
+        private volatile object _current;
+        private volatile object _finished;
+
+        /// <summary>
+        /// The object in the cache. It gets there before it is finished, so that objects can refer to each other, and
+        /// only the thread that has the lock of this slot may see it then.
+        /// </summary>
+        public object Current => _current;
+
+        /// <summary>
+        /// The same object once every thread may see it, and <c>null</c> before.
+        /// </summary>
+        public object Finished => _finished;
+
+        public void Set(object instance)
+        {
+            _finished = null;
+            _current = instance;
+        }
+
+        public void Finish() => _finished = _current;
     }
 
     [Serializable]

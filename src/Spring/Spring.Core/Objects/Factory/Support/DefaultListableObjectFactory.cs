@@ -600,7 +600,18 @@ public class DefaultListableObjectFactory :
     protected override void DestroySingleton(string name)
     {
         base.DestroySingleton(name);
-        manualSingletonNames.Remove(name);
+
+        // a copy, because other threads read the names or destroy an object at the same time
+        lock (objectDefinitionMap)
+        {
+            if (manualSingletonNames.Contains(name))
+            {
+                var updatedSingletons = new OrderedSet<string>(manualSingletonNames);
+                updatedSingletons.Remove(name);
+                manualSingletonNames = updatedSingletons;
+            }
+        }
+
         ClearByTypeCache();
     }
 
