@@ -39,6 +39,11 @@ namespace Spring.Messaging.Listener;
 /// The current implementation uses the standard .NET thread pool.  Future implementations will
 /// use a custom (and pluggable) thread pool.
 /// </para>
+/// <para>
+/// The container reads the id, the body and the correlation id of each message, whatever the
+/// MessageReadPropertyFilter of the queue says.  A message that is moved to another queue keeps
+/// only the properties that were read.
+/// </para>
 /// </remarks>
 public abstract class AbstractPeekingMessageListenerContainer : AbstractMessageListenerContainer
 {
@@ -108,6 +113,15 @@ public abstract class AbstractPeekingMessageListenerContainer : AbstractMessageL
     protected override void DoInitialize()
     {
         messageQueue = MessageQueueFactory.CreateMessageQueue(MessageQueueObjectName);
+        if (messageQueue != null)
+        {
+            // The containers and the exception handlers need the id.  A moved message needs its body, and both
+            // it and a reply pass the correlation id on.
+            MessagePropertyFilter filter = messageQueue.MessageReadPropertyFilter;
+            filter.Id = true;
+            filter.Body = true;
+            filter.CorrelationId = true;
+        }
         //TODO would initialize resources for a seperate thread pool here.
     }
 

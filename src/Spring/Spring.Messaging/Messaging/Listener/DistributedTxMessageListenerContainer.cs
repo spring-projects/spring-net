@@ -168,7 +168,16 @@ public class DistributedTxMessageListenerContainer : AbstractTransactionalMessag
         IDistributedTransactionExceptionHandler exceptionHandler = DistributedTransactionExceptionHandler;
         if (exceptionHandler != null)
         {
-            exceptionHandler.OnException(exception, message);
+            try
+            {
+                exceptionHandler.OnException(exception, message);
+            }
+            catch (Exception)
+            {
+                // the caller logs the exception of the handler, which would hide this one
+                LOG.LogError(exception, "Execution of message listener failed, and the DistributedTransactionExceptionHandler failed for message [{MessageId}]", message.Id);
+                throw;
+            }
         }
     }
 }

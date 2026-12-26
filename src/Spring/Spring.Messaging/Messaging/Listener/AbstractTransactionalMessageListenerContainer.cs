@@ -95,13 +95,22 @@ public abstract class AbstractTransactionalMessageListenerContainer : AbstractPe
         }
         catch (Exception ex)
         {
-            RollbackOnException(status, ex);
+            // a subclass may have completed the transaction before the exception
+            if (!status.Completed)
+            {
+                RollbackOnException(status, ex);
+            }
+
             Thread.Sleep(RecoveryTimeSpan);
             throw;
         }
 
         //if status has indicated rollback only, will rollback.
-        PlatformTransactionManager.Commit(status);
+        if (!status.Completed)
+        {
+            PlatformTransactionManager.Commit(status);
+        }
+
         return messageReceived;
     }
 

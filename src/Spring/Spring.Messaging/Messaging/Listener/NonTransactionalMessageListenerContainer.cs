@@ -24,7 +24,8 @@ namespace Spring.Messaging.Listener;
 /// </summary>
 /// <remarks>
 /// Exceptions that occur during message processing are handled by an instance
-/// of <see cref="IExceptionHandler"/>.
+/// of <see cref="IExceptionHandler"/>.  Without one, they are logged.  In both cases the message
+/// has already left the queue.
 /// </remarks>
 /// <author>Mark Pollack</author>
 public class NonTransactionalMessageListenerContainer : AbstractPeekingMessageListenerContainer
@@ -44,16 +45,29 @@ public class NonTransactionalMessageListenerContainer : AbstractPeekingMessageLi
     }
 
     /// <summary>
-    /// Handles the listener exception.
+    /// Handles the listener exception by calling the <see cref="ExceptionHandler"/>, or by logging it
+    /// if there is no handler.
     /// </summary>
     /// <param name="e">The exception.</param>
     /// <param name="message">The message delivered that resultd in an processing exception.</param>
     protected virtual void HandleListenerException(Exception e, Message message)
     {
         IExceptionHandler exceptionHandler = ExceptionHandler;
-        if (exceptionHandler != null)
+        if (exceptionHandler == null)
+        {
+            LOG.LogError(e, "Execution of message listener failed.  The message [{MessageId}] is lost, and no ExceptionHandler is set", message.Id);
+            return;
+        }
+
+        try
         {
             exceptionHandler.OnException(e, message);
+        }
+        catch (Exception)
+        {
+            // the caller logs the exception of the handler, which would hide this one
+            LOG.LogError(e, "Execution of message listener failed, and the ExceptionHandler failed for message [{MessageId}]", message.Id);
+            throw;
         }
     }
 

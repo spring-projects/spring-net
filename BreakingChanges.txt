@@ -281,6 +281,17 @@ Changes (3.1 to 4.0)
    that destroys the object itself in ValidateObject gets a second call for it: remove that code, or make DestroyObject
    safe to call twice.
 
+31. Spring.Messaging (MSMQ) no longer removes a message that has not been processed:
+   - With the transaction manager of a database, a TransactionalMessageListenerContainer commits the database before it
+     removes the message. A failed commit goes to the MessageTransactionExceptionHandler, and a message that cannot be
+     removed after the commit is delivered again. BeforeCommit and AfterCommit run before the message is removed.
+   - With a transaction that an inner one set to rollback-only, a message used to be consumed. It now goes to the handler
+     with an UnexpectedRollbackException, or is delivered again without one.
+   - SendToQueueExceptionHandler returns Rollback, and SendToQueueDistributedTransactionExceptionHandler throws, when the
+     error queue does not take the message or is not transactional. The message stays and blocks its queue until it moves.
+   - The containers read the id, body and correlation id of each message, whatever the read filter says.
+   - An override of these container or handler methods may see a completed transaction, Rollback or an exception.
+
 Changes (3.0.x to 3.1)
 ========================
 

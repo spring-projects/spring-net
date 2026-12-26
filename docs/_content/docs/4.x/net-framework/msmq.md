@@ -158,13 +158,15 @@ A listener container waits for messages on threads of its own, and calls the han
 With the configuration above, the message returns to the queue and is delivered again. After three more attempts it goes to `FailedOrderQueue`. There is no pause between them: all four can be over in a few milliseconds. When the database is away for a moment, all waiting messages end there, so plan how to send them again.
 
 :::danger[What loses messages]
-- The queue for failed messages must exist and be transactional. If it can't take the message, the message is dropped, with an error in the log.
-- `NonTransactionalMessageListenerContainer` hides the exception. Set its `ExceptionHandler`, or you never hear of it.
+- `NonTransactionalMessageListenerContainer` loses each message whose handling fails. It logs the exception, as an error. To keep the message elsewhere, set its `ExceptionHandler`.
 - Inside a `TransactionScope`, also that of `TxScopeTransactionManager`, a message to a queue that isn't transactional disappears without an error. Use a transactional queue. Such a send needs MSDTC.
+- MSMQ also discards, without an error, a message that moves to a queue for failed messages that isn't transactional. Spring.NET asks MSMQ first, and keeps the message. When MSMQ doesn't answer, for example without the permission to get the properties of the queue, it logs a warning and sends. It doesn't ask about a queue with `RemoteQueue` and `RemoteQueueIsTransactional`.
 :::
 
-- Without `MessageTransactionExceptionHandler`, a message that always fails is delivered again and again, without a pause.
-- The attempts are counted in memory. After a restart, the count begins again.
+- The queue for failed messages must exist and be transactional. While it can't take a message, the message stays in its queue and blocks the ones behind it. It is delivered again and again, and each attempt logs an error.
+- Without `MessageTransactionExceptionHandler`, a message that always fails is delivered again and again, and blocks the ones behind it.
+- With `MessageQueueTransactionManager`, as above, there is no pause between these deliveries. With the transaction manager of a database, or with DTC, the container waits for `RecoveryTimeSpan`, 1 second by default.
+- The attempts are counted in memory, for the 10,000 messages that failed last. After a restart, the count begins again.
 
 ## Together with a database
 
@@ -172,11 +174,18 @@ Keep `MessageQueueTransactionManager` in the listener container, and let the han
 
 For `[Transaction]`, give `OrderHandler` an interface that contains `Handle`. Without one, the attribute does nothing here, [without an error](../data/transactions.md#where-the-attribute-works).
 
-Don't give the listener container the transaction manager of the database instead. It then removes the message before the database commits, and loses it when the commit fails.
+The listener container also takes the transaction manager of the database, such as `AdoPlatformTransactionManager`, as its `PlatformTransactionManager`. Then the container begins the database transaction, and the handler needs no `[Transaction]`. After the handler, the database commits first and the message is removed second:
 
-`DistributedTxMessageListenerContainer` avoids both, with a `TxScopeTransactionManager` and MSDTC. Its handler for failures is `SendToQueueDistributedTransactionExceptionHandler`.
+- If the commit fails, the message stays. `MessageTransactionExceptionHandler` decides about it, as for a failure of the handler.
+- If the message can't be removed after the commit, it is delivered again.
 
-The other direction has the same gap: a message that you send inside a database transaction leaves at once, and stays when the database rolls back. Send it after the commit, or use `TxScopeTransactionManager` with MSDTC and a transactional queue.
+Either way, a message is delivered at least once, so the handler must accept one that it has seen.
+
+`DistributedTxMessageListenerContainer` commits the database and the queue together, with a `TxScopeTransactionManager` and MSDTC. Its handler for failures is `SendToQueueDistributedTransactionExceptionHandler`. When the queue for failed messages doesn't take a message, the transaction rolls back.
+
+What a handler sends to a transactional queue is part of the transaction of the received message. It also goes out when that message moves to `FailedOrderQueue`, although the database rolled back. So send after the database work has succeeded: with `MessageQueueTransactionManager`, after the `[Transaction]` method has returned.
+
+Outside a listener, the other direction has the same gap: a message that you send inside a database transaction leaves at once, and stays when the database rolls back. Send it after the commit, or use `TxScopeTransactionManager` with MSDTC and a transactional queue.
 
 The example [Spring.MsmqQuickStart](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.MsmqQuickStart) has a client and a server.
 

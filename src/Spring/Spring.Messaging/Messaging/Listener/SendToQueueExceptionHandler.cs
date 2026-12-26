@@ -22,11 +22,16 @@ namespace Spring.Messaging.Listener;
 /// Keeps track of the Message's Id property in memory with a count of how many times an
 /// exception has occurred. If that count is greater than the handler's MaxRetry count it
 /// will be sent to another queue using the provided MessageQueueTransaction. The queue to
-/// send the message to is specified via the property MessageQueueObjectName.
+/// send the message to is specified via the property MessageQueueObjectName. That queue has to be
+/// transactional. When it doesn't take the message, the message stays in the queue it came from and
+/// the next failure tries to send it again.
 /// </summary>
 public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, IMessageTransactionExceptionHandler
 {
     private static readonly ILogger LOG = LogManager.GetLogger(typeof(SendToQueueExceptionHandler));
+
+    // what MSMQ returns for a message without a correlation id
+    private static readonly string s_noCorrelationId = Guid.Empty + @"\0";
 
     private string[] messageAlreadyProcessedExceptionNames;
 
@@ -65,25 +70,19 @@ public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, 
         string messageId = message.Id;
         lock (messageMapMonitor)
         {
-            MessageStats messageStats = null;
-            if (messageMap.Contains(messageId))
-            {
-                messageStats = (MessageStats) messageMap[messageId];
-            }
-            else
-            {
-                messageStats = new MessageStats();
-                messageMap[messageId] = messageStats;
-            }
-
-            messageStats.Count++;
+            MessageStats messageStats = CountFailure(messageId);
             LOG.LogWarning("Message Error Count = [{MessageErrorCount}] for message id = [{MessageId}]", messageStats.Count, messageId);
 
             if (messageStats.Count > MaxRetry)
             {
                 LOG.LogInformation("Maximum number of redelivery attempts exceeded for message id = [{MessageId}]", messageId);
-                messageMap.Remove(messageId);
-                return SendMessageToQueue(message, messageQueueTransaction);
+                TransactionAction action = SendMessageToQueue(message, messageQueueTransaction);
+                if (action == TransactionAction.Commit)
+                {
+                    ForgetFailures(messageId);
+                }
+
+                return action;
             }
             else
             {
@@ -121,11 +120,20 @@ public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, 
     /// </summary>
     /// <param name="message">The message.</param>
     /// <param name="messageQueueTransaction">The message queue transaction.</param>
-    /// <returns>TransactionAction.Commit</returns>
+    /// <returns>
+    /// TransactionAction.Commit when the queue has taken the message; TransactionAction.Rollback, after
+    /// logging why, when it hasn't.
+    /// </returns>
     protected virtual TransactionAction SendMessageToQueue(Message message,
         MessageQueueTransaction messageQueueTransaction)
     {
         MessageQueue mq = MessageQueueFactory.CreateMessageQueue(MessageQueueObjectName);
+        if (DiscardsTransactionalMessages(mq, LOG))
+        {
+            LOG.LogError("Could not send message with id = [{MessageId}] to queue [{Path}], which is not transactional.  The message stays in the queue it came from", message.Id, mq.Path);
+            return TransactionAction.Rollback;
+        }
+
         try
         {
             LOG.LogInformation("Sending message with id = [{MessageId}] to queue [{Path}].", message.Id, mq.Path);
@@ -135,11 +143,8 @@ public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, 
         }
         catch (Exception e)
         {
-            if (LOG.IsEnabled(LogLevel.Error))
-            {
-                LOG.LogError(e, "Could not send message with id = [{MessageId}] to queue [{Path}].", message.Id, mq.Path);
-                LOG.LogError("Message will not be processed.  Message Body = {MessageBody}", message.Body);
-            }
+            LOG.LogError(e, "Could not send message with id = [{MessageId}] to queue [{Path}].  The message stays in the queue it came from", message.Id, mq.Path);
+            return TransactionAction.Rollback;
         }
 
         return TransactionAction.Commit;
@@ -148,7 +153,8 @@ public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, 
     /// <summary>
     /// Template method called before the message that caused the exception is
     /// send to another queue.  The default behavior is to set the CorrelationId
-    /// to the current message's Id value for tracking purposes.  Subclasses
+    /// to the current message's Id value for tracking purposes, when the message
+    /// has none or the read filter of its queue left it out.  Subclasses
     /// can use other means, perhaps using the AppSpecific field or modifying the
     /// body of the message to a known shared format that keeps track of
     /// the full 'lifecycle' of the message as it goes from queue-to-queue.
@@ -156,7 +162,17 @@ public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, 
     /// <param name="message">The message.</param>
     protected virtual void ProcessExceptionalMessage(Message message)
     {
-        if (message.CorrelationId == null)
+        string correlationId = null;
+        try
+        {
+            correlationId = message.CorrelationId;
+        }
+        catch (InvalidOperationException)
+        {
+            // the read filter of the queue leaves it out
+        }
+
+        if (correlationId == null || correlationId == s_noCorrelationId)
         {
             message.CorrelationId = message.Id;
         }
@@ -166,6 +182,8 @@ public class SendToQueueExceptionHandler : AbstractSendToQueueExceptionHandler, 
 internal class MessageStats
 {
     private int count;
+
+    public LinkedListNode<string> Node { get; set; }
 
     public int Count
     {
