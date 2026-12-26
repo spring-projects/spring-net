@@ -33,7 +33,7 @@ public class DiscountRule(string condition)
 
 `new DiscountRule("Coupon != null and Lines.!{Price * Count}.sum() > #limit")` is a rule. `#limit` is a variable, which comes from the dictionary.
 
-Several threads can use one parsed expression, unless it calls a method on objects, or with arguments, of different types. Then parse one for each thread.
+Several threads can use one parsed expression.
 
 ## Use one in the configuration
 
