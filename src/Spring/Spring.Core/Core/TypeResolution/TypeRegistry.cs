@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using Spring.Util;
 
 namespace Spring.Core.TypeResolution;
@@ -413,7 +414,7 @@ public sealed class TypeRegistry
     public const string NullableBoolArrayAlias = "bool?[]";
 
     private static readonly object syncRoot = new object();
-    private static IDictionary<string, Type> types = new Dictionary<string, Type>();
+    private static readonly ConcurrentDictionary<string, Type> types = new();
 
     /// <summary>
     /// Registers standard and user-configured type aliases.

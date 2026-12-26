@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Spring.Util;
 
@@ -48,24 +49,15 @@ public class SafeConstructor : IDynamicConstructor
 {
     private ConstructorInfo constructorInfo;
 
-    private static readonly IDictionary<ConstructorInfo, ConstructorDelegate> constructorCache = new Dictionary<ConstructorInfo, ConstructorDelegate>();
+    private static readonly ConcurrentDictionary<ConstructorInfo, ConstructorDelegate> constructorCache = new();
 
     /// <summary>
     /// Obtains cached constructor info or creates a new entry, if none is found.
     /// </summary>
     private static ConstructorDelegate GetOrCreateDynamicConstructor(ConstructorInfo constructorInfo)
     {
-        ConstructorDelegate method;
-        if (!constructorCache.TryGetValue(constructorInfo, out method))
-        {
-            method = DynamicReflectionManager.CreateConstructor(constructorInfo);
-            lock (constructorCache)
-            {
-                constructorCache[constructorInfo] = method;
-            }
-        }
-
-        return method;
+        // read without a lock, also while another thread adds to the cache
+        return constructorCache.GetOrAdd(constructorInfo, static key => DynamicReflectionManager.CreateConstructor(key));
     }
 
     private ConstructorDelegate constructor;

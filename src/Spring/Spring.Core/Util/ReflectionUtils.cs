@@ -15,6 +15,7 @@
  */
 
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -1612,7 +1613,7 @@ public sealed class ReflectionUtils
 
     private delegate void MemberwiseCopyHandler(object a, object b);
 
-    private static readonly Dictionary<Type, MemberwiseCopyHandler> s_handlerCache = new Dictionary<Type, MemberwiseCopyHandler>();
+    private static readonly ConcurrentDictionary<Type, MemberwiseCopyHandler> s_handlerCache = new();
 
     private static MemberwiseCopyHandler GetImpl(Type type)
     {

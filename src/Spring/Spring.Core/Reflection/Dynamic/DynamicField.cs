@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Spring.Util;
 
@@ -59,7 +60,7 @@ public class SafeField : IDynamicField
 {
     private readonly FieldInfo fieldInfo;
 
-    private static readonly IDictionary<FieldInfo, DynamicFieldCacheEntry> fieldCache = new Dictionary<FieldInfo, DynamicFieldCacheEntry>();
+    private static readonly ConcurrentDictionary<FieldInfo, DynamicFieldCacheEntry> fieldCache = new();
 
     /// <summary>
     /// Holds cached Getter/Setter delegates for a Field
@@ -81,17 +82,9 @@ public class SafeField : IDynamicField
     /// </summary>
     private static DynamicFieldCacheEntry GetOrCreateDynamicField(FieldInfo field)
     {
-        DynamicFieldCacheEntry fieldInfo;
-        if (!fieldCache.TryGetValue(field, out fieldInfo))
-        {
-            fieldInfo = new DynamicFieldCacheEntry(DynamicReflectionManager.CreateFieldGetter(field), DynamicReflectionManager.CreateFieldSetter(field));
-            lock (fieldCache)
-            {
-                fieldCache[field] = fieldInfo;
-            }
-        }
-
-        return fieldInfo;
+        // read without a lock, also while another thread adds to the cache
+        return fieldCache.GetOrAdd(field, static key => new DynamicFieldCacheEntry(
+            DynamicReflectionManager.CreateFieldGetter(key), DynamicReflectionManager.CreateFieldSetter(key)));
     }
 
     private readonly FieldGetterDelegate getter;
