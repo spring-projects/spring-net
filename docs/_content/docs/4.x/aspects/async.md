@@ -47,7 +47,8 @@ public class Payments(AdoTemplate ado) : IPayments
 ### Which methods are refused
 
 - The return type that the method declares decides. It makes no difference that a task is already complete.
-- With `[Transaction]` on a class, only its async methods throw. The others have their transactions.
+- With `[Transaction]` on a class or an interface, only its async methods throw. The others have their transactions.
+- The attribute on a method of an interface counts for every class that implements it.
 - The propagations `Never` and `NotSupported` are allowed, because the method then runs without a transaction. To exempt one async method of a class that has the attribute, put `[Transaction(TransactionPropagation.NotSupported)]` on it.
 - `DisposeAsync` counts, too. When `[Transaction]` on the class or `<tx:method name="*">` covers it, `await using` on the proxy fails. Give this method `NotSupported`.
 - A type that is also `IEnumerable`, such as a query of an object-relational mapper, isn't refused. The transaction then ends before the query is read.
@@ -61,10 +62,10 @@ Its return type doesn't tell that the method is async. The transaction commits a
 The exception comes with the first call, not when the container starts. Search for methods that have both, in your classes and in the names that your `<tx:advice>` elements match:
 
 ```text
-\[Transaction[^\]]*\]\s*public\s+(override\s+|virtual\s+)?(async|Task|ValueTask|IAsyncEnumerable)
+\[Transaction[^\]]*\]\s*(public\s+)?(override\s+|virtual\s+)?(async|Task|ValueTask|IAsyncEnumerable)
 ```
 
-This finds the attribute on methods. It can also be on a class: check the async methods of those classes, too.
+This finds the attribute on the methods of classes and interfaces. It can also be on a class or an interface itself: check the async methods of those, too.
 
 ## Use a transaction in async code
 

@@ -45,6 +45,51 @@ public class WithoutAttribute
 [Transaction]
 public class InheritsTheMethod : WithoutAttribute, IOnClass;
 
+[Transaction]
+public interface IOnInterface
+{
+    void Run(Action action);
+}
+
+public interface IExtends : IOnInterface
+{
+    void Own(Action action);
+}
+
+public class ImplementsBoth : IExtends
+{
+    public void Run(Action action) => action();
+    public void Own(Action action) => action();
+}
+
+public class Explicit : IPlaces
+{
+    void IPlaces.OnMethod(Action action) => action();
+    void IPlaces.ThroughThis(Action action) => action();
+    void IPlaces.OnInterface(Action action) => action();
+}
+
+public class ClassWins : IPlaces
+{
+    public void OnMethod(Action action) => action();
+    public void ThroughThis(Action action) => action();
+    [Transaction(TransactionPropagation.NotSupported)] public void OnInterface(Action action) => action();
+}
+
+public interface IAsyncPlace
+{
+    [Transaction] Task RunAsync(Action action);
+}
+
+public class AsyncPlace : IAsyncPlace
+{
+    public Task RunAsync(Action action)
+    {
+        action();
+        return Task.CompletedTask;
+    }
+}
+
 public class NoInterface(string field)
 {
     [Transaction] public virtual void Virtual(Action<string> action) => action(field);
@@ -82,9 +127,37 @@ public class TransactionRuleTests
 
         places.OnMethod(() => Assert.That(InTransaction()));
         places.ThroughThis(() => Assert.That(InTransaction(), Is.False));
-        places.OnInterface(() => Assert.That(InTransaction(), Is.False));
+        places.OnInterface(() => Assert.That(InTransaction()));
         SampleTransactions.Proxy<IOnClass>(new OnClass(), _manager).Run(() => Assert.That(InTransaction()));
         SampleTransactions.Proxy<IOnClass>(new InheritsTheMethod(), _manager).Run(() => Assert.That(InTransaction(), Is.False));
+    }
+
+    [Test]
+    public void TheAttributeWorksOnAnInterface()
+    {
+        var both = SampleTransactions.Proxy<IExtends>(new ImplementsBoth(), _manager);
+        both.Run(() => Assert.That(InTransaction()));
+        both.Own(() => Assert.That(InTransaction(), Is.False));
+
+        var isExplicit = SampleTransactions.Proxy<IPlaces>(new Explicit(), _manager);
+        isExplicit.OnInterface(() => Assert.That(InTransaction()));
+        isExplicit.OnMethod(() => Assert.That(InTransaction(), Is.False));
+    }
+
+    [Test]
+    public void TheAttributeOfTheClassWins()
+    {
+        var places = SampleTransactions.Proxy<IPlaces>(new ClassWins(), _manager);
+
+        places.OnInterface(() => Assert.That(TransactionSynchronizationManager.ActualTransactionActive, Is.False));
+    }
+
+    [Test]
+    public void AnAsyncMethodOfAnInterfaceIsRefused()
+    {
+        var place = SampleTransactions.Proxy<IAsyncPlace>(new AsyncPlace(), _manager);
+
+        Assert.That(() => { _ = place.RunAsync(() => Assert.Fail("ran")); }, Throws.TypeOf<TransactionUsageException>());
     }
 
     [Test]

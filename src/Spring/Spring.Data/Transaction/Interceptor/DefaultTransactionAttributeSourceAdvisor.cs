@@ -70,6 +70,6 @@ public class DefaultTransactionAttributeSourceAdvisor : StaticMethodMatcherPoint
     /// </returns>
     public override bool Matches(MethodInfo method, Type targetClass)
     {
-        return (_transactionAttributeSource.ReturnTransactionAttribute((MethodInfo) method, targetClass) != null);
+        return TransactionAttributeSourceMatcher.Matches(_transactionAttributeSource, method, targetClass);
     }
 }

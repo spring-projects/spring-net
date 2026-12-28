@@ -42,7 +42,7 @@ public abstract class AbstractTransactionAttributeSourcePointcut : StaticMethodM
     public override bool Matches(MethodInfo method, Type targetType)
     {
         ITransactionAttributeSource tas = TransactionAttributeSource;
-        return (tas == null || TransactionAttributeSource.ReturnTransactionAttribute(method, targetType) != null);
+        return tas == null || TransactionAttributeSourceMatcher.Matches(tas, method, targetType);
     }
 
     protected abstract ITransactionAttributeSource TransactionAttributeSource { get; }
