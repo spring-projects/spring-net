@@ -36,21 +36,36 @@ namespace Spring.Aspects.Cache;
 /// will be cached are retrieved from the <see cref="CacheResultAttribute"/> and/or
 /// <see cref="CacheResultItemsAttribute"/> that are defined on the pointcut.
 /// </p>
+/// <p>
+/// For a method that returns a <see cref="Task{TResult}"/> or a <see cref="ValueTask{TResult}"/>,
+/// the result of the task is cached when the task has succeeded, so that a synchronous
+/// method can share it. A task that fails or is cancelled leaves the cache as it was.
+/// </p>
 /// </remarks>
 /// <seealso cref="CacheResultAttribute"/>
 /// <seealso cref="CacheResultItemsAttribute"/>
 /// <author>Aleksandar Seovic</author>
 public class CacheResultAdvice : BaseCacheAdvice, IMethodInterceptor
 {
-    private class CacheResultInfo
+    private sealed class CacheResultInfo(MethodInfo method, CacheResultAttribute resultInfo, CacheResultItemsAttribute[] itemInfoArray)
     {
-        public readonly CacheResultAttribute ResultInfo;
-        public readonly CacheResultItemsAttribute[] ItemInfoArray;
+        public readonly CacheResultAttribute ResultInfo = resultInfo;
+        public readonly CacheResultItemsAttribute[] ItemInfoArray = itemInfoArray;
 
-        public CacheResultInfo(CacheResultAttribute resultInfo, CacheResultItemsAttribute[] itemInfoArray)
+        /// <summary>Null if the method is synchronous.</summary>
+        public readonly TaskLike TaskLike = TaskLike.For(method.ReturnType);
+
+        /// <summary>What the method returns, or what its task gives.</summary>
+        public Type ResultType => TaskLike?.ResultType ?? method.ReturnType;
+
+        /// <summary>
+        /// Another method can have stored a value under the same key, and an earlier version stored tasks.
+        /// </summary>
+        public bool CanReturn(object value)
         {
-            ResultInfo = resultInfo;
-            ItemInfoArray = itemInfoArray;
+            return value == null
+                ? ResultType == typeof(void) || !ResultType.IsValueType || Nullable.GetUnderlyingType(ResultType) != null
+                : CanBeCached(value) && ResultType.IsInstanceOfType(value);
         }
     }
 
@@ -63,7 +78,7 @@ public class CacheResultAdvice : BaseCacheAdvice, IMethodInterceptor
             var resultInfo = (CacheResultAttribute) GetCustomAttribute(method, typeof(CacheResultAttribute));
             var itemInfoArray = (CacheResultItemsAttribute[]) GetCustomAttributes(method, typeof(CacheResultItemsAttribute));
 
-            return new CacheResultInfo(resultInfo, itemInfoArray);
+            return new CacheResultInfo(method, resultInfo, itemInfoArray);
         });
 
         return cacheResultInfo;
@@ -121,107 +136,132 @@ public class CacheResultAdvice : BaseCacheAdvice, IMethodInterceptor
     public object Invoke(IMethodInvocation invocation)
     {
         CacheResultInfo cacheResultInfo = GetCacheResultInfo(invocation.Method);
+        CacheResultAttribute resultInfo = cacheResultInfo.ResultInfo;
+        TaskLike taskLike = cacheResultInfo.TaskLike;
 
         // prepare variables for SpEL expressions
         IDictionary<string, object> vars = PrepareVariables(invocation.Method, invocation.Arguments);
 
-        bool cacheHit = false;
-        object returnValue = GetReturnValue(invocation, cacheResultInfo.ResultInfo, vars, out cacheHit);
-
-        if (!cacheHit && cacheResultInfo.ItemInfoArray.Length > 0 && returnValue is IEnumerable)
+        ICache cache = null;
+        object resultKey = null;
+        if (resultInfo != null)
         {
-            CacheResultItems((IEnumerable) returnValue, cacheResultInfo.ItemInfoArray, vars);
+            AssertUtils.ArgumentNotNull(resultInfo.KeyExpression, "Key",
+                "The cache attribute is missing the key definition.");
+
+            resultKey = resultInfo.KeyExpression.GetValue(null, vars);
+            cache = GetCache(resultInfo.CacheName);
+            if (TryGetResult(cache, resultKey, cacheResultInfo, out object cachedValue))
+            {
+                return taskLike == null ? cachedValue : taskLike.ToReturnType(taskLike.FromValue(cachedValue));
+            }
         }
 
-        return returnValue;
+        object returnValue = invocation.Proceed();
+        if (taskLike == null)
+        {
+            CacheResult(returnValue, cache, resultKey, cacheResultInfo, vars);
+            return returnValue;
+        }
+
+        return returnValue == null
+            ? null
+            : taskLike.ToReturnType(CacheResultLater(taskLike.ToTask(returnValue), cache, resultKey, cacheResultInfo, vars));
     }
 
     /// <summary>
-    /// Obtains return value either from cache or by invoking target method
-    /// and caches it if necessary.
+    /// Looks for a result in the cache that the method can return.
     /// </summary>
-    /// <param name="invocation">
-    /// The method invocation that is being intercepted.
+    private bool TryGetResult(ICache cache, object resultKey, CacheResultInfo cacheResultInfo, out object result)
+    {
+        bool isLogDebugEnabled = logger.IsEnabled(LogLevel.Debug);
+        string cacheName = cacheResultInfo.ResultInfo.CacheName;
+
+        object cachedValue = cache.Get(resultKey);
+        result = NullValue.Equals(cachedValue) ? null : cachedValue;
+
+        if (cachedValue != null && cacheResultInfo.CanReturn(result))
+        {
+            if (isLogDebugEnabled)
+            {
+                logger.LogDebug("Object for key [{Key}] found in cache [{CacheName}]. Aborting invocation...", resultKey, cacheName);
+            }
+
+            return true;
+        }
+
+        if (isLogDebugEnabled)
+        {
+            if (cachedValue != null)
+            {
+                logger.LogDebug("Object for key [{Key}] was of type [{ReturnValueType}] which is not compatible with return type [{ReturnType}]. Proceeding...", resultKey, cachedValue.GetType(), cacheResultInfo.ResultType);
+            }
+            else
+            {
+                logger.LogDebug("Object for key [{Key}] was not found in cache [{CacheName}]. Proceeding...", resultKey, cacheName);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Caches the result of an async method when its work has succeeded.
+    /// </summary>
+    /// <returns><paramref name="work"/>, which decides what the caller sees.</returns>
+    private async Task<Task> CacheResultLater(Task work, ICache cache, object resultKey, CacheResultInfo cacheResultInfo, IDictionary<string, object> vars)
+    {
+        if (await TaskLike.FailureOf(work).ConfigureAwait(false) == null)
+        {
+            CacheResult(cacheResultInfo.TaskLike.ResultOf(work), cache, resultKey, cacheResultInfo, vars);
+        }
+
+        return work;
+    }
+
+    /// <summary>
+    /// Caches a result as a whole, its items, or both, as the attributes of the method say.
+    /// </summary>
+    /// <param name="result">
+    /// The result of the target method.
     /// </param>
-    /// <param name="resultInfo">
-    /// Attribute specifying where and how to cache return value. Can be <c>null</c>,
-    /// in which case no caching of the result as a whole will be performed
-    /// (if the result is collection, individual items could still be cached separately).
+    /// <param name="cache">
+    /// The cache for the result as a whole. Can be <c>null</c>, in which case only the items are cached.
+    /// </param>
+    /// <param name="resultKey">
+    /// The key of the result as a whole.
+    /// </param>
+    /// <param name="cacheResultInfo">
+    /// The attributes of the method.
     /// </param>
     /// <param name="vars">
     /// Variables for expression evaluation.
     /// </param>
-    /// <param name="cacheHit">
-    /// Returns <c>true</c> if the return value was found in cache, <c>false</c> otherwise.
-    /// </param>
-    /// <returns>
-    /// Return value for the specified <paramref name="invocation"/>.
-    /// </returns>
-    private object GetReturnValue(IMethodInvocation invocation, CacheResultAttribute resultInfo, IDictionary<string, object> vars, out bool cacheHit)
+    private void CacheResult(object result, ICache cache, object resultKey, CacheResultInfo cacheResultInfo, IDictionary<string, object> vars)
     {
-        if (resultInfo != null)
+        CacheResultAttribute resultInfo = cacheResultInfo.ResultInfo;
+
+        if (cache != null && CanBeCached(result) && EvalCondition(resultInfo.Condition, resultInfo.ConditionExpression, result, vars))
         {
-            bool isLogDebugEnabled = logger.IsEnabled(LogLevel.Debug);
-
-            AssertUtils.ArgumentNotNull(resultInfo.KeyExpression, "Key",
-                "The cache attribute is missing the key definition.");
-
-            object returnValue = null;
-            object resultKey = resultInfo.KeyExpression.GetValue(null, vars);
-
-            ICache cache = GetCache(resultInfo.CacheName);
-            returnValue = cache.Get(resultKey);
-            cacheHit = (returnValue != null);
-
-            if (NullValue.Equals(returnValue))
+            if (logger.IsEnabled(LogLevel.Debug))
             {
-                returnValue = null;
+                logger.LogDebug("Caching object for key [{Key}] into cache [{CacheName}].", resultKey, resultInfo.CacheName);
             }
 
-            Type returnType = invocation.Method.ReturnType;
-            if (returnValue != null && !returnType.IsInstanceOfType(returnValue))
-            {
-                if (isLogDebugEnabled)
-                {
-                    logger.LogDebug("Object for key [{Key}] was of type [{ReturnValueType}] which is not compatible with return type [{ReturnType}]. Proceeding...", resultKey, returnValue.GetType(), returnType);
-                }
-
-                cacheHit = false;
-                returnValue = null;
-            }
-
-            if (!cacheHit)
-            {
-                if (isLogDebugEnabled)
-                {
-                    logger.LogDebug("Object for key [{Key}] was not found in cache [{CacheName}]. Proceeding...", resultKey, resultInfo.CacheName);
-                }
-
-                returnValue = invocation.Proceed();
-                if (EvalCondition(resultInfo.Condition, resultInfo.ConditionExpression, returnValue, vars))
-                {
-                    if (isLogDebugEnabled)
-                    {
-                        logger.LogDebug("Caching object for key [{Key}] into cache [{CacheName}].", resultKey, resultInfo.CacheName);
-                    }
-
-                    cache.Insert(resultKey, (returnValue == null) ? NullValue : returnValue, resultInfo.TimeToLiveTimeSpan);
-                }
-            }
-            else
-            {
-                if (isLogDebugEnabled)
-                {
-                    logger.LogDebug("Object for key [{Key}] found in cache [{CacheName}]. Aborting invocation...", resultKey, resultInfo.CacheName);
-                }
-            }
-
-            return returnValue;
+            cache.Insert(resultKey, result ?? NullValue, resultInfo.TimeToLiveTimeSpan);
         }
 
-        cacheHit = false;
-        return invocation.Proceed();
+        if (cacheResultInfo.ItemInfoArray.Length > 0 && result is IEnumerable items)
+        {
+            CacheResultItems(items, cacheResultInfo.ItemInfoArray, vars);
+        }
     }
+
+    /// <summary>
+    /// A task or an async stream is work and not its result. A method can return one where its return type doesn't tell,
+    /// such as <see cref="object"/>.
+    /// </summary>
+    private static bool CanBeCached(object value) => value == null || !TaskLike.Is(value.GetType());
 
     /// <summary>
     /// Caches each item from the collection returned by target method.
@@ -248,7 +288,7 @@ public class CacheResultAdvice : BaseCacheAdvice, IMethodInterceptor
 
             foreach (object item in items)
             {
-                if (EvalCondition(itemInfo.Condition, itemInfo.ConditionExpression, item, vars))
+                if (CanBeCached(item) && EvalCondition(itemInfo.Condition, itemInfo.ConditionExpression, item, vars))
                 {
                     object itemKey = itemInfo.KeyExpression.GetValue(item, vars);
 
@@ -257,7 +297,7 @@ public class CacheResultAdvice : BaseCacheAdvice, IMethodInterceptor
                         logger.LogDebug("Caching collection item for key [{ItemKey}].", itemKey);
                     }
 
-                    cache.Insert(itemKey, (item == null ? NullValue : item), itemInfo.TimeToLiveTimeSpan);
+                    cache.Insert(itemKey, item ?? NullValue, itemInfo.TimeToLiveTimeSpan);
                 }
             }
         }

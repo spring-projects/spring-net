@@ -11,13 +11,13 @@ An async method returns its `Task` at the first `await` that has to wait, long b
 | [`RetryAdvice`](retry-and-exceptions.md) | Calls the method again when the `Task` fails |
 | [`ExceptionHandlerAdvice`](retry-and-exceptions.md#translate-exceptions) | Applies its rules to the exception in the `Task` |
 | [`IAfterReturningAdvice`, `IThrowsAdvice`](advice.md#async-methods) | Run when the work is done |
-| [`[CacheResult]`](caching.md) | Stores the `Task`, also one that fails later |
-| [`[InvalidateCache]`, `[CacheParameter]`](caching.md) | Remove the entry, or store the argument, when the work has succeeded |
+| [`[CacheResult]`, `[CacheResultItems]`, `[CacheParameter]`](caching.md#async-methods) | Store the result, the items or the argument when the work has succeeded |
+| [`[InvalidateCache]`](caching.md#async-methods) | Removes the entry when the work has succeeded |
 | Your own `IMethodInterceptor` | The code after `Proceed()` runs before the work is done |
 
 ## Aspects that wait
 
-`RetryAdvice`, `ExceptionHandlerAdvice`, `IAfterReturningAdvice` and `IThrowsAdvice` wait for a method that declares `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` as its return type. No thread is blocked meanwhile, and you configure nothing. The caller gets a `Task` that ends when the advice is done, too.
+`RetryAdvice`, `ExceptionHandlerAdvice`, `IAfterReturningAdvice`, `IThrowsAdvice` and the attributes of the cache wait for a method that declares `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` as its return type. No thread is blocked meanwhile, and you configure nothing. The caller gets a `Task` that ends when the advice is done, too.
 
 - **Cancellation counts as an exception**, a `TaskCanceledException` or an `OperationCanceledException`. The name `Canceled` in a rule matches both, and so does `Exception`: a retry with that name repeats a cancelled call. Without a rule, the caller's task is cancelled as before.
 - **Another thread can run the advice**, and a second attempt of the method. What belongs to the thread of the caller isn't there: the context of the user interface, `HttpContext.Current`, or [`AopContext.CurrentProxy`](proxies.md). An `AsyncLocal<T>` keeps its value.

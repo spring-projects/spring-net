@@ -128,11 +128,35 @@ Each has a `Condition`. This one doesn't store `null`, which is stored otherwise
 ```
 <!-- endsnippet -->
 
+## Async methods
+
+The cache keeps the result of an async method, not its `Task`:
+
+<!-- snippet: caching-async title="RemoteProducts.cs" -->
+```csharp title="RemoteProducts.cs"
+public class RemoteProducts(IShop shop) : IRemoteProducts
+{
+    [CacheResult("ProductCache", "'product-' + #id", TimeToLive = "5m")]
+    public async Task<string> FindAsync(int id) => await shop.Read(id);
+
+    [InvalidateCache("ProductCache", Keys = "'product-' + #id")]
+    public async Task ChangeAsync(int id, string name) => await shop.Write(id, name);
+}
+```
+<!-- endsnippet -->
+
+- **Only success counts.** The advice waits for the work. When it fails or is cancelled, `[CacheResult]`, `[CacheResultItems]` and `[CacheParameter]` store nothing, and `[InvalidateCache]` removes nothing.
+- **`Condition` and `Keys` see the result**, not the `Task`, as with a synchronous method. Both kinds of method can share a key.
+- **`ValueTask<T>` works as `Task<T>` does.** A `Task` or `ValueTask` without a result is like `void`: with `[CacheResult]`, the method runs once for each key.
+- **Other work isn't stored:** a `Task` that the method returns as `object`, and an `IAsyncEnumerable<T>`. The method runs each time.
+- **Don't give the cache `request` or `session` scope.** The advice can use it after the `await`, where there is no current request, and the task then fails although the work succeeded.
+
+[Spring aspects and async methods](async.md#aspects-that-wait) says which thread stores the result.
+
 ## Limits
 
 - **Callers share the object.** A change to a cached list changes it for all.
 - **Two callers at the same time** both run the method if the value is missing.
 - **An old value can come back.** A read that began before a change can store its value after `[InvalidateCache]`. Always set a `TimeToLive`, so that it goes away again.
 - **A key that is `null`** throws an `ArgumentNullException`.
-- **Async methods:** `[CacheResult]` keeps the `Task`, [also one that fails](async.md). `[InvalidateCache]` and `[CacheParameter]` act when the work has succeeded.
 - **Calls inside the class** [don't pass the cache](proxies.md#calls-to-self).

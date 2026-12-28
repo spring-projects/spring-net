@@ -335,6 +335,19 @@ Changes (3.1 to 4.0)
    - An optional dependency that stayed null can now be set.
    - Attributes derived from QualifierAttribute are equal only if their own properties are, too.
 
+38. [CacheResult], [CacheResultItems], [InvalidateCache] and [CacheParameter] work with the result of a method that
+   returns a Task, Task<T>, ValueTask or ValueTask<T>.
+   - The cache holds the result, not the task, and only that of work that has succeeded. A synchronous and an async
+     method can share a key. Empty a persistent cache that has stored tasks.
+   - Calls at the same time for a missing key each run the method. They shared the first task, which was stored at once.
+   - Condition and Keys get the result, not the task: "Result != null" has to be "#this != null", and "Result.Id" has to
+     be "Id".
+   - [CacheResultItems] stores the items of an async method. It stored nothing.
+   - A task that a method returns as object or as a class derived from Task, and an async stream, are not stored. The
+     method runs each time.
+   - A cached null is no longer a hit for a method whose result is a value type that can't be null. Such a call threw a
+     NullReferenceException.
+
 Changes (3.0.x to 3.1)
 ========================
 

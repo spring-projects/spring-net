@@ -41,6 +41,10 @@ namespace Spring.Aspects.Cache;
 /// <see cref="InvalidateCacheAttribute.Keys"/> expression evaluation, and method
 /// arguments will be passed as variables, keyed by argument name).
 /// </p>
+/// <p>
+/// Items of an async method are evicted when its task has succeeded. The expressions
+/// get the result of the task.
+/// </p>
 /// </remarks>
 /// <seealso cref="InvalidateCacheAttribute"/>
 /// <author>Aleksandar Seovic</author>
@@ -89,6 +93,11 @@ public class InvalidateCacheAdvice : BaseCacheAdvice, IAfterReturningAdvice
 
         if (cacheInfoArray.Length > 0)
         {
+            if (returnValue != null && TaskLike.For(method.ReturnType) is { } taskLike)
+            {
+                returnValue = taskLike.ResultOf(taskLike.ToTask(returnValue));
+            }
+
             IDictionary<string, object> vars = PrepareVariables(method, arguments);
             foreach (InvalidateCacheAttribute cacheInfo in cacheInfoArray)
             {
