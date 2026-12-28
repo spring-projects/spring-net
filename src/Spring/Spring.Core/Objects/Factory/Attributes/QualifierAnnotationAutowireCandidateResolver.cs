@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
+using System.Reflection;
 using System.Runtime.Serialization;
 using Spring.Core;
 using Spring.Core.TypeConversion;
+using Spring.Core.TypeResolution;
 using Spring.Objects.Factory.Config;
 using Spring.Objects.Factory.Support;
 using Spring.Util;
@@ -138,8 +140,8 @@ public class QualifierAnnotationAutowireCandidateResolver : IAutowireCandidateRe
     /// as a <em>qualifier</em>, the object must 'match' against the attribute as
     /// well as any attributes it may contain. The bean definition must contain
     /// the same qualifier or match by meta attributes. A "value" attribute will
-    /// fallback to match against the bean name or an alias if a qualifier or
-    /// attribute does not match.</p>
+    /// fallback to match against the bean name or an alias if the candidate has
+    /// no qualifier of its own.</p>
     /// </summary>
     public bool IsAutowireCandidate(ObjectDefinitionHolder odHolder, DependencyDescriptor descriptor)
     {
@@ -236,44 +238,27 @@ public class QualifierAnnotationAutowireCandidateResolver : IAutowireCandidateRe
             qualifier = od.GetQualifier(type.Name);
         }
 
+        // the name counts for a qualifier in the definition that has no value, but not beside a qualifier that differs
+        bool nameCounts = true;
         if (qualifier == null)
         {
-            Attribute targetAttribute = null;
-            // TODO: Get the resolved factory method
-            //if (od.GetResolvedFactoryMethod() != null) {
-            //    targetAttribute = Attribute.GetCustomAttribute(od.GetResolvedFactoryMethod(), type);
-            //}
-            if (targetAttribute == null)
+            MethodInfo[] factoryMethods = GetFactoryMethods(odHolder, od);
+            Type objectType = od.HasObjectType ? od.ObjectType : null;
+            Attribute targetAttribute = FindAttribute(factoryMethods, objectType, type);
+            if (targetAttribute != null)
             {
-                // look for matching attribute on the target class
-                if (_objectFactory != null)
-                {
-                    Type objectType = od.ObjectType;
-                    if (objectType != null)
-                    {
-                        targetAttribute = Attribute.GetCustomAttribute(objectType, type);
-                    }
-                }
-
-                if (targetAttribute == null && od.ObjectType != null)
-                {
-                    targetAttribute = Attribute.GetCustomAttribute(od.ObjectType, type);
-                }
+                return targetAttribute.Equals(attribute);
             }
 
-            if (targetAttribute != null && targetAttribute.Equals(attribute))
-            {
-                return true;
-            }
+            nameCounts = od.GetQualifiers().Count == 0 && !HasQualifier(factoryMethods, objectType);
         }
 
         IDictionary<string, object> attributes = AttributeUtils.GetAttributeProperties(attribute);
-        if (attributes.Count == 0 && qualifier == null)
-        {
-            // if no attributes, the qualifier must be present
-            return false;
-        }
+        // the type of the attribute, which no candidate has a value for
+        attributes.Remove(nameof(Attribute.TypeId));
 
+        // without a qualifier in the definition, at least one value has to fit; that both have none says nothing
+        bool match = qualifier != null;
         foreach (var entry in attributes)
         {
             string propertyName = entry.Key;
@@ -291,10 +276,11 @@ public class QualifierAnnotationAutowireCandidateResolver : IAutowireCandidateRe
                 actualValue = od.GetAttribute(propertyName);
             }
 
-            if (actualValue == null && propertyName.Equals(AutowireCandidateQualifier.VALUE_KEY) &&
+            if (actualValue == null && nameCounts && propertyName.Equals(AutowireCandidateQualifier.VALUE_KEY) &&
                 expectedValue is string && odHolder.MatchesName((string) expectedValue))
             {
                 // fall back on bean name (or alias) match
+                match = true;
                 continue;
             }
 
@@ -304,18 +290,73 @@ public class QualifierAnnotationAutowireCandidateResolver : IAutowireCandidateRe
                 actualValue = AttributeUtils.GetDefaultValue(attribute, propertyName);
             }
 
-            if (actualValue != null)
+            if (actualValue != null && expectedValue != null)
             {
                 actualValue = TypeConversionUtils.ConvertValueIfNecessary(expectedValue.GetType(), actualValue, null);
             }
 
-            if (!expectedValue.Equals(actualValue))
+            if (!Equals(expectedValue, actualValue))
             {
                 return false;
             }
+
+            match |= expectedValue != null;
         }
 
-        return true;
+        return match;
+    }
+
+    /// <summary>
+    /// Gets the methods that the container can call to create the candidate: the overloads of its factory method that
+    /// take as many arguments as the definition has.
+    /// </summary>
+    private MethodInfo[] GetFactoryMethods(ObjectDefinitionHolder odHolder, RootObjectDefinition od)
+    {
+        if (!StringUtils.HasText(od.FactoryMethodName))
+        {
+            return [];
+        }
+
+        bool isStatic = !StringUtils.HasText(od.FactoryObjectName);
+        Type factoryType = isStatic
+            ? od.HasObjectType ? od.ObjectType : null
+            : (odHolder.DefiningFactory ?? _objectFactory)?.GetType(od.FactoryObjectName);
+        if (factoryType == null)
+        {
+            return [];
+        }
+
+        string methodName = new GenericArgumentsHolder(od.FactoryMethodName).GenericMethodName;
+        return ConstructorResolver.FindMethods(methodName, od.ConstructorArgumentValues.ArgumentCount, isStatic, factoryType).ToArray();
+    }
+
+    /// <summary>
+    /// Finds a qualifier of the candidate on its factory method, or else on the type that this method returns, or else
+    /// on the type of the definition.
+    /// </summary>
+    private static Attribute FindAttribute(MethodInfo[] factoryMethods, Type objectType, Type type)
+    {
+        Attribute[] found = Array.ConvertAll(factoryMethods, method => GetAttribute(method, type) ?? GetAttribute(method.ReturnType, type));
+        if (!Array.TrueForAll(found, attribute => Equals(attribute, found[0])))
+        {
+            // only the values of the arguments decide which overload it will be, so there is no answer yet
+            return null;
+        }
+
+        return found.FirstOrDefault() ?? (objectType == null ? null : GetAttribute(objectType, type));
+    }
+
+    private static Attribute GetAttribute(MemberInfo member, Type type)
+    {
+        return Array.Find(Attribute.GetCustomAttributes(member, type), candidate => candidate.GetType() == type);
+    }
+
+    private bool HasQualifier(MethodInfo[] factoryMethods, Type objectType)
+    {
+        return Array.Exists(factoryMethods, method => IsQualified(method) || IsQualified(method.ReturnType))
+               || (objectType != null && IsQualified(objectType));
+
+        bool IsQualified(MemberInfo member) => _qualifierTypes.Any(type => Attribute.IsDefined(member, type));
     }
 
     /// <summary>

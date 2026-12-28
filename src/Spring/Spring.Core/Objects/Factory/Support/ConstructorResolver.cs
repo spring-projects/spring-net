@@ -613,7 +613,7 @@ public class ConstructorResolver
     /// <see cref="System.Reflection.MethodInfo">methods</see> exposed on the
     /// <paramref name="searchType"/> that match the supplied criteria.
     /// </returns>
-    private static IList<MethodInfo> FindMethods(string methodName, int expectedArgumentCount, bool isStatic, Type searchType)
+    internal static IList<MethodInfo> FindMethods(string methodName, int expectedArgumentCount, bool isStatic, Type searchType)
     {
         ComposedCriteria methodCriteria = new ComposedCriteria();
         methodCriteria.Add(new MethodNameMatchCriteria(methodName));

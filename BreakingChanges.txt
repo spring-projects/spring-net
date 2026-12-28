@@ -329,6 +329,12 @@ Changes (3.1 to 4.0)
 36. While one thread creates a lazy singleton, other threads that call its [ObjectDef] method wait for it. Each of them got an
    object of its own. The constructor and the method must not wait for a thread that calls the same method.
 
+37. [Qualifier("x")] also fits an object that has no qualifier but the name or alias x:
+   - If another object has the qualifier x, both fit. A single dependency then fails with "expected single matching object
+     but found 2", unless one of them is primary or has the name of the parameter or property. A collection gets both.
+   - An optional dependency that stayed null can now be set.
+   - Attributes derived from QualifierAttribute are equal only if their own properties are, too.
+
 Changes (3.0.x to 3.1)
 ========================
 

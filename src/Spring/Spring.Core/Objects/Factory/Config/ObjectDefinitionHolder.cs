@@ -48,6 +48,8 @@ public class ObjectDefinitionHolder
     private readonly string objectName;
     private readonly List<string> aliases;
 
+    [NonSerialized] private IObjectFactory definingFactory;
+
     /// <summary>
     /// Creates a new instance of the
     /// <see cref="ObjectDefinitionHolder"/> class.
@@ -91,6 +93,15 @@ public class ObjectDefinitionHolder
     /// instance.
     /// </summary>
     public IObjectDefinition ObjectDefinition => objectDefinition;
+
+    /// <summary>
+    /// The factory that has the definition, if it is known. It knows the type that has the factory method.
+    /// </summary>
+    internal IObjectFactory DefiningFactory
+    {
+        get => definingFactory;
+        set => definingFactory = value;
+    }
 
     /// <summary>
     /// The name of the object definition.
