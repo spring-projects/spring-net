@@ -27,6 +27,7 @@ The first kind of proxy is not an instance of your class:
 | `GetObject<IStock>()` | The proxy |
 | `GetObject<Stock>()` | `NoSuchObjectDefinitionException` |
 | `GetObject<Stock>("Stock")` | `ObjectNotOfRequiredTypeException` |
+| `Stock()` in a [configuration class](../container/code-configuration.md), if the method returns `Stock` | `InvalidCastException`. Let it return `IStock` |
 
 Any interface has this effect, `IDisposable` too. If a class has no better one, set `ProxyTargetType = true` on the [auto-proxy creator](auto-proxy.md), or `proxy-target-type="true"` on `<aop:config>`.
 

@@ -18,7 +18,9 @@ using System.Collections;
 using System.Reflection;
 using System.Reflection.Emit;
 using Microsoft.Extensions.Logging;
+using Spring.Objects.Factory;
 using Spring.Objects.Factory.Config;
+using Spring.Objects.Factory.Support;
 using Spring.Util;
 using Spring.Proxy;
 
@@ -105,7 +107,12 @@ public class ConfigurationClassEnhancer
                 return false;
             }
 
-            if (this._configurableListableObjectFactory.IsCurrentlyInCreation(objectName))
+            // a method that declares a factory object gives the factory, and not what the factory makes
+            string requestedName = typeof(IFactoryObject).IsAssignableFrom(method.ReturnType)
+                ? ObjectFactoryUtils.BuildFactoryObjectName(objectName)
+                : objectName;
+
+            if (!TryGetObject(objectName, requestedName, out instance))
             {
                 Logger.LogDebug("Object '{ObjectName}' currently in creation, created one", objectName);
 
@@ -114,8 +121,38 @@ public class ConfigurationClassEnhancer
 
             Logger.LogDebug("Object '{ObjectName}' not in creation, asked the application context for one", objectName);
 
-            instance = this._configurableListableObjectFactory.GetObject(objectName);
+            CheckReturnType(method, objectName, instance);
             return true;
+        }
+
+        private bool TryGetObject(string objectName, string requestedName, out object instance)
+        {
+            if (_configurableListableObjectFactory is AbstractObjectFactory objectFactory)
+            {
+                return objectFactory.TryGetObjectOrLetCallerCreate(objectName, requestedName, out instance);
+            }
+
+            // another implementation can't say which thread creates the object
+            bool isInCreation = _configurableListableObjectFactory.IsCurrentlyInCreation(objectName)
+                                || _configurableListableObjectFactory.IsCurrentlyInCreation(ObjectFactoryUtils.BuildFactoryObjectName(objectName));
+            instance = isInCreation ? null : _configurableListableObjectFactory.GetObject(requestedName);
+            return !isInCreation;
+        }
+
+        /// <summary>
+        /// Says which method and object don't fit; the cast in the generated method would only name the types.
+        /// </summary>
+        private static void CheckReturnType(MethodInfo method, string objectName, object instance)
+        {
+            Type returnType = method.ReturnType;
+            if (instance == null || returnType.IsValueType || returnType.ContainsGenericParameters || returnType.IsInstanceOfType(instance))
+            {
+                return;
+            }
+
+            throw new InvalidCastException(
+                $"The method {method.DeclaringType?.FullName}.{method.Name}() returns {returnType.FullName}, " +
+                $"but the object '{objectName}' of the container is a {instance.GetType().FullName}, which is not of this type.");
         }
     }
 
@@ -240,8 +277,10 @@ public class ConfigurationClassEnhancer
             if (returnValue != null)
             {
                 il.Emit(OpCodes.Ldloc, interceptedReturnValue);
-                if (method.ReturnType.IsValueType || method.ReturnType.IsGenericParameter)
+                // The interceptor never gives an object for a reference or a pointer, and there is no cast to one.
+                if (!method.ReturnType.IsByRef && !method.ReturnType.IsPointer)
                 {
+                    // a cast for a reference type
                     il.Emit(OpCodes.Unbox_Any, method.ReturnType);
                 }
 
