@@ -21,13 +21,8 @@ public partial class Build
     // The release that the API reference of 3.x documents.
     const string ApiReference3Version = "3.1.0";
 
-    // The warnings that the site may print. Any other one fails Docs.
-    static readonly Regex s_toleratedDocsWarning = new(
-        // XML comments of 3.x that name something the compiler can't find. The name is shown without a link. In 4.x such a
-        // comment fails the build.
-        "^warning: api-3: the documentation references '.+', which the compiler could not resolve");
-
-    static readonly Regex s_ansiEscapeSequence = new(@"\x1B\[[0-?]*[ -/]*[@-~]");
+    // A reference in an XML comment that the compiler could not resolve.
+    static readonly Regex s_unresolvedReference = new(@"<see(?:also)? cref=""!:(?<name>[^""]+)""\s*/>");
 
     AbsolutePath DocsDirectory => RootDirectory / "docs";
     AbsolutePath DocsContentDirectory => DocsDirectory / "_content";
@@ -38,15 +33,8 @@ public partial class Build
         .DependsOn(DocsSnippets, DocsSchemas, DocsApi)
         .Executes(() =>
         {
-            var process = ProcessTasks.StartProcess("dotnet", "douze build -s docs --plain", workingDirectory: RootDirectory);
-            process.AssertZeroExitCode();
-
-            var warnings = process.Output
-                .Select(x => s_ansiEscapeSequence.Replace(x.Text ?? "", ""))
-                .Where(x => x.StartsWith("warning: ", StringComparison.Ordinal) && !s_toleratedDocsWarning.IsMatch(x))
-                .Distinct()
-                .ToList();
-            Assert.Empty(warnings, "The website has warnings:" + Environment.NewLine + string.Join(Environment.NewLine, warnings));
+            ProcessTasks.StartProcess("dotnet", "douze build -s docs --plain --warnings-as-errors", workingDirectory: RootDirectory)
+                .AssertZeroExitCode();
 
             FinishMarkdownCopies();
 
@@ -86,6 +74,7 @@ public partial class Build
         {
             CollectCurrentApi(DocsDirectory / "_api" / "4.x");
             Collect3xApi(DocsDirectory / "_api" / "3.x");
+            RemoveUnresolvedReferences(DocsDirectory / "_api" / "3.x");
         });
 
     void CollectCurrentApi(AbsolutePath target)
@@ -125,6 +114,21 @@ public partial class Build
         File.WriteAllText(marker, $"Built from the tag v{ApiReference3Version} by the DocsApi target.");
         checkout.DeleteDirectory();
         archive.DeleteFile();
+    }
+
+    // A few comments of 3.x name something the compiler can't find, which is a warning of Douze and so fails Docs. The release
+    // can't be corrected, so the name stays as code. In 4.x such a comment fails the build of the library.
+    static void RemoveUnresolvedReferences(AbsolutePath directory)
+    {
+        foreach (var file in directory.GlobFiles("*.xml"))
+        {
+            var original = File.ReadAllText(file);
+            var text = s_unresolvedReference.Replace(original, "<c>${name}</c>");
+            if (text != original)
+            {
+                File.WriteAllText(file, text);
+            }
+        }
     }
 
     static IEnumerable<AbsolutePath> GetLibraryProjects(AbsolutePath root) =>

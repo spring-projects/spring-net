@@ -17,11 +17,11 @@ steps:
     needs: [site-data, folder-data]
     uses: frontmatter
 
-  # API references. The last api-pages step owns the `api:` links, so 4.x comes last.
+  # An API reference for each version. The `api:` links of a page go to the one of its version.
   api-3:           { inputs: "_api/3.x/*.{dll,xml,pdb}", uses: dotnet-api, with: { as: api3, url: /docs/3.x/api/ } }
   api-pages-3:     { needs: api-3, uses: api-pages, with: { data: api3, title: Spring.NET 3.x API, layout: api/doc.html, stylesheet: false } }
   api-4:           { inputs: "_api/4.x/*.{dll,xml,pdb}", uses: dotnet-api, with: { as: api4, url: /docs/4.x/api/ } }
-  api-pages-4:     { needs: [api-4, api-pages-3], uses: api-pages, with: { data: api4, title: Spring.NET 4.x API, layout: api/doc.html, stylesheet: /assets/api.css } }
+  api-pages-4:     { needs: api-4, uses: api-pages, with: { data: api4, title: Spring.NET 4.x API, layout: api/doc.html, stylesheet: /assets/api.css } }
 
   permalink:       { needs: pages, uses: permalink, with: { root: _content } }
   versions:        { needs: [permalink, api-pages-3, api-pages-4], uses: versions }
@@ -42,7 +42,7 @@ steps:
   markdown:        { needs: twins, uses: markdown }
   check-code:      { needs: markdown, uses: check-code, match: "docs/4.x/**/*.html" }
   headings:        { needs: check-code, uses: headings, with: { anchors: true } }
-  highlight:       { needs: headings, uses: highlight, with: { themes: [github-light, github-dark], stylesheet: assets/code.css, aliases: { "C#": csharp } } }
+  highlight:       { needs: headings, uses: highlight, with: { themes: [github-light, github-dark], stylesheet: assets/code.css, markers: { mark: ["#d5e9e9", "#264346"], ins: ["#d3ecc6", "#28491c"], del: ["#fbdedb", "#4d2623"] } } }
 
   theme-nav-html:  { inputs: _includes/theme/theme_nav.json, needs: [site-data, collections], uses: liquid, with: { encode: html } }
   theme-nav:       { needs: theme-nav-html, uses: data, match: "**/theme_nav.json", with: { scope: site, root: _includes/theme } }

@@ -5,18 +5,17 @@ layout: theme/base.html
 {%- assign text = theme_text[language] -%}
 {%- assign en = theme_text.default -%}
 {%- assign outline_html = toc | toc: max-depth: 3 -%}
-{%- assign line = page_versions[url].version.name -%}{%- assign here = url | replace: "index.html", "" -%}
-{%- if line == "3.x" -%}{%- assign ref = api3 -%}{%- else -%}{%- assign ref = api4 -%}{%- endif -%}
+{%- assign here = url | replace: "index.html", "" -%}
+{%- assign nav = apiReference.sidebar | nav_active: url -%}
 <div class="shell">
   <div class="sidebar" id="theme:menu">
-    <nav aria-label="Spring.NET {{ line }} API">
+    <nav aria-label="{{ apiReference.title }}">
       <ul>
-        <li><a href="{{ ref.url }}"{% if here == ref.url %} aria-current="page"{% endif %}>Spring.NET {{ line }} API</a></li>
-      {%- for ns in ref.namespaces %}
-        {%- assign open = false -%}{%- if item.namespace == ns.name or item.name == ns.name -%}{%- assign open = true -%}{%- endif %}
-        <li><a href="{{ ns.url }}"{% if here == ns.url %} aria-current="page"{% endif %}>{{ ns.name }}</a>
-        {%- if open %}
-          <ul>{% for type in ns.types %}<li><a href="{{ type.url }}"{% if here == type.url %} aria-current="page"{% endif %}>{{ type.displayName }}</a></li>{% endfor %}</ul>
+        <li><a href="{{ apiReference.url }}"{% if here == apiReference.url %} aria-current="page"{% endif %}>{{ apiReference.title }}</a></li>
+      {%- for ns in nav %}
+        <li><a href="{{ ns.link }}"{% if ns.active %} aria-current="page"{% endif %}>{{ ns.label }}</a>
+        {%- if ns.active or ns.open %}
+          <ul>{% for type in ns.items %}<li><a href="{{ type.link }}"{% if type.active %} aria-current="page"{% endif %}>{{ type.label }}</a></li>{% endfor %}</ul>
         {%- endif %}</li>
       {%- endfor %}
       </ul>

@@ -8,7 +8,7 @@ dotnet douze serve -s docs       # pages as you write them, after Docs has run o
 dotnet douze build -s docs       # a few seconds, when neither code nor samples changed
 ```
 
-`Docs` (`build-support/build/Build.Documentation.cs`) first prepares what comes from the code: the samples in the pages, the XML schemas in `_content/xsd` and the assemblies in `_api` that both API references are made from. Then it fails on any warning that it doesn't list as tolerated, so a broken link, anchor or API name fails it. `.github/workflows/website.yml` publishes the result on pushes to `main`.
+`Docs` (`build-support/build/Build.Documentation.cs`) first prepares what comes from the code: the samples in the pages, the XML schemas in `_content/xsd` and the assemblies in `_api` that both API references are made from. Then it runs Douze with `--warnings-as-errors`, so a broken link, anchor or API name fails it. `.github/workflows/website.yml` publishes the result on pushes to `main`.
 
 ## Where things are
 
@@ -32,7 +32,7 @@ Never edit `_site`, `_api` or `_content/xsd`: they are build output.
 - Describe only 4.x. What changed since 3.x belongs in `upgrade/`.
 - Say what doesn't work, and where: on modern .NET, in async methods, on Linux.
 - Copy no text, samples or images from the documentation of Spring for Java. Spring.NET is a separate project, so never present it as an official Spring one.
-- Link API members as `[text](api:Full.Type.Name)`; the build checks the name. Where 4.x has no page about a topic yet, link to the 3.x page and say so.
+- Link API members as `[text](api:Full.Type.Name)`; the build checks the name in the API reference of the page's version. Where 4.x has no page about a topic yet, link to the 3.x page and say so.
 - Every page also becomes a Markdown file for AI tools (`…/index.html.md`, listed in `/llms.txt`). It must make sense without tabs, colours and images.
 
 ### The way to show
@@ -64,10 +64,8 @@ A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, wher
 
 ## Updating Douze
 
-Read the release notes, run `Docs`, and look at the home page, a long page and an API page in light and dark. Then remove what the new version makes unnecessary:
+Read the release notes, run `Docs`, and look at the home page, a long page and an API page in light and dark. Then remove what the new version makes unnecessary, here and in the build:
 
-- The links part of `FinishMarkdownCopies()` in `build-support/build/Build.Documentation.Snippets.cs`: 0.6.1 copies the links of a page into its Markdown copy as they are in the source.
-- `.code .line.*` in `site.css`: 0.6.1 doesn't write the colours of marked lines to the stylesheet.
-- `aliases` of the `highlight` step in `douze.yml`: 0.6.1 doesn't know the language `C#`, which examples in XML comments use.
+- The links part of `FinishMarkdownCopies()` in `build-support/build/Build.Documentation.Snippets.cs`: 0.7.0 copies the links of a page into its Markdown copy as they are in the source. Its `html-to-markdown` step resolves them, but loses the titles of samples and the kind of asides.
 
 Compare each file in `_includes/theme/` with the original, because it hides what the new version changed there.
