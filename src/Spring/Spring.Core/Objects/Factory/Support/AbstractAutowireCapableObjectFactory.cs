@@ -459,20 +459,25 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
         //  objects and permitting calling code to even get this far; considered too invasive a breaking change for 1.3.2; recommend impl
         //  of this change for the 2.0 release
 
-        base.Dispose();
-
-        //have to clone the collection before iterating it to avoid arbitrary code in the objects' Dispose()
-        // that might permit re-entering the DisposableInnerObjects collections during the iteration to destroy them
-        // see https://jira.springframework.org/browse/SPRNET-1334
-
-        ISet clone = (ISet) DisposableInnerObjects.Clone();
-
-        foreach (object o in clone)
+        // one lock for all of it, so that a second call waits for the inner objects, too
+        UnderDestructionLock(() =>
         {
-            DestroyObject(string.Format(CultureInfo.InvariantCulture, "(Inner object of Type '{0}')", o.GetType().FullName), o);
-        }
+            base.Dispose();
 
-        DisposableInnerObjects.Clear();
+            //have to clone the collection before iterating it to avoid arbitrary code in the objects' Dispose()
+            // that might permit re-entering the DisposableInnerObjects collections during the iteration to destroy them
+            // see https://jira.springframework.org/browse/SPRNET-1334
+
+            ISet clone = (ISet) DisposableInnerObjects.Clone();
+
+            // taken out first, so that a Dispose() of an object that calls this method doesn't find them again
+            DisposableInnerObjects.Clear();
+
+            foreach (object o in clone)
+            {
+                DestroyObject(string.Format(CultureInfo.InvariantCulture, "(Inner object of Type '{0}')", o.GetType().FullName), o);
+            }
+        });
     }
 
     /// <summary>

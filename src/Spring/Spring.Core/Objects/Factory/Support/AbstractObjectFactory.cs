@@ -63,8 +63,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </summary>
     /// <remarks>
     /// A product of a singleton factory is made and added in a <c>lock</c> on this field. It is read without the lock.
+    /// Adding and removing happen in a <c>lock</c> on <see cref="singletonCache"/>, so that no product stays of a
+    /// factory that is gone.
     /// </remarks>
-    private readonly ConcurrentDictionary<string, object> factoryObjectProductCache = new ConcurrentDictionary<string, object>();
+    private readonly ConcurrentDictionary<string, object> factoryObjectProductCache;
 
     /// <summary>
     /// root object definitons: object name --> Root Object Definition
@@ -121,6 +123,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         var comparer = (caseSensitive) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         aliasMap = new OrderedDictionary(comparer);
         singletonCache = new OrderedDictionary(comparer);
+        factoryObjectProductCache = new ConcurrentDictionary<string, object>(comparer);
         singletonSlots = new ConcurrentDictionary<string, SingletonSlot>(comparer);
         singletonsInCreation = new ConcurrentDictionary<string, int>(comparer);
         prototypesInCreation = new LogicalThreadContextSetVariable();
@@ -934,7 +937,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                         resultInstance = GetObjectFromFactoryObject(factory, canonicalName, rod);
                         if (resultInstance != null)
                         {
-                            factoryObjectProductCache[canonicalName] = resultInstance;
+                            CacheProduct(canonicalName, factory, resultInstance);
                         }
                     }
                 }
@@ -970,6 +973,20 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         }
 
         return resultInstance;
+    }
+
+    /// <summary>
+    /// Keeps the product of a singleton factory, unless the factory was destroyed or replaced while it made it.
+    /// </summary>
+    private void CacheProduct(string name, object factory, object product)
+    {
+        lock (singletonCache)
+        {
+            if (ReferenceEquals(singletonCache[name], factory))
+            {
+                factoryObjectProductCache[name] = product;
+            }
+        }
     }
 
     /// <summary>
@@ -1521,6 +1538,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 singletonCache.Remove(name);
                 registeredSingletons.Remove(name);
                 slot.Set(null);
+                factoryObjectProductCache.TryRemove(name, out _);
             }
 
             // Not under the lock of the cache, because the object can use the factory while it is destroyed.
@@ -2500,7 +2518,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <summary>
     /// Destroys under <see cref="destructionLock"/>, and lets <see cref="CreationMonitor"/> know which thread has it.
     /// </summary>
-    private void UnderDestructionLock(Action destroy)
+    private protected void UnderDestructionLock(Action destroy)
     {
         // a thread that has the lock already is recorded, until it leaves the lock for good
         bool outermost = !Monitor.IsEntered(destructionLock);
