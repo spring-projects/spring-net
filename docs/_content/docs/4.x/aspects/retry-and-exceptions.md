@@ -3,7 +3,7 @@ title: Retry and translate exceptions
 description: Call a method again when it fails, and turn its exceptions into others, with rules in one line of text.
 ---
 
-[`RetryAdvice`](api:Spring.Aspects.RetryAdvice) calls a method again when it throws a certain exception. [`ExceptionHandlerAdvice`](api:Spring.Aspects.Exceptions.ExceptionHandlerAdvice) logs or replaces exceptions. Both take rules as text, and neither works on [async methods](async.md).
+[`RetryAdvice`](api:Spring.Aspects.RetryAdvice) calls a method again when it throws a certain exception. [`ExceptionHandlerAdvice`](api:Spring.Aspects.Exceptions.ExceptionHandlerAdvice) logs or replaces exceptions. Both take rules as text, and both work on [async methods](async.md#aspects-that-wait), too.
 
 ## Retry
 
@@ -69,7 +69,7 @@ public class RetryConfiguration
 
 ::::
 
-`3x` means three calls in all, and `1x` is the least. After the last failure, the caller gets the exception. The thread is blocked while it waits.
+`3x` means three calls in all, and `1x` is the least. After the last failure, the caller gets the exception. The thread is blocked while it waits. For an async method, no thread is: the caller gets a `Task` at once, which ends as the last call does.
 
 | Part of the rule | Forms |
 |---|---|
@@ -129,6 +129,8 @@ In `InterceptorNames`, the outer advice comes first: the translation sees only w
 | `return -1` | The value, which must have the type of the method |
 | `swallow` | `null`, `0` or `false` |
 | `execute expression` | The same, after the expression ran |
+
+An async method gives all this in its `Task`. The value has the type of the result: for a `Task<int>`, write `return -1`, too.
 
 Apart from `log`, the first rule that matches ends the search. Texts are [expressions](../container/expressions.md) and know `#e`, `#method`, `#args` and `#target`. Without the dictionary entry, `log` writes to the category `LogExceptionHandler` at the level `Trace`.
 

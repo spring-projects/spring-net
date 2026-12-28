@@ -16,6 +16,7 @@
 
 using System.Collections;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using AopAlliance.Intercept;
 using Microsoft.Extensions.Logging;
 using Spring.Util;
@@ -203,22 +204,44 @@ public sealed class ThrowsAdviceInterceptor : IMethodInterceptor
     /// <seealso cref="AopAlliance.Intercept.IMethodInterceptor.Invoke"/>
     public object Invoke(IMethodInvocation invocation)
     {
+        object returnValue;
         try
         {
-            return invocation.Proceed();
+            returnValue = invocation.Proceed();
         }
-        catch (TargetInvocationException ex)
+        catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
             // bah, this is a tad gross...
-            Exception realException = ex.InnerException;
-            LookupAndInvokeAnyHandler(realException, invocation);
-            throw realException;
+            LookupAndInvokeAnyHandler(ex.InnerException, invocation);
+            ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+            throw;
         }
         catch (Exception ex)
         {
             LookupAndInvokeAnyHandler(ex, invocation);
             throw;
         }
+
+        return TaskLike.For(invocation, returnValue) is { } taskLike
+            ? taskLike.ToReturnType(AdviseLater(taskLike.ToTask(returnValue), invocation))
+            : returnValue;
+    }
+
+    private async Task<Task> AdviseLater(Task work, IMethodInvocation invocation)
+    {
+        Exception exception = await TaskLike.FailureOf(work).ConfigureAwait(false);
+        if (exception is TargetInvocationException { InnerException: { } realException })
+        {
+            LookupAndInvokeAnyHandler(realException, invocation);
+            ExceptionDispatchInfo.Capture(realException).Throw();
+        }
+
+        if (exception != null)
+        {
+            LookupAndInvokeAnyHandler(exception, invocation);
+        }
+
+        return work;
     }
 
     private void LookupAndInvokeAnyHandler(Exception ex, IMethodInvocation invocation)

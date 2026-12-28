@@ -46,6 +46,9 @@ namespace Spring.Aspects.Exceptions;
 /// <para>The exceptionsHandlers are compared to the thrown exception in the order they are listed.  logging
 /// an exception will continue the evaluation process, in all other cases exceution stops at that point and the
 /// appropriate exceptions handler is executed.</para>
+/// <para>If a method returns a <see cref="Task"/> or a <see cref="ValueTask"/>, the handlers also get the exception
+/// with which that fails or is cancelled. What they decide is then in the task that the caller gets: another exception,
+/// or the value of <c>return</c> as its result.</para>
 /// <code escaped="true">
 /// <property name="exceptionHandlers">
 ///   <list>
@@ -156,45 +159,65 @@ public class ExceptionHandlerAdvice : AbstractExceptionHandlerAdvice
     /// </exception>
     public override object Invoke(IMethodInvocation invocation)
     {
+        object returned;
         try
         {
-            return invocation.Proceed();
+            returned = invocation.Proceed();
         }
         catch (Exception ex)
         {
-            // the rules are about the exception that a reflective call has put into a TargetInvocationException
-            Exception thrown = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
-            object returnVal = InvokeHandlers(thrown, invocation);
-
-            if (returnVal == null)
+            if (!TryHandle(ex, invocation, out object value))
             {
-                return null;
-            }
-
-            // only logged, or no matching handler
-            if (returnVal.Equals("logged") || returnVal.Equals("nomatch"))
-            {
-                if (thrown != ex)
-                {
-                    ExceptionDispatchInfo.Capture(thrown).Throw();
-                }
-
                 throw;
             }
 
-            //only here if we are swallowing or returning an alternative value.
-
-            //TODO make spring specific value.
-            if (!returnVal.Equals("swallow"))
-            {
-                return returnVal;
-            }
-            else
-            {
-                Type returnType = invocation.Method.ReturnType;
-                return returnType.IsValueType && !returnType.Equals(typeof(void)) ? Activator.CreateInstance(returnType) : null;
-            }
+            return TaskLike.For(invocation.Method.ReturnType) is { } asyncMethod
+                ? asyncMethod.ToReturnType(asyncMethod.FromValue(value))
+                : value;
         }
+
+        return TaskLike.For(invocation, returned) is { } taskLike
+            ? taskLike.ToReturnType(HandleLater(taskLike, taskLike.ToTask(returned), invocation))
+            : returned;
+    }
+
+    private async Task<Task> HandleLater(TaskLike taskLike, Task work, IMethodInvocation invocation)
+    {
+        Exception exception = await TaskLike.FailureOf(work).ConfigureAwait(false);
+        return exception != null && TryHandle(exception, invocation, out object value) ? taskLike.FromValue(value) : work;
+    }
+
+    /// <summary>
+    /// Lets the handlers decide about an exception. They can also throw another one.
+    /// </summary>
+    /// <returns>
+    /// True if the method ends with <paramref name="value"/>, false if it ends with <paramref name="ex"/>.
+    /// </returns>
+    private bool TryHandle(Exception ex, IMethodInvocation invocation, out object value)
+    {
+        // the rules are about the exception that a reflective call has put into a TargetInvocationException
+        Exception thrown = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+        value = InvokeHandlers(thrown, invocation);
+
+        // only logged, or no matching handler
+        if (value is "logged" or "nomatch")
+        {
+            if (thrown != ex)
+            {
+                ExceptionDispatchInfo.Capture(thrown).Throw();
+            }
+
+            return false;
+        }
+
+        //TODO make spring specific value.
+        if (value is "swallow")
+        {
+            Type returnType = invocation.Method.ReturnType;
+            value = returnType.IsValueType && !returnType.Equals(typeof(void)) ? Activator.CreateInstance(returnType) : null;
+        }
+
+        return true;
     }
 
     /// <summary>

@@ -101,6 +101,7 @@ namespace Shop.Async
     public interface IRemoteCatalog
     {
         Task<string> Find(int id);
+        Task Change(int id, Task saved);
     }
 
     public class RemoteCatalog : IRemoteCatalog
@@ -114,9 +115,12 @@ namespace Shop.Async
             await Task.Yield();
             throw new TimeoutException();
         }
+
+        [InvalidateCache("cache", Keys = "#id")]
+        public async Task Change(int id, Task saved) => await saved;
     }
 
-    public class UnreliableSupplier : ISupplier
+    public class UnreliableSupplier(int failures, Func<Exception> failure) : ISupplier
     {
         public int Calls { get; private set; }
 
@@ -124,7 +128,10 @@ namespace Shop.Async
         {
             Calls++;
             await Task.Yield();
-            throw new TimeoutException();
+            if (Calls <= failures)
+            {
+                throw failure();
+            }
         }
     }
 }
@@ -231,32 +238,77 @@ namespace Shop.Tests
         private static long CountPayments(AdoTemplate ado) => (long) ado.ExecuteScalar(CommandType.Text, "select count(*) from payment");
 
         [Test]
-        public void RetryDoesNotSeeTheFailure()
+        public async Task RetryWaitsForTheWork()
         {
-            var retry = new RetryAdvice { RetryExpression = "on exception name TimeoutException retry 3x delay 1ms" };
+            var supplier = new UnreliableSupplier(2, () => new TimeoutException());
+            await WithRetry(supplier, "on exception name TimeoutException retry 3x delay 1ms").Order();
+            Assert.That(supplier.Calls, Is.EqualTo(3));
+
+            supplier = new UnreliableSupplier(3, () => new TimeoutException());
+            Task failed = WithRetry(supplier, "on exception name TimeoutException retry 3x delay 1ms").Order();
+            await Assert.ThatAsync(() => failed, Throws.TypeOf<TimeoutException>());
+            Assert.That(supplier.Calls, Is.EqualTo(3));
+        }
+
+        [TestCase(typeof(OperationCanceledException))]
+        [TestCase(typeof(TaskCanceledException))]
+        public async Task CancellationCountsAsAnException(Type type)
+        {
+            Func<Exception> cancel = () => (Exception) Activator.CreateInstance(type);
+
+            await WithRetry(new UnreliableSupplier(1, cancel), "on exception name Canceled retry 3x delay 1ms").Order();
+
+            Task cancelled = WithRetry(new UnreliableSupplier(1, cancel), "on exception name TimeoutException retry 3x delay 1ms").Order();
+            await Task.WhenAny(cancelled);
+            Assert.That(cancelled.IsCanceled, Is.True);
+        }
+
+        private static ISupplier WithRetry(ISupplier supplier, string rule)
+        {
+            var retry = new RetryAdvice { RetryExpression = rule };
             retry.AfterPropertiesSet();
-            var supplier = new UnreliableSupplier();
             var factory = new ProxyFactory(supplier);
             factory.AddAdvice(retry);
-
-            Assert.That(async () => await ((ISupplier) factory.GetProxy()).Order(), Throws.TypeOf<TimeoutException>());
-            Assert.That(supplier.Calls, Is.EqualTo(1));
+            return (ISupplier) factory.GetProxy();
         }
 
         [Test]
         public void CacheKeepsATaskThatFailed()
         {
-            using var context = new StaticApplicationContext();
-            context.ObjectFactory.RegisterSingleton("cache", new NonExpiringCache());
-            var aspect = new CacheAspect { ApplicationContext = context };
             var catalog = new RemoteCatalog();
-            var factory = new ProxyFactory(catalog);
-            factory.AddAdvisors(aspect);
-            var cached = (IRemoteCatalog) factory.GetProxy();
+            var cached = WithCache(catalog, new NonExpiringCache());
 
             Assert.That(async () => await cached.Find(1), Throws.TypeOf<TimeoutException>());
             Assert.That(async () => await cached.Find(1), Throws.TypeOf<TimeoutException>());
             Assert.That(catalog.Calls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public async Task CacheEntryIsRemovedWhenTheWorkHasSucceeded()
+        {
+            var cache = new NonExpiringCache();
+            cache.Insert(1, "pen");
+            var cached = WithCache(new RemoteCatalog(), cache);
+
+            Assert.That(async () => await cached.Change(1, Task.FromException(new TimeoutException())), Throws.TypeOf<TimeoutException>());
+            Assert.That(cache.Get(1), Is.EqualTo("pen"));
+
+            var saved = new TaskCompletionSource<bool>();
+            Task changing = cached.Change(1, saved.Task);
+            Assert.That(cache.Get(1), Is.EqualTo("pen"));
+
+            saved.SetResult(true);
+            await changing;
+            Assert.That(cache.Get(1), Is.Null);
+        }
+
+        private static IRemoteCatalog WithCache(IRemoteCatalog catalog, ICache cache)
+        {
+            var context = new StaticApplicationContext();
+            context.ObjectFactory.RegisterSingleton("cache", cache);
+            var factory = new ProxyFactory(catalog);
+            factory.AddAdvisors(new CacheAspect { ApplicationContext = context });
+            return (IRemoteCatalog) factory.GetProxy();
         }
 
         [TestCase(false, null)]

@@ -29,6 +29,12 @@ namespace Spring.Aop;
 /// the return value of the advised method invocation, but cannot change it.
 /// </p>
 /// <p>
+/// For a method that returns a <see cref="Task"/> or a <see cref="ValueTask"/>,
+/// the advice is invoked when that has completed successfully, possibly on
+/// another thread than the caller's. If the advice throws an exception, it is
+/// in the task that the caller gets.
+/// </p>
+/// <p>
 /// Possible uses for this type of advice would include performing access
 /// control checks on the return value of an advised method invocation, the
 /// ubiquitous logging of method invocation return values (useful during
@@ -57,7 +63,7 @@ public interface IAfterReturningAdvice : IAdvice
     /// </p>
     /// </remarks>
     /// <param name="returnValue">
-    /// The value returned by the <paramref name="target"/>.
+    /// The value returned by the <paramref name="target"/>. A task is complete, so reading its result doesn't wait.
     /// </param>
     /// <param name="method">The intecepted method.</param>
     /// <param name="args">The intercepted method's arguments.</param>

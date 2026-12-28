@@ -85,6 +85,23 @@ namespace Shop.Advice
     public class NoHandlerAdvice : IThrowsAdvice;
 }
 
+namespace Shop.Advice.Async
+{
+    using System.Reflection;
+    using Spring.Aop;
+
+    #region advice-async-result
+    public class PaidAdvice : IAfterReturningAdvice
+    {
+        public void AfterReturning(object returnValue, MethodInfo method, object[] args, object target)
+        {
+            var amount = returnValue is Task<decimal> paid ? paid.Result : returnValue; // Result doesn't wait here
+            Console.WriteLine($"paid {amount}");
+        }
+    }
+    #endregion
+}
+
 namespace Shop.Advice
 {
     using AopAlliance.Intercept;
@@ -190,6 +207,26 @@ namespace Shop.Tests
             Assert.That(output, Is.EqualTo(new[] { "pay 5", "PayAsync is done" }));
             Assert.That(await paying, Is.EqualTo(5));
             Assert.That(ConsoleOutput.Of(() => payments.Pay(5)), Is.EqualTo(new[] { "pay 5", "Pay is done" }));
+        }
+
+        [Test]
+        public async Task AsyncWithTheSmallerInterfaces()
+        {
+            var payments = Advise(new AskedAdvice(), new Shop.Advice.Async.PaidAdvice(), new FailedAdvice());
+            var bankAnswer = new TaskCompletionSource<bool>();
+            Task<decimal> paying = null;
+
+            Assert.That(ConsoleOutput.Of(() => paying = payments.PayAsync(5, bankAnswer.Task)), Is.EqualTo(new[] { "asked for 5" }));
+            Assert.That(ConsoleOutput.Of(() =>
+            {
+                bankAnswer.SetResult(true);
+                paying.Wait();
+            }), Is.EqualTo(new[] { "pay 5", "paid 5" }));
+            Assert.That(await paying, Is.EqualTo(5));
+
+            Assert.That(ConsoleOutput.Of(() => payments.Pay(5)), Is.EqualTo(new[] { "asked for 5", "pay 5", "paid 5" }));
+            Assert.That(ConsoleOutput.Of(() => Assert.That(() => payments.PayAsync(0, bankAnswer.Task), Throws.TypeOf<TimeoutException>())),
+                Is.EqualTo(new[] { "asked for 0", "pay 0", "the bank is slow" }));
         }
 
         private static IPayments Advise(params IAdvice[] advice)

@@ -845,6 +845,85 @@ public abstract class AbstractAopProxyTests
         Assert.That(ni.Count, Is.EqualTo(2));
     }
 
+    public interface IReferenceResults
+    {
+        string Name();
+        IList<T> Many<T>(T item);
+        object Anything();
+        void Rename(ref string name);
+    }
+
+    public class ReferenceResults : IReferenceResults
+    {
+        public virtual string Name() => "Ada";
+
+        public virtual IList<T> Many<T>(T item) => new List<T> { item };
+
+        public virtual object Anything() => "Ada";
+
+        public virtual void Rename(ref string name) => name = "Ada";
+    }
+
+    private class LambdaInterceptor(Func<IMethodInvocation, object> invoke) : IMethodInterceptor
+    {
+        public object Invoke(IMethodInvocation invocation) => invoke(invocation);
+    }
+
+    private T Intercepted<T>(object target, Func<IMethodInvocation, object> invoke)
+    {
+        mockTargetSource.SetTarget(target);
+        AdvisedSupport advised = new AdvisedSupport(mockTargetSource);
+        advised.AddAdvice(new LambdaInterceptor(invoke));
+        return (T) CreateProxy(advised);
+    }
+
+    [Test]
+    public void AResultOfAnotherTypeIsNotHandedToTheCaller()
+    {
+        var proxy = Intercepted<IReferenceResults>(new ReferenceResults(), _ => 5);
+
+        Assert.That(() => { string name = proxy.Name(); }, Throws.TypeOf<InvalidCastException>());
+        Assert.That(() => { IList<string> many = proxy.Many("Ada"); }, Throws.TypeOf<InvalidCastException>());
+        Assert.That(proxy.Anything(), Is.EqualTo(5));
+    }
+
+    [Test]
+    public void ARefArgumentOfAnotherTypeIsNotHandedToTheCaller()
+    {
+        var proxy = Intercepted<IReferenceResults>(new ReferenceResults(), invocation => invocation.Arguments[0] = 5);
+
+        string name = "Bob";
+        Assert.That(() => proxy.Rename(ref name), Throws.TypeOf<InvalidCastException>());
+        Assert.That(name, Is.EqualTo("Bob"));
+    }
+
+    [Test]
+    public void AFittingResultOrNullReachesTheCaller()
+    {
+        var proxy = Intercepted<IReferenceResults>(new ReferenceResults(), invocation => invocation.Proceed());
+        string name = "Bob";
+        proxy.Rename(ref name);
+
+        Assert.That(name, Is.EqualTo("Ada"));
+        Assert.That(proxy.Name(), Is.EqualTo("Ada"));
+        Assert.That(proxy.Many(1), Is.EqualTo(new[] { 1 }));
+        Assert.That(proxy.Many("Ada"), Is.EqualTo(new[] { "Ada" }));
+
+        proxy = Intercepted<IReferenceResults>(new ReferenceResults(), _ => null);
+        Assert.That(proxy.Name(), Is.Null);
+        Assert.That(proxy.Many("Ada"), Is.Null);
+    }
+
+    internal class Hidden;
+
+    [Test]
+    public void AResultOfATypeThatTheProxyCannotSeeReachesTheCaller()
+    {
+        var proxy = Intercepted<IReferenceResults>(new ReferenceResults(), invocation => invocation.Proceed());
+
+        Assert.That(proxy.Many(new Hidden()), Has.Count.EqualTo(1));
+    }
+
     [Test(Description = "http://opensource.atlassian.com/projects/spring/browse/SPRNET-340")]
     [Platform("Win")]
     public void MultiThreadedProxyCreation()
