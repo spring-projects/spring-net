@@ -193,9 +193,9 @@ namespace Shop.Tests
             Assert.That(listener.Disposed, Is.True);
         }
 
-        // The child finds the listeners of its parent, and publishes to the parent as well.
+        // The child publishes to its parent, and doesn't subscribe the listeners of the parent itself.
         [Test]
-        public void AListenerOfTheParentHearsAnEventOfTheChildTwice()
+        public void AListenerOfTheParentHearsAnEventOfTheChildOnce()
         {
             var output = ConsoleOutput.Of(() =>
             {
@@ -205,7 +205,7 @@ namespace Shop.Tests
                 child.PublishEvent(this, new OrderPlaced(8));
             });
 
-            Assert.That(output, Is.EqualTo(new[] { "Packing order 8", "Packing order 8" }));
+            Assert.That(output, Is.EqualTo(new[] { "Packing order 8" }));
         }
 
         [Test]

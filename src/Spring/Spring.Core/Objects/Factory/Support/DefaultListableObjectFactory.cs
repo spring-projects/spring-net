@@ -983,24 +983,32 @@ public class DefaultListableObjectFactory :
         IList<string> objectNames = DoGetObjectNamesForType(type, includePrototypes, includeFactoryObjects);
         foreach (string objectName in objectNames)
         {
-            try
+            AddUnlessInCreation(this, objectName, resultCollector, log);
+        }
+    }
+
+    /// <summary>
+    /// Gets an object of a lookup by type, and leaves it out when it is the one that is being created.
+    /// </summary>
+    internal static void AddUnlessInCreation(IObjectFactory factory, string objectName, IDictionary resultCollector, ILogger logger)
+    {
+        try
+        {
+            resultCollector.Add(objectName, factory.GetObject(objectName));
+        }
+        catch (ObjectCreationException ex)
+        {
+            if (ex.InnerException != null
+                && ex.GetBaseException().GetType().Equals(typeof(ObjectCurrentlyInCreationException)))
             {
-                resultCollector.Add(objectName, GetObject(objectName));
+                // ignoring this is ok... it indicates a circular reference when autowiring
+                // constructors; we want to find matches other than the currently
+                // created object itself...
+                logger.LogDebug(ex, "Ignoring match to currently created object '{ObjectName}'.", objectName);
             }
-            catch (ObjectCreationException ex)
+            else
             {
-                if (ex.InnerException != null
-                    && ex.GetBaseException().GetType().Equals(typeof(ObjectCurrentlyInCreationException)))
-                {
-                    // ignoring this is ok... it indicates a circular reference when autowiring
-                    // constructors; we want to find matches other than the currently
-                    // created object itself...
-                    log.LogDebug(ex, "Ignoring match to currently created object '{ObjectName}'.", objectName);
-                }
-                else
-                {
-                    throw;
-                }
+                throw;
             }
         }
     }

@@ -92,9 +92,7 @@ public class OrderConfiguration
 
 The container publishes two events of its own: `ContextRefreshedEventArgs` when it has started, and `ContextClosedEventArgs` when it is disposed. During the second, it no longer answers `GetObject`. If a listener throws then, the exception is only logged, and the objects of the container are still disposed. For code at these moments, [other ways](startup-and-shutdown.md) are shorter.
 
-:::caution[Child containers]
-A child container passes its events on to the parent. A listener in the parent hears them twice.
-:::
+A [child container](index.md#give-it-a-parent) passes its events on to the parent, so the listeners of the parent hear them, too. The events of the parent don't reach the listeners of the child.
 
 ## Connect normal .NET events
 

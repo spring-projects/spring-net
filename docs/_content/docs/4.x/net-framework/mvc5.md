@@ -154,7 +154,7 @@ The factory looks for an object with the name of the controller first. An object
 
 ## Avoid child containers in Web API
 
-`AddChildApplicationContextConfigurationLocation` of the resolver creates another container for each request, and nothing disposes it. Use request scope for objects of one request. The example [Spring.Mvc5QuickStart](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.Mvc5QuickStart) has controllers of both kinds, and such a container.
+`AddChildApplicationContextConfigurationLocation` of the resolver creates another container for each request, and nothing disposes it. Use request scope for objects of one request. Controllers in such a child container also don't get the `[Autowired]` injection or the auto-proxies of the parent: see [child containers](../container/index.md#give-it-a-parent). The example [Spring.Mvc5QuickStart](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.Mvc5QuickStart) has controllers of both kinds, and such a container.
 
 ## The way out
 
