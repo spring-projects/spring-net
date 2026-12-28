@@ -160,9 +160,10 @@ namespace Shop.Tests
                 logs.Entries.Clear();
                 var answer = new TaskCompletionSource<bool>();
                 var total = orders.TotalAsync(7, answer.Task);
-                Assert.That(logs.Entries[1].Message, Does.StartWith("Exiting TotalAsync, return=System."), "before the work is done");
+                Assert.That(logs.Entries, Has.Count.EqualTo(1), "only the entry, while the work goes on");
                 answer.SetResult(true);
                 Assert.That(total.Result, Is.EqualTo(12.5m));
+                Assert.That(logs.Entries[1].Message, Does.Match(@"^Exiting TotalAsync, return=12\.5, [\d.]+ ms$"));
             }
             finally
             {

@@ -25,7 +25,8 @@ namespace Spring.Aspects.Logging;
 /// Configurable advice for logging.
 /// </summary>
 /// <remarks>
-///
+/// For a method that returns a <see cref="Task"/> or a <see cref="ValueTask"/>, the exit, or the exception, is logged when
+/// that has ended. The execution time includes the wait, and the exit message gets the result of the task.
 /// </remarks>
 /// <author>Mark Pollack</author>
 [Serializable]
@@ -178,9 +179,7 @@ public class SimpleLoggingAdvice : AbstractLoggingAdvice
     /// </exception>
     protected override object InvokeUnderLog(IMethodInvocation invocation, ILogger log)
     {
-        object returnValue = null;
-        bool exitThroughException = false;
-
+        object returnValue;
         DateTime startTime = DateTime.Now;
         string uniqueIdentifier = null;
 
@@ -193,23 +192,41 @@ public class SimpleLoggingAdvice : AbstractLoggingAdvice
         {
             WriteToLog(LogLevel, log, GetEntryMessage(invocation, uniqueIdentifier), null);
             returnValue = invocation.Proceed();
-            return returnValue;
         }
         catch (Exception e)
         {
             TimeSpan executionTimeSpan = DateTime.Now - startTime;
             WriteToLog(LogLevel, log, GetExceptionMessage(invocation, e, executionTimeSpan, uniqueIdentifier), e);
-            exitThroughException = true;
             throw;
         }
-        finally
+
+        if (TaskLike.For(invocation, returnValue) is { } taskLike)
         {
-            if (!exitThroughException)
-            {
-                TimeSpan executionTimeSpan = DateTime.Now - startTime;
-                WriteToLog(LogLevel, log, GetExitMessage(invocation, returnValue, executionTimeSpan, uniqueIdentifier), null);
-            }
+            return taskLike.ToReturnType(LogLater(taskLike, taskLike.ToTask(returnValue), invocation, log, startTime, uniqueIdentifier));
         }
+
+        WriteToLog(LogLevel, log, GetExitMessage(invocation, returnValue, DateTime.Now - startTime, uniqueIdentifier), null);
+        return returnValue;
+    }
+
+    /// <summary>
+    /// Logs the end of an async method when its work has ended.
+    /// </summary>
+    /// <returns><paramref name="work"/>, which decides what the caller sees.</returns>
+    private async Task<Task> LogLater(TaskLike taskLike, Task work, IMethodInvocation invocation, ILogger log, DateTime startTime, string uniqueIdentifier)
+    {
+        Exception exception = await TaskLike.FailureOf(work).ConfigureAwait(false);
+        TimeSpan executionTimeSpan = DateTime.Now - startTime;
+        if (exception == null)
+        {
+            WriteToLog(LogLevel, log, GetExitMessage(invocation, taskLike.ResultOf(work), executionTimeSpan, uniqueIdentifier), null);
+        }
+        else
+        {
+            WriteToLog(LogLevel, log, GetExceptionMessage(invocation, exception, executionTimeSpan, uniqueIdentifier), exception);
+        }
+
+        return work;
     }
 
     /// <summary>
@@ -335,7 +352,7 @@ public class SimpleLoggingAdvice : AbstractLoggingAdvice
     /// Gets the exit log message.
     /// </summary>
     /// <param name="invocation">The method invocation.</param>
-    /// <param name="returnValue">The return value.</param>
+    /// <param name="returnValue">The return value, or the result of the task of an async method.</param>
     /// <param name="executionTimeSpan">The execution time span.</param>
     /// <param name="idString">The id string.</param>
     /// <returns>the exit log message</returns>
@@ -344,7 +361,8 @@ public class SimpleLoggingAdvice : AbstractLoggingAdvice
         StringBuilder sb = new StringBuilder(128);
         sb.Append("Exiting ");
         AppendCommonInformation(sb, invocation, idString);
-        if (LogReturnValue && invocation.Method.ReturnType != typeof(void))
+        Type returnType = invocation.Method.ReturnType;
+        if (LogReturnValue && (TaskLike.For(returnType)?.ResultType ?? returnType) != typeof(void))
         {
             sb.Append("return=").Append(returnValue).Append(Separator);
         }

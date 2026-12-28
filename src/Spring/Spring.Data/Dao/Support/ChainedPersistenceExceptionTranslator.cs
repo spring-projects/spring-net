@@ -81,12 +81,15 @@ public class ChainedPersistenceExceptionTranslator : IPersistenceExceptionTransl
     /// <seealso cref="ErrorCodeExceptionTranslator"/>
     public DataAccessException TranslateExceptionIfPossible(Exception ex)
     {
-        DataAccessException translatedDex = null;
         foreach (IPersistenceExceptionTranslator pet in translatorList)
         {
-            translatedDex = pet.TranslateExceptionIfPossible(ex);
+            DataAccessException translatedDex = pet.TranslateExceptionIfPossible(ex);
+            if (translatedDex != null)
+            {
+                return translatedDex;
+            }
         }
 
-        return translatedDex;
+        return null;
     }
 }

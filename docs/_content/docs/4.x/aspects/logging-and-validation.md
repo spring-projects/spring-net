@@ -48,8 +48,10 @@ Exiting Total, return=12.5, 0.02 ms
 
 An exception is logged and passed on. With `useDynamicLogger`, the category is the class of the object, here `Orders`. The level is `Trace` unless you set it. Nothing appears until you give Spring.NET a [logger factory](../container/logging.md).
 
+For a method that returns a `Task` or a `ValueTask`, [the advice waits](async.md#aspects-that-wait). It logs the exit when the work has ended, with the result and the time that the work took. A `Task` that fails or is cancelled is logged as an exception.
+
 :::caution[Look at what you log]
-The log contains all arguments, passwords too. For an async method, the exit is logged when it returns its `Task`.
+The log contains all arguments, passwords too, and with `LogReturnValue` the result.
 :::
 
 ## Validate arguments

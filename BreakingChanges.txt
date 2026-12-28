@@ -348,6 +348,17 @@ Changes (3.1 to 4.0)
    - A cached null is no longer a hit for a method whose result is a value type that can't be null. Such a call threw a
      NullReferenceException.
 
+39. SimpleLoggingAdvice and PersistenceExceptionTranslationInterceptor, which [Repository] classes use, wait for a
+   method that returns a Task, Task<T>, ValueTask or ValueTask<T>.
+   - The exit is logged when the work has ended, and the execution time includes the wait. With LogReturnValue, the log
+     contains the result, not the type of the task. An override of GetExitMessage gets the result.
+   - A task that fails or is cancelled is logged as an exception.
+   - The exception with which a task fails is translated. Code that catches the exception of the database provider
+     around an await gets a DataAccessException, with that exception inside.
+   - With several IPersistenceExceptionTranslators, the first that knows an exception translates it, not the last. They
+     are asked in the order of their definitions, those of the parent context last. With session factories for different
+     databases, set the PersistenceExceptionTranslator of the interceptor.
+
 Changes (3.0.x to 3.1)
 ========================
 

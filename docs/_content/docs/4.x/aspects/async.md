@@ -13,11 +13,13 @@ An async method returns its `Task` at the first `await` that has to wait, long b
 | [`IAfterReturningAdvice`, `IThrowsAdvice`](advice.md#async-methods) | Run when the work is done |
 | [`[CacheResult]`, `[CacheResultItems]`, `[CacheParameter]`](caching.md#async-methods) | Store the result, the items or the argument when the work has succeeded |
 | [`[InvalidateCache]`](caching.md#async-methods) | Removes the entry when the work has succeeded |
+| [`SimpleLoggingAdvice`](logging-and-validation.md#log-calls) | Logs the exit, or the exception, when the work has ended |
+| Translation of persistence exceptions, as for a `[Repository]` | Translates the exception in the `Task` |
 | Your own `IMethodInterceptor` | The code after `Proceed()` runs before the work is done |
 
 ## Aspects that wait
 
-`RetryAdvice`, `ExceptionHandlerAdvice`, `IAfterReturningAdvice`, `IThrowsAdvice` and the attributes of the cache wait for a method that declares `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` as its return type. No thread is blocked meanwhile, and you configure nothing. The caller gets a `Task` that ends when the advice is done, too.
+`RetryAdvice`, `ExceptionHandlerAdvice`, `IAfterReturningAdvice`, `IThrowsAdvice`, `SimpleLoggingAdvice`, the translation of persistence exceptions and the attributes of the cache wait for a method that declares `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` as its return type. No thread is blocked meanwhile, and you configure nothing. The caller gets a `Task` that ends when the advice is done, too.
 
 - **Cancellation counts as an exception**, a `TaskCanceledException` or an `OperationCanceledException`. The name `Canceled` in a rule matches both, and so does `Exception`: a retry with that name repeats a cancelled call. Without a rule, the caller's task is cancelled as before.
 - **Another thread can run the advice**, and a second attempt of the method. What belongs to the thread of the caller isn't there: the context of the user interface, `HttpContext.Current`, or [`AopContext.CurrentProxy`](proxies.md). An `AsyncLocal<T>` keeps its value.

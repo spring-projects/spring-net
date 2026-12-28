@@ -3,17 +3,20 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using AopAlliance.Aop;
 using AopAlliance.Intercept;
+using FakeItEasy;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using Spring.Aop;
 using Spring.Aop.Framework;
 using Spring.Aspects.Exceptions;
+using Spring.Aspects.Logging;
 
 namespace Spring.Aspects;
 
 /// <summary>
-/// After-returning and throws advice, <see cref="RetryAdvice"/> and <see cref="ExceptionHandlerAdvice"/> wait for the
-/// work of a method that returns a task, and treat its end like the end of a synchronous method.
+/// After-returning and throws advice, <see cref="RetryAdvice"/>, <see cref="ExceptionHandlerAdvice"/> and
+/// <see cref="SimpleLoggingAdvice"/> wait for the work of a method that returns a task, and treat its end like the end of a
+/// synchronous method.
 /// </summary>
 [TestFixture]
 public class AsyncMethodTests
@@ -495,6 +498,14 @@ public class AsyncMethodTests
         yield return new TestCaseData(new ThrowsAdvice()).SetArgDisplayNames("throws");
         yield return new TestCaseData(Retry("on exception name IOException retry 3x delay 7s", _ => { })).SetArgDisplayNames("retry");
         yield return new TestCaseData(Handle("on exception name IOException swallow")).SetArgDisplayNames("exception handler");
+        yield return new TestCaseData(Logging()).SetArgDisplayNames("logging");
+    }
+
+    private static SimpleLoggingAdvice Logging()
+    {
+        ILogger log = A.Fake<ILogger>();
+        A.CallTo(() => log.IsEnabled(A<LogLevel>._)).Returns(true);
+        return new SimpleLoggingAdvice(log);
     }
 
     [TestCaseSource(nameof(AdviceThatOnlyWaits))]
@@ -646,7 +657,7 @@ public class AsyncMethodTests
     {
         var context = new BlockedContext();
         var service = new Service(Failing(fails), Failing(fails), Succeeding(true));
-        IService advised = Advised(service, new AfterReturning(), new ThrowsAdvice(), Handle("on exception name IOException swallow"),
+        IService advised = Advised(service, new AfterReturning(), new ThrowsAdvice(), Handle("on exception name IOException swallow"), Logging(),
             Retry("on exception name TimeoutException,Canceled retry 3x delay 1ms"));
         Task task = null;
         var thread = new Thread(() =>
