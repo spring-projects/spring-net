@@ -320,6 +320,15 @@ Changes (3.1 to 4.0)
    InvalidCastException. The caller got the wrong object, and failed later. For value types, this was so already.
    A return value of the wrong type in a rule of ExceptionHandlerAdvice now fails in the same way.
 
+35. In a configuration class, the call of an [ObjectDef] method gives an object of the return type, or fails:
+   - A method whose return type is an IFactoryObject gives the factory. It gave what the factory makes, typed as the factory.
+   - If the object of the container doesn't have the return type, the call throws an InvalidCastException. This happens when
+     a method returns a class and the object has a proxy that only implements its interfaces. Let the method return the
+     interface.
+
+36. While one thread creates a lazy singleton, other threads that call its [ObjectDef] method wait for it. Each of them got an
+   object of its own. The constructor and the method must not wait for a thread that calls the same method.
+
 Changes (3.0.x to 3.1)
 ========================
 

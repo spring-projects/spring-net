@@ -114,6 +114,13 @@ namespace Shop.Proxies
     }
 
     [Spring.Context.Attributes.Configuration]
+    public class CallsTheMethodOfAProxiedObject : ProxyConfiguration
+    {
+        [Spring.Context.Attributes.ObjectDef, Spring.Context.Attributes.Lazy]
+        public virtual List<IStock> Stocks() => [Stock()];
+    }
+
+    [Spring.Context.Attributes.Configuration]
     public class InheritanceConfiguration
     {
         [Spring.Context.Attributes.ObjectDef]
@@ -142,6 +149,15 @@ namespace Shop.Tests
             Assert.That(context.GetObject<IStock>(), Is.Not.InstanceOf<Stock>());
             Assert.That(() => context.GetObject<Stock>(), Throws.TypeOf<NoSuchObjectDefinitionException>());
             Assert.That(() => context.GetObject<Stock>("Stock"), Throws.TypeOf<ObjectNotOfRequiredTypeException>());
+        }
+
+        [Test]
+        public void CallOfAMethodThatReturnsTheClass()
+        {
+            using var context = AspectContainer.Start<CallsTheMethodOfAProxiedObject>();
+
+            var exception = Assert.Catch(() => context.GetObject("Stocks"));
+            Assert.That(exception.GetBaseException(), Is.TypeOf<InvalidCastException>());
         }
 
         [Test]

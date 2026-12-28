@@ -93,11 +93,7 @@ public class ConnectionFactory : IFactoryObject
 
 ### In a configuration class
 
-:::danger[Don't call the method of a factory object]
-The call returns what the factory makes, but C# treats it as the factory. What happens then is undefined.
-:::
-
-Get the result through a property:
+A call of the method gives the factory itself, like `&archive`. Get what the factory makes through a property:
 
 <!-- snippet: factories-code-factory-object title="FactoryConfiguration.cs" {8-10} -->
 ```csharp title="FactoryConfiguration.cs" {8-10}
@@ -108,7 +104,7 @@ public class FactoryConfiguration
     public virtual ConnectionFactory Archive()
         => new ConnectionFactory { Address = "archive" };
 
-    // What the factory makes. Do not call Archive().
+    // What the factory makes. A call of Archive() gives the factory.
     [Autowired]
     public Connection ArchiveConnection { get; set; }
 

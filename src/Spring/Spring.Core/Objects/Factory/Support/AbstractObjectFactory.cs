@@ -54,13 +54,6 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     private static readonly object CurrentlyInCreation = new object();
 
     /// <summary>
-    /// Used as value in hashtable that keeps track of singleton names currently in the
-    /// process of being created.  Would not be necessary if we created a case insensitive implementation of
-    /// ISet.
-    /// </summary>
-    private static readonly object EmptyObject = new object();
-
-    /// <summary>
     /// The <see cref="ILogger"/> instance for this class.
     /// </summary>
     [NonSerialized] protected ILogger log;
@@ -129,7 +122,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         aliasMap = new OrderedDictionary(comparer);
         singletonCache = new OrderedDictionary(comparer);
         singletonSlots = new ConcurrentDictionary<string, SingletonSlot>(comparer);
-        singletonsInCreation = new ConcurrentDictionary<string, object>(comparer);
+        singletonsInCreation = new ConcurrentDictionary<string, int>(comparer);
         prototypesInCreation = new LogicalThreadContextSetVariable();
     }
 
@@ -471,13 +464,22 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         AssertUtils.ArgumentHasText(name, "The object name must not be empty.");
         AssertUtils.ArgumentNotNull(singleton, "singleton");
         SingletonSlot slot = GetSingletonSlot(name);
-        lock (slot)
+        bool lockTaken = false;
+        try
         {
+            CreationMonitor.Enter(slot, ref lockTaken);
             lock (singletonCache)
             {
                 singletonCache[name] = singleton;
                 registeredSingletons.Add(name);
                 slot.Set(singleton);
+            }
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                Monitor.Exit(slot);
             }
         }
     }
@@ -917,15 +919,35 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
             if (factory.IsSingleton && ContainsSingleton(canonicalName))
             {
-                lock (factoryObjectProductCache)
+                bool nested = Monitor.IsEntered(factoryObjectProductCache);
+                bool lockTaken = false;
+                try
                 {
+                    CreationMonitor.Enter(factoryObjectProductCache, ref lockTaken);
                     if (!factoryObjectProductCache.TryGetValue(canonicalName, out resultInstance))
                     {
+                        if (!nested)
+                        {
+                            CreationMonitor.BeginCreation(factoryObjectProductCache);
+                        }
+
                         resultInstance = GetObjectFromFactoryObject(factory, canonicalName, rod);
                         if (resultInstance != null)
                         {
                             factoryObjectProductCache[canonicalName] = resultInstance;
                         }
+                    }
+                }
+                finally
+                {
+                    if (lockTaken)
+                    {
+                        if (!nested)
+                        {
+                            CreationMonitor.EndCreation(factoryObjectProductCache);
+                        }
+
+                        Monitor.Exit(factoryObjectProductCache);
                     }
                 }
             }
@@ -1168,12 +1190,21 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         AssertUtils.ArgumentHasText(name, "name");
         SingletonSlot slot = GetSingletonSlot(name);
-        lock (slot)
+        bool lockTaken = false;
+        try
         {
+            CreationMonitor.Enter(slot, ref lockTaken);
             lock (singletonCache)
             {
                 singletonCache.Remove(name);
                 slot.Set(null);
+            }
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                Monitor.Exit(slot);
             }
         }
     }
@@ -1480,7 +1511,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <seealso cref="Spring.Objects.Factory.Support.AbstractObjectFactory.DestroyObject"/>
     protected virtual void DestroySingleton(string name)
     {
-        lock (destructionLock)
+        UnderDestructionLock(() =>
         {
             SingletonSlot slot = GetSingletonSlot(name);
             object singletonInstance;
@@ -1497,7 +1528,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             {
                 DestroyObject(name, singletonInstance);
             }
-        }
+        });
     }
 
     /// <summary>
@@ -1669,7 +1700,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </summary>
     private HashSet<string> registeredSingletons = new HashSet<string>();
 
-    private readonly ConcurrentDictionary<string, object> singletonsInCreation;
+    /// <summary>
+    /// The singletons that are being created, with the id of the thread that creates each
+    /// </summary>
+    private readonly ConcurrentDictionary<string, int> singletonsInCreation;
 
     private readonly LogicalThreadContextSetVariable prototypesInCreation;
 
@@ -2263,7 +2297,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
             return EnsureObjectIsOfRequiredType(name, instance, requiredType);
         }
-        catch
+        catch (Exception ex)
         {
             lock (monitor)
             {
@@ -2276,7 +2310,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             CleanupAfterObjectCreationFailure(name);
 
             hasErrors = true;
-            if (log.IsEnabled(LogLevel.Error))
+            if (log.IsEnabled(LogLevel.Error) && !CreationMonitor.IsGivenUp(ex))
             {
                 log.LogError("{Indent}GetObjectInternal: error obtaining object {Name}", new string(' ', nestingCount * indent), name);
             }
@@ -2385,20 +2419,24 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         object[] arguments)
     {
         SingletonSlot slot = GetSingletonSlot(objectName);
-        lock (slot)
+        bool lockTaken = false;
+        try
         {
+            CreationMonitor.Enter(slot, ref lockTaken);
             object sharedInstance = slot.Current;
             if (sharedInstance == null)
             {
                 log.LogDebug("Creating shared instance of singleton object '{ObjectName}'", objectName);
 
                 BeforeSingletonCreation(objectName);
+                CreationMonitor.BeginCreation(slot);
                 try
                 {
                     sharedInstance = InstantiateObject(objectName, objectDefinition, arguments, true, false);
                 }
                 finally
                 {
+                    CreationMonitor.EndCreation(slot);
                     AfterSingletonCreation(objectName);
                 }
 
@@ -2409,6 +2447,13 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             }
 
             return sharedInstance;
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                Monitor.Exit(slot);
+            }
         }
     }
 
@@ -2433,7 +2478,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         log.LogDebug("Destroying singletons in factory [{Factory}].", this);
 
-        lock (destructionLock)
+        UnderDestructionLock(() =>
         {
             prototypesInCreation.Dispose();
 
@@ -2448,6 +2493,38 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             foreach (string name in names)
             {
                 DestroySingleton(name);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Destroys under <see cref="destructionLock"/>, and lets <see cref="CreationMonitor"/> know which thread has it.
+    /// </summary>
+    private void UnderDestructionLock(Action destroy)
+    {
+        // a thread that has the lock already is recorded, until it leaves the lock for good
+        bool outermost = !Monitor.IsEntered(destructionLock);
+        bool lockTaken = false;
+        try
+        {
+            CreationMonitor.Enter(destructionLock, ref lockTaken);
+            if (outermost)
+            {
+                CreationMonitor.BeginCreation(destructionLock);
+            }
+
+            destroy();
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                if (outermost)
+                {
+                    CreationMonitor.EndCreation(destructionLock);
+                }
+
+                Monitor.Exit(destructionLock);
             }
         }
     }
@@ -2473,6 +2550,74 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         return IsSingletonCurrentlyInCreation(objectName) || IsPrototypeCurrentlyInCreation(objectName);
     }
 
+    /// <summary>
+    /// Gets an object, unless the caller has to create it.
+    /// </summary>
+    /// <remarks>
+    /// The caller has to when the current thread is creating this object already. It also has to when another thread
+    /// creates it and waits, directly or not, for one that the current thread creates: both would wait for ever.
+    /// </remarks>
+    /// <param name="objectName">The name of the object.</param>
+    /// <param name="requestedName">The name to ask for: the name of the object, or that with the prefix for the factory itself.</param>
+    /// <param name="instance">The object, or <c>null</c> when the caller has to create it.</param>
+    /// <returns><c>true</c> if there is an object; <c>false</c> if the caller has to create it.</returns>
+    internal bool TryGetObjectOrLetCallerCreate(string objectName, string requestedName, out object instance)
+    {
+        instance = null;
+        string canonicalName = TransformedObjectName(objectName);
+        if (IsInCreationByCurrentThread(canonicalName))
+        {
+            return false;
+        }
+
+        CreationMonitor.Attempt attempt = CreationMonitor.BeginAttempt(GetSingletonSlot(canonicalName));
+        try
+        {
+            instance = GetObject(requestedName);
+            return true;
+        }
+        catch (Exception ex) when (attempt.GaveUp(ex))
+        {
+            return false;
+        }
+        finally
+        {
+            CreationMonitor.EndAttempt(attempt);
+        }
+    }
+
+    private bool IsInCreationByCurrentThread(string canonicalName)
+    {
+        if (singletonsInCreation.TryGetValue(canonicalName, out int creator) && creator == Environment.CurrentManagedThreadId)
+        {
+            return true;
+        }
+
+        // a prototype is in this set under the name it was asked for: an alias, or a name with the prefix for the factory
+        HashSet<string> prototypes = prototypesInCreation.Value;
+        if (prototypes.Count == 0)
+        {
+            return false;
+        }
+
+        if (IsRequested(canonicalName))
+        {
+            return true;
+        }
+
+        foreach (DictionaryEntry alias in aliasMap)
+        {
+            if (string.Compare((string) alias.Value, canonicalName, !IsCaseSensitive) == 0 && IsRequested((string) alias.Key))
+            {
+                return true;
+            }
+        }
+
+        return false;
+
+        bool IsRequested(string name) => prototypes.Contains(name) || prototypes.Contains(ObjectFactoryUtils.BuildFactoryObjectName(name));
+    }
+
     private static void ThrowNotCurrentlyInCreation(string name)
     {
         throw new InvalidOperationException("Singleton " + name + " isn't currently in creation.");
@@ -2493,7 +2638,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
     private void BeforeSingletonCreation(string name)
     {
-        if (!singletonsInCreation.TryAdd(name, EmptyObject))
+        if (!singletonsInCreation.TryAdd(name, Environment.CurrentManagedThreadId))
         {
             throw new ObjectCurrentlyInCreationException(name);
         }
@@ -2621,8 +2766,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         AssertUtils.ArgumentHasText(name, "name", "The singleton object cannot be registered under an empty name.");
         SingletonSlot slot = GetSingletonSlot(name);
-        lock (slot)
+        bool lockTaken = false;
+        try
         {
+            CreationMonitor.Enter(slot, ref lockTaken);
             object oldObject = slot.Current;
             if (oldObject != null)
             {
@@ -2634,6 +2781,13 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             if (!IsSingletonCurrentlyInCreation(name))
             {
                 FinishSingleton(slot);
+            }
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                Monitor.Exit(slot);
             }
         }
     }
@@ -2729,9 +2883,18 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         }
 
         // Another thread can be creating the object, and has put it into the cache already. The lock waits for its end.
-        lock (slot)
+        bool lockTaken = false;
+        try
         {
+            CreationMonitor.Enter(slot, ref lockTaken);
             return slot.Current;
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                Monitor.Exit(slot);
+            }
         }
     }
 

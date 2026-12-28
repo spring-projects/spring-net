@@ -29,9 +29,7 @@ The name of the method is the name of the object, such as `Payments`.
 
 Both services get the same gateway, although `Gateway()` is called twice. The container overrides the method: the first call creates the object, and every other call returns that one.
 
-:::caution[Lazy objects and several threads]
-While one thread creates a `[Lazy]` singleton, a second thread that calls its method gets another object. Leave out `[Lazy]` if a prototype or a function calls the method later.
-:::
+This is true for `[Lazy]` objects and several threads, too: while one thread creates the object, the others wait. So its constructor must not wait for a thread that calls the method.
 
 [Start a container](index.md) shows how to run it. Both attributes are in the namespace `Spring.Context.Attributes`.
 

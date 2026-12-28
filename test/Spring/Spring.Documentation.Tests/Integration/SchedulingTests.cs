@@ -45,7 +45,7 @@ namespace Shop.Scheduling
         [ObjectDef]
         public virtual IJobDetail ExportJob()
         {
-            // Returns the product: another [ObjectDef] method cannot call one that returns a factory object.
+            // Returns the job and not its factory, so that ExportTrigger() can call this method.
             var factory = new MethodInvokingJobDetailFactoryObject { Name = "export", TargetObject = Exporter(), TargetMethod = "Export" };
             factory.AfterPropertiesSet();
             return (IJobDetail) factory.GetObject();

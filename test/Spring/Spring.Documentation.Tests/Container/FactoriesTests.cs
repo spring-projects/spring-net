@@ -53,7 +53,7 @@ public class FactoryConfiguration
     public virtual ConnectionFactory Archive()
         => new ConnectionFactory { Address = "archive" };
 
-    // What the factory makes. Do not call Archive().
+    // What the factory makes. A call of Archive() gives the factory.
     [Autowired]
     public Connection ArchiveConnection { get; set; }
 
@@ -69,11 +69,7 @@ public class CallsTheFactoryMethod
     public virtual ConnectionFactory Archive() => new() { Address = "archive" };
 
     [ObjectDef]
-    public virtual List<object> Results()
-    {
-        object result = Archive();
-        return [result];
-    }
+    public virtual List<object> Results() => [Archive()];
 }
 
 public class Report(Connection connection)
@@ -111,12 +107,11 @@ public class FactoriesTests
     }
 
     [Test]
-    public void CallOfAFactoryObjectMethodGivesTheProduct()
+    public void CallOfAFactoryObjectMethodGivesTheFactory()
     {
         using var context = Start(typeof(CallsTheFactoryMethod));
 
-        // The method returns ConnectionFactory, and the call gives a Connection.
-        Assert.That(context.GetObject<List<object>>()[0], Is.InstanceOf<Connection>());
+        Assert.That(context.GetObject<List<object>>()[0], Is.InstanceOf<ConnectionFactory>().And.SameAs(context.GetObject("&Archive")));
     }
 
     [Test]

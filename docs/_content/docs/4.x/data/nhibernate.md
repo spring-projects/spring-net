@@ -108,7 +108,7 @@ public class HibernateConfiguration
 ```
 <!-- endsnippet -->
 
-These are two classes for a reason: the second gets the finished `ISessionFactory` injected. Calling `SessionFactory()` from another `[ObjectDef]` method fails, because `LocalSessionFactoryObject` is a [factory](../container/factories.md). [Declarative transactions](transactions.md#switch-it-on) shows the imported file.
+These are two classes for a reason: the second gets the finished `ISessionFactory` injected. Calling `SessionFactory()` from another `[ObjectDef]` method gives the `LocalSessionFactoryObject`, which is a [factory](../container/factories.md#in-a-configuration-class). [Declarative transactions](transactions.md#switch-it-on) shows the imported file.
 
 :::
 
