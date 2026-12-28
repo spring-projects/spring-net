@@ -39,7 +39,7 @@ public class Payments(AdoTemplate ado) : IPayments
 - `DisposeAsync` counts, too. When `[Transaction]` on the class or `<tx:method name="*">` covers it, `await using` on the proxy fails. Give this method `NotSupported`.
 - A type that is also `IEnumerable`, such as a query of an object-relational mapper, isn't refused. The transaction then ends before the query is read.
 
-:::danger[async void is not recognized]
+:::danger[`async void` is not recognized]
 Its return type doesn't tell that the method is async. The transaction commits at the first `await` that has to wait, and what comes after it runs without a transaction.
 :::
 

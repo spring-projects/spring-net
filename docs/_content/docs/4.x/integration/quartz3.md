@@ -45,7 +45,7 @@ Only Quartz 3 can do this: when `DbProvider` is set on the `SchedulerFactoryObje
 - Add the package `Quartz.Serialization.Json`, and set `quartz.serializer.type` to `json` in `QuartzProperties`.
 - Set `quartz.jobStore.driverDelegateType` there to the class for your database, such as `Quartz.Impl.AdoJobStore.SqlServerDelegate, Quartz`.
 
-:::caution[Use TxScopeTransactionManager]
+:::caution[Use `TxScopeTransactionManager`]
 With `AdoPlatformTransactionManager`, scheduling a job closes the connection of the transaction. The commit then fails with a `TransactionSystemException`, and nothing is stored.
 :::
 

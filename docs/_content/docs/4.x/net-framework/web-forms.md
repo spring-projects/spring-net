@@ -47,7 +47,7 @@ Install the package `Spring.Web`, then register a section, a module and a handle
 
 An application pool in classic mode reads modules and handlers from other places: put the same entries into `<httpModules>` and `<httpHandlers>` of `<system.web>`, without `name` for the handler.
 
-:::caution[Name the files .config]
+:::caution[Name the files `.config`]
 IIS never delivers a `.config` file. It delivers an `.xml` file to everyone who asks for it, with the passwords in it.
 :::
 
