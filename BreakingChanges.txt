@@ -359,6 +359,23 @@ Changes (3.1 to 4.0)
      are asked in the order of their definitions, those of the parent context last. With session factories for different
      databases, set the PersistenceExceptionTranslator of the interceptor.
 
+40. When a child context starts, it applies only the post-processors and subscribes only the event listeners that it defines
+   itself. It applied those of its parents, too.
+   - Post-processors of a parent no longer change the objects and definitions of the child: [Autowired] and [Required],
+     placeholder configurers, auto proxy creators and tx:attribute-driven. Define them in the child as well, for example
+     in a file that both import. This includes the contexts for each request that SpringWebApiDependencyResolver creates
+     from AddChildApplicationContextConfigurationLocation.
+   - A listener of a parent hears an event of the child once. It heard it twice.
+   - An IEventRegistryAware object of a parent keeps the event registry of the parent. It got the one of the child.
+   - A child of a context with configuration classes, scanning or <context:attribute-config/> starts. It failed with an
+     InvalidOperationException.
+   - A factory object that a child defines is found by its own type, so a SchedulerFactoryObject in a child hears the start
+     of its context and starts its scheduler. The lookup asked the parent for it.
+     Lookups by type and autowiring in the child find it, too, so a type that had one match can now have two.
+   - A listener or post-processor made by a method of the product of a factory object (factory-object="f") is left out when
+     f is itself made by a method. This was already so when f is defined by its type.
+   Lookups by type, such as GetObjectsOfType, still include the parents.
+
 Changes (3.0.x to 3.1)
 ========================
 

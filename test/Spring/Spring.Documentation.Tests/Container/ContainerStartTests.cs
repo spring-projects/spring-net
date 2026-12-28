@@ -104,11 +104,13 @@ public class ContainerStartTests
     }
 
     [Test]
-    public void ChildOfAContainerWithConfigurationClasses()
+    public void ChildOfAContainerWithConfigurationClassesStarts()
     {
         using var parent = Start(typeof(ShopConfiguration));
+        using var child = new GenericApplicationContext(parent);
+        child.Refresh();
 
-        Assert.That(() => new XmlApplicationContext(parent, "file://~/Container/container-child.xml"), Throws.InvalidOperationException);
+        Assert.That(child.GetObject("OrderService"), Is.SameAs(parent.GetObject("OrderService")));
     }
 
     private static CodeConfigApplicationContext Start(Type configuration)

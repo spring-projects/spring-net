@@ -502,7 +502,7 @@ public abstract class AbstractApplicationContext
                 }
             }
 
-            var objectMap = objectFactory.GetObjects<IObjectDefinitionRegistryPostProcessor>(true, false);
+            var objectMap = GetOwnObjects<IObjectDefinitionRegistryPostProcessor>(objectFactory);
 
             List<IObjectDefinitionRegistryPostProcessor> registryPostProcessorObjects = null;
             if (objectMap.Count > 0)
@@ -538,7 +538,7 @@ public abstract class AbstractApplicationContext
 
         // Do not initialize FactoryBeans here: We need to leave all regular beans
         // uninitialized to let the bean factory post-processors apply to them!
-        var factoryProcessorNames = GetObjectNamesForType(typeof(IObjectFactoryPostProcessor), true, false);
+        var factoryProcessorNames = GetOwnObjectNames<IObjectFactoryPostProcessor>(SafeGetObjectFactory());
 
         // Separate between ObjectFactoryPostProcessors that implement PriorityOrdered,
         // Ordered, and the rest.
@@ -608,7 +608,7 @@ public abstract class AbstractApplicationContext
 
         // Now will find any additional IObjectFactoryPostProcessors that implement IPriorityOrdered that may have been
         // resolved due to using TypeAlias
-        var factoryProcessorNamesAfterTypeAlias = GetObjectNamesForType(typeof(IObjectFactoryPostProcessor), true, false);
+        var factoryProcessorNamesAfterTypeAlias = GetOwnObjectNames<IObjectFactoryPostProcessor>(SafeGetObjectFactory());
         priorityOrderedFactoryProcessors.Clear();
         foreach (string factoryProcessorName in factoryProcessorNamesAfterTypeAlias)
         {
@@ -644,7 +644,7 @@ public abstract class AbstractApplicationContext
     private void RegisterObjectPostProcessors(IConfigurableListableObjectFactory objectFactory)
     {
         RefreshObjectPostProcessorChecker(objectFactory);
-        var dict = GetObjects<IObjectPostProcessor>(true, false);
+        var dict = GetOwnObjects<IObjectPostProcessor>(SafeGetObjectFactory());
         List<IObjectPostProcessor> objectProcessors = new List<IObjectPostProcessor>(dict.Values);
 
         //            objectProcessors.Sort(new OrderComparator());
@@ -665,7 +665,7 @@ public abstract class AbstractApplicationContext
     /// </summary>
     private void RefreshObjectPostProcessorChecker(IConfigurableListableObjectFactory objectFactory)
     {
-        int registeredObjectPostProcessorCount = GetObjectNamesForType(typeof(IObjectPostProcessor), true, false).Count;
+        int registeredObjectPostProcessorCount = GetOwnObjectNames<IObjectPostProcessor>(SafeGetObjectFactory()).Count;
         int objectPostProcessorCount = SafeGetObjectFactory().ObjectPostProcessorCount + 1
                                                                                        + registeredObjectPostProcessorCount;
         ((ObjectPostProcessorChecker) _defaultObjectPostProcessors[0]).Reset(objectFactory, objectPostProcessorCount);
@@ -703,7 +703,7 @@ public abstract class AbstractApplicationContext
             log.LogDebug("No IEventRegistry found with name '{EventRegistryObjectName}' : using default '{EventRegistry}'.", EventRegistryObjectName, EventRegistry);
         }
 
-        var interestedParties = GetObjects<IEventRegistryAware>(true, false).Values;
+        var interestedParties = GetOwnObjects<IEventRegistryAware>(SafeGetObjectFactory()).Values;
         foreach (IEventRegistryAware party in interestedParties)
         {
             party.EventRegistry = EventRegistry;
@@ -798,11 +798,43 @@ public abstract class AbstractApplicationContext
 
     private void RefreshApplicationEventListeners()
     {
-        var listeners = GetObjects<IApplicationEventListener>(true, false).Values;
+        var listeners = GetOwnObjects<IApplicationEventListener>(SafeGetObjectFactory()).Values;
         foreach (IApplicationEventListener applicationListener in listeners)
         {
             EventRegistry.Subscribe(applicationListener);
         }
+    }
+
+    /// <summary>
+    /// The names of the objects of a type that this context defines itself, for what it applies to itself when it starts.
+    /// </summary>
+    /// <remarks>
+    /// The lookup by type includes the definitions of the parent contexts. Their post-processors and listeners serve those
+    /// contexts, which have already applied them.
+    /// </remarks>
+    private static List<string> GetOwnObjectNames<T>(IConfigurableListableObjectFactory objectFactory)
+    {
+        var names = new List<string>();
+        foreach (string name in objectFactory.GetObjectNamesForType(typeof(T), true, false))
+        {
+            if (objectFactory.ContainsLocalObject(name))
+            {
+                names.Add(name);
+            }
+        }
+
+        return names;
+    }
+
+    private Dictionary<string, T> GetOwnObjects<T>(IConfigurableListableObjectFactory objectFactory)
+    {
+        var objects = new Dictionary<string, T>();
+        foreach (string name in GetOwnObjectNames<T>(objectFactory))
+        {
+            DefaultListableObjectFactory.AddUnlessInCreation(objectFactory, name, objects, log);
+        }
+
+        return objects;
     }
 
     /// <summary>

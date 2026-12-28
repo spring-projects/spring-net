@@ -1174,7 +1174,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             RootObjectDefinition definition = GetMergedObjectDefinition(objectName, false);
             if (definition != null)
             {
-                return (definition.HasObjectType && typeof(IFactoryObject).IsAssignableFrom(definition.ObjectType));
+                return typeof(IFactoryObject).IsAssignableFrom(PredictObjectType(objectName, definition));
             }
             else
             {
@@ -1315,7 +1315,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         {
             // No singleton instance found -> check object definition
             IObjectFactory parentFactory = ParentObjectFactory;
-            if (parentFactory != null && !ContainsObjectDefinition(name))
+            if (parentFactory != null && !ContainsObjectDefinition(objectName))
             {
                 // No object definition found in this factory -> delegate to parent
                 return parentFactory.IsTypeMatch(OriginalObjectName(name), targetType);

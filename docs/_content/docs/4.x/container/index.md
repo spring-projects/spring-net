@@ -90,6 +90,4 @@ Disposing the container removes it from the registry.
 
 `new XmlApplicationContext(parent, "file://~/orders.xml")` creates a child container. The child finds the objects of its parent, but the parent doesn't find those of the child. Disposing the child leaves the parent alone.
 
-:::caution[The parent must be plain XML]
-A child fails to start with an `InvalidOperationException` when its parent has configuration classes, scanning or `<context:attribute-config/>`. Use one container then.
-:::
+What acts on every object is not inherited. A child applies its own [post-processors](extend.md) and subscribes its own [event listeners](events.md), not those of the parent. So a placeholder configurer, an auto proxy creator, `tx:attribute-driven` or `<context:attribute-config/>` in the parent leaves the objects of the child as they are. Define it in the child as well, for example in a file that both import.
