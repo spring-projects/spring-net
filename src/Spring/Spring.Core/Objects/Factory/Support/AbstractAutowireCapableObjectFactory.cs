@@ -468,10 +468,15 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
             // that might permit re-entering the DisposableInnerObjects collections during the iteration to destroy them
             // see https://jira.springframework.org/browse/SPRNET-1334
 
-            ISet clone = (ISet) DisposableInnerObjects.Clone();
+            ISet clone;
+            // the lock of Add(), because another thread can register an inner object now, and Clone() takes none
+            lock (DisposableInnerObjects.SyncRoot)
+            {
+                clone = (ISet) DisposableInnerObjects.Clone();
 
-            // taken out first, so that a Dispose() of an object that calls this method doesn't find them again
-            DisposableInnerObjects.Clear();
+                // taken out first, so that a Dispose() of an object that calls this method doesn't find them again
+                DisposableInnerObjects.Clear();
+            }
 
             foreach (object o in clone)
             {

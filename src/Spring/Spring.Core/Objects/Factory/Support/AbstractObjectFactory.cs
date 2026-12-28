@@ -71,7 +71,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <summary>
     /// root object definitons: object name --> Root Object Definition
     /// </summary>
-    protected ConcurrentDictionary<string, RootObjectDefinition> mergedObjectDefinitions = new ConcurrentDictionary<string, RootObjectDefinition>();
+    protected ConcurrentDictionary<string, RootObjectDefinition> mergedObjectDefinitions;
 
     /// <summary>
     /// Whether to cache object metadata or rather reobtain it for every access
@@ -122,6 +122,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
         var comparer = (caseSensitive) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         aliasMap = new OrderedDictionary(comparer);
+        mergedObjectDefinitions = new ConcurrentDictionary<string, RootObjectDefinition>(comparer);
         singletonCache = new OrderedDictionary(comparer);
         factoryObjectProductCache = new ConcurrentDictionary<string, object>(comparer);
         singletonSlots = new ConcurrentDictionary<string, SingletonSlot>(comparer);
@@ -1215,6 +1216,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             {
                 singletonCache.Remove(name);
                 slot.Set(null);
+                factoryObjectProductCache.TryRemove(name, out _);
             }
         }
         finally

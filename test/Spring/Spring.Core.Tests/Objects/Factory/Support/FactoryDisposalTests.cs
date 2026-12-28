@@ -16,6 +16,7 @@
 
 using System.Threading;
 using NUnit.Framework;
+using Spring.Objects.Factory.Config;
 
 namespace Spring.Objects.Factory.Support;
 
@@ -124,6 +125,65 @@ public class FactoryDisposalTests
         Assert.That(factory.GetObject("x"), Is.EqualTo("second"));
     }
 
+    [Test]
+    public void InnerObjectThatIsRegisteredDuringDisposalIsDisposed()
+    {
+        var factory = new InnerObjectFactory();
+        int disposed = 0;
+        TestThread disposal;
+        // the lock that a thread holds while it adds an inner object
+        lock (factory.InnerObjectsLock)
+        {
+            disposal = TestThread.Start(() =>
+            {
+                factory.Dispose();
+                return null;
+            });
+            disposal.AssertBlocks();
+            factory.Register(new Inner { OnDispose = () => disposed++ });
+        }
+
+        disposal.GetResult();
+        Assert.That(disposed, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FactoryObjectThatFailsInACircleLeavesNoProduct()
+    {
+        using var factory = new DefaultListableObjectFactory();
+        bool fail = true;
+        var failing = new RootObjectDefinition(typeof(CircleFactory));
+        failing.PropertyValues.Add("Friend", new RuntimeObjectReference("friend"));
+        failing.PropertyValues.Add("Check", (Action) (() =>
+        {
+            if (fail)
+            {
+                throw new InvalidOperationException("planned");
+            }
+        }));
+        var friend = new RootObjectDefinition(typeof(Friend));
+        friend.PropertyValues.Add("Product", new RuntimeObjectReference("x"));
+        factory.RegisterObjectDefinition("x", failing);
+        factory.RegisterObjectDefinition("friend", friend);
+
+        Assert.That(() => factory.GetObject("x"), Throws.InstanceOf<ObjectCreationException>());
+        fail = false;
+
+        Assert.That(factory.GetObject("x"), Is.Not.SameAs(factory.GetObject<Friend>("friend").Product));
+    }
+
+    [Test]
+    public void DefinitionIsForgottenForEveryCaseOfTheName()
+    {
+        using var factory = new DefaultListableObjectFactory(caseSensitive: false);
+        factory.RegisterObjectDefinition("x", new RootObjectDefinition(typeof(Inner)));
+        Assert.That(factory.GetObject("X"), Is.InstanceOf<Inner>());
+
+        factory.RegisterObjectDefinition("x", new RootObjectDefinition(typeof(Outer)));
+
+        Assert.That(factory.GetObject("X"), Is.InstanceOf<Outer>());
+    }
+
     /// <summary>
     /// Creates a singleton with an inner object that the factory has to dispose.
     /// </summary>
@@ -161,4 +221,32 @@ public class FactoryDisposalTests
     public class FirstFactory() : ProductFactory(() => "first");
 
     public class SecondFactory() : ProductFactory(() => "second");
+
+    public class Friend
+    {
+        public object Product { get; set; }
+    }
+
+    public class CircleFactory : IFactoryObject
+    {
+        public Friend Friend { get; set; }
+
+        public Action Check
+        {
+            set => value();
+        }
+
+        public object GetObject() => new object();
+
+        public Type ObjectType => typeof(object);
+
+        public bool IsSingleton => true;
+    }
+
+    private sealed class InnerObjectFactory : DefaultListableObjectFactory
+    {
+        public object InnerObjectsLock => DisposableInnerObjects.SyncRoot;
+
+        public void Register(object inner) => RegisterDisposableInnerObject("owner", inner);
+    }
 }
