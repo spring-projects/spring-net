@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Fallout.Common;
 using Fallout.Common.IO;
 using Fallout.Common.Tooling;
@@ -20,9 +21,6 @@ public partial class Build
 {
     // The release that the API reference of 3.x documents.
     const string ApiReference3Version = "3.1.0";
-
-    // A reference in an XML comment that the compiler could not resolve.
-    static readonly Regex s_unresolvedReference = new(@"<see(?:also)? cref=""!:(?<name>[^""]+)""\s*/>");
 
     AbsolutePath DocsDirectory => RootDirectory / "docs";
     AbsolutePath DocsContentDirectory => DocsDirectory / "_content";
@@ -117,16 +115,39 @@ public partial class Build
     }
 
     // A few comments of 3.x name something the compiler can't find, which is a warning of Douze and so fails Docs. The release
-    // can't be corrected, so the name stays as code. In 4.x such a comment fails the build of the library.
+    // can't be corrected, so the name stays as code: in the text, or at the end of the remarks for a seealso of the member. In
+    // 4.x such a comment fails the build of the library.
     static void RemoveUnresolvedReferences(AbsolutePath directory)
     {
         foreach (var file in directory.GlobFiles("*.xml"))
         {
-            var original = File.ReadAllText(file);
-            var text = s_unresolvedReference.Replace(original, "<c>${name}</c>");
-            if (text != original)
+            var document = XDocument.Load(file, LoadOptions.PreserveWhitespace);
+            var references = document.Descendants()
+                .Where(x => x.Name.LocalName is "see" or "seealso" && ((string)x.Attribute("cref"))?.StartsWith("!:", StringComparison.Ordinal) == true)
+                .ToList();
+
+            foreach (var reference in references)
             {
-                File.WriteAllText(file, text);
+                var name = new XElement("c", ((string)reference.Attribute("cref"))["!:".Length..]);
+                var member = reference.Parent;
+                if (member.Name.LocalName != "member")
+                {
+                    reference.ReplaceWith(name);
+                    continue;
+                }
+
+                reference.Remove();
+                if (member.Element("remarks") is not { } remarks)
+                {
+                    member.Add(remarks = new XElement("remarks"));
+                }
+
+                remarks.Add(new XElement("para", "See also ", name, "."));
+            }
+
+            if (references.Count > 0)
+            {
+                document.Save(file, SaveOptions.DisableFormatting);
             }
         }
     }
