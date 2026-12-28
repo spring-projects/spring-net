@@ -242,7 +242,31 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
     /// <summary>
     /// Register jobs and triggers (within a transaction, if possible).
     /// </summary>
-    protected virtual async Task RegisterJobsAndTriggers()
+    /// <remarks>
+    /// <para>
+    /// This runs synchronously on the calling thread, and blocks for each call of the scheduler. This is on purpose: Spring
+    /// binds a transaction to the thread, and an <c>await</c> of a Quartz call would resume on another one, which would then
+    /// commit a transaction that it does not know about.
+    /// </para>
+    /// <para>
+    /// The method is called while the object factory initializes the object, which is startup code.
+    /// </para>
+    /// </remarks>
+    /// <returns>A task that has completed, with the exception if the registration failed.</returns>
+    protected virtual Task RegisterJobsAndTriggers()
+    {
+        try
+        {
+            RegisterJobsAndTriggersOnThisThread();
+            return Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException(ex);
+        }
+    }
+
+    private void RegisterJobsAndTriggersOnThisThread()
     {
         ITransactionStatus transactionStatus = null;
         if (transactionManager != null)
@@ -258,7 +282,7 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
                 dataProcessor.OverWriteExistingData = overwriteExistingJobs;
                 foreach (string location in jobSchedulingDataLocations)
                 {
-                    await dataProcessor.ProcessFileAndScheduleJobs(location, GetScheduler()).ConfigureAwait(false);
+                    Await(dataProcessor.ProcessFileAndScheduleJobs(location, GetScheduler()));
                 }
             }
 
@@ -267,7 +291,7 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
             {
                 foreach (IJobDetail jobDetail in jobDetails)
                 {
-                    await AddJobToScheduler(jobDetail).ConfigureAwait(false);
+                    AddJobToScheduler(jobDetail);
                 }
             }
             else
@@ -283,7 +307,7 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
                 {
                     string calendarName = (string) entry.Key;
                     ICalendar calendar = (ICalendar) entry.Value;
-                    await GetScheduler().AddCalendar(calendarName, calendar, true, true).ConfigureAwait(false);
+                    Await(GetScheduler().AddCalendar(calendarName, calendar, true, true));
                 }
             }
 
@@ -292,7 +316,7 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
             {
                 foreach (ITrigger trigger in triggers)
                 {
-                    await AddTriggerToScheduler(trigger).ConfigureAwait(false);
+                    AddTriggerToScheduler(trigger);
                 }
             }
         }
@@ -331,12 +355,12 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
     /// </summary>
     /// <param name="jobDetail">the job to add</param>
     /// <returns><code>true</code> if the job was actually added, <code>false</code> if it already existed before</returns>
-    private async Task<bool> AddJobToScheduler(IJobDetail jobDetail)
+    private bool AddJobToScheduler(IJobDetail jobDetail)
     {
         if (overwriteExistingJobs
-            || await GetScheduler().GetJobDetail(jobDetail.Key).ConfigureAwait(false) == null)
+            || Await(GetScheduler().GetJobDetail(jobDetail.Key)) == null)
         {
-            await GetScheduler().AddJob(jobDetail, true, true).ConfigureAwait(false);
+            Await(GetScheduler().AddJob(jobDetail, true, true));
             return true;
         }
 
@@ -349,9 +373,9 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
     /// </summary>
     /// <param name="trigger">the trigger to add</param>
     /// <returns><code>true</code> if the trigger was actually added, <code>false</code> if it already existed before</returns>
-    private async Task<bool> AddTriggerToScheduler(ITrigger trigger)
+    private bool AddTriggerToScheduler(ITrigger trigger)
     {
-        bool triggerExists = await GetScheduler().GetTrigger(trigger.Key).ConfigureAwait(false) != null;
+        bool triggerExists = Await(GetScheduler().GetTrigger(trigger.Key)) != null;
         if (!triggerExists || overwriteExistingJobs)
         {
             // Check if the Trigger is aware of an associated JobDetail.
@@ -360,7 +384,7 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
                 IJobDetail jobDetail = awareTrigger.JobDetail;
                 // Automatically register the JobDetail too.
                 if (!jobDetails.Contains(jobDetail)
-                    && await AddJobToScheduler(jobDetail).ConfigureAwait(false))
+                    && AddJobToScheduler(jobDetail))
                 {
                     jobDetails.Add(jobDetail);
                 }
@@ -370,7 +394,7 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
             {
                 try
                 {
-                    await GetScheduler().ScheduleJob(trigger).ConfigureAwait(false);
+                    Await(GetScheduler().ScheduleJob(trigger));
                 }
                 catch (ObjectAlreadyExistsException ex)
                 {
@@ -381,13 +405,13 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
 
                     if (overwriteExistingJobs)
                     {
-                        await GetScheduler().RescheduleJob(trigger.Key, trigger).ConfigureAwait(false);
+                        Await(GetScheduler().RescheduleJob(trigger.Key, trigger));
                     }
                 }
             }
             else
             {
-                await GetScheduler().RescheduleJob(trigger.Key, trigger).ConfigureAwait(false);
+                Await(GetScheduler().RescheduleJob(trigger.Key, trigger));
             }
 
             return true;
@@ -446,4 +470,9 @@ public abstract class SchedulerAccessor : IResourceLoaderAware
     /// </summary>
     /// <returns></returns>
     protected abstract IScheduler GetScheduler();
+
+    // Blocks the calling thread until the Quartz call has finished, and returns on that same thread.
+    private static void Await(Task task) => task.GetAwaiter().GetResult();
+
+    private static T Await<T>(Task<T> task) => task.GetAwaiter().GetResult();
 }
