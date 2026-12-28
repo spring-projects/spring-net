@@ -19,6 +19,18 @@ namespace Shop.Caching
         [Spring.Caching.CacheResult("ProductCache", "'marked-' + #id")]
         string FindMarked(int id);
     }
+
+    public interface IRemoteProducts
+    {
+        Task<string> FindAsync(int id);
+        Task ChangeAsync(int id, string name);
+    }
+
+    public interface IShop
+    {
+        Task<string> Read(int id);
+        Task Write(int id, string name);
+    }
 }
 
 namespace Shop.Caching
@@ -35,6 +47,17 @@ namespace Shop.Caching
 
         [InvalidateCache("ProductCache", Keys = "'product-' + #id")]
         public void Change(int id, string name) => Console.WriteLine($"{id} is now {name}");
+    }
+    #endregion
+
+    #region caching-async
+    public class RemoteProducts(IShop shop) : IRemoteProducts
+    {
+        [CacheResult("ProductCache", "'product-' + #id", TimeToLive = "5m")]
+        public async Task<string> FindAsync(int id) => await shop.Read(id);
+
+        [InvalidateCache("ProductCache", Keys = "'product-' + #id")]
+        public async Task ChangeAsync(int id, string name) => await shop.Write(id, name);
     }
     #endregion
 
@@ -254,6 +277,53 @@ namespace Shop.Tests
             Assert.That(() => suppliers.FindByCode(null), Throws.ArgumentNullException);
             Assert.That(suppliers.FindMarked(1), Is.EqualTo("read 1"));
             Assert.That(suppliers.FindMarked(1), Is.EqualTo("read 2"));
+        }
+
+        [Test]
+        public async Task AsyncMethods()
+        {
+            var shop = new RemoteShop();
+            var cache = new ExpiringCache();
+            var context = new StaticApplicationContext();
+            context.ObjectFactory.RegisterSingleton("ProductCache", cache);
+            var factory = new Spring.Aop.Framework.ProxyFactory(new RemoteProducts(shop));
+            factory.AddAdvisors(new Spring.Aspects.Cache.CacheAspect { ApplicationContext = context });
+            var products = (IRemoteProducts) factory.GetProxy();
+
+            shop.IsOpen = false;
+            await Assert.ThatAsync(() => products.FindAsync(1), Throws.TypeOf<TimeoutException>());
+            Assert.That(cache.Keys, Is.Empty);
+
+            shop.IsOpen = true;
+            Assert.That(await products.FindAsync(1), Is.EqualTo("coffee"));
+            Assert.That(cache.Get("product-1"), Is.EqualTo("coffee"));
+
+            shop.IsOpen = false;
+            await Assert.ThatAsync(() => products.ChangeAsync(1, "tea"), Throws.TypeOf<TimeoutException>());
+            Assert.That(await products.FindAsync(1), Is.EqualTo("coffee"), "from the cache");
+
+            shop.IsOpen = true;
+            await products.ChangeAsync(1, "tea");
+            Assert.That(await products.FindAsync(1), Is.EqualTo("tea"));
+        }
+
+        private sealed class RemoteShop : IShop
+        {
+            private string _name = "coffee";
+
+            public bool IsOpen { get; set; }
+
+            public async Task<string> Read(int id)
+            {
+                await Task.Yield();
+                return IsOpen ? _name : throw new TimeoutException();
+            }
+
+            public async Task Write(int id, string name)
+            {
+                await Read(id);
+                _name = name;
+            }
         }
 
         [Test]

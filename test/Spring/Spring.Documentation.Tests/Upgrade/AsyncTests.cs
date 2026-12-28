@@ -113,7 +113,7 @@ namespace Shop.Async
         {
             Calls++;
             await Task.Yield();
-            throw new TimeoutException();
+            return Calls > 1 ? "pen" : throw new TimeoutException();
         }
 
         [InvalidateCache("cache", Keys = "#id")]
@@ -273,14 +273,20 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void CacheKeepsATaskThatFailed()
+        public async Task CacheKeepsTheResultOfWorkThatHasSucceeded()
         {
             var catalog = new RemoteCatalog();
-            var cached = WithCache(catalog, new NonExpiringCache());
+            var cache = new NonExpiringCache();
+            var cached = WithCache(catalog, cache);
 
-            Assert.That(async () => await cached.Find(1), Throws.TypeOf<TimeoutException>());
-            Assert.That(async () => await cached.Find(1), Throws.TypeOf<TimeoutException>());
-            Assert.That(catalog.Calls, Is.EqualTo(1));
+            await Assert.ThatAsync(() => cached.Find(1), Throws.TypeOf<TimeoutException>());
+            Assert.That(cache.Get(1), Is.Null);
+
+            Assert.That(await cached.Find(1), Is.EqualTo("pen"));
+            Assert.That(cache.Get(1), Is.EqualTo("pen"));
+
+            Assert.That(await cached.Find(1), Is.EqualTo("pen"));
+            Assert.That(catalog.Calls, Is.EqualTo(2));
         }
 
         [Test]

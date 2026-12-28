@@ -39,6 +39,7 @@ namespace Spring.Aspects.Cache;
 /// Parameter values are cached *after* the target method is invoked in order to
 /// capture any parameter state changes it might make (for example, it is common
 /// to set an object identifier within the save method for the persistent entity).
+/// Those of an async method are cached when its task has succeeded.
 /// </p>
 /// </remarks>
 /// <seealso cref="CacheParameterAttribute"/>

@@ -93,6 +93,11 @@ internal abstract class TaskLike
     }
 
     /// <summary>
+    /// The type of the result that the work has, or <c>typeof(void)</c>.
+    /// </summary>
+    internal abstract Type ResultType { get; }
+
+    /// <summary>
     /// Waits for the end of <paramref name="task"/> and returns its exception, or null if it has succeeded.
     /// </summary>
     internal static async Task<Exception> FailureOf(Task task)
@@ -113,6 +118,11 @@ internal abstract class TaskLike
     /// give the caller the result of <see cref="ToReturnType(Task)"/> instead.
     /// </summary>
     internal abstract Task ToTask(object returned);
+
+    /// <summary>
+    /// Gives the result of a task that has succeeded, or null if the method has none.
+    /// </summary>
+    internal abstract object ResultOf(Task succeeded);
 
     /// <summary>
     /// Makes a completed task with the value that an advice gives instead of the result. If the value is a task of the
@@ -163,7 +173,11 @@ internal abstract class TaskLike
 
     private class OfTask : TaskLike
     {
+        internal override Type ResultType => typeof(void);
+
         internal override Task ToTask(object returned) => (Task) returned;
+
+        internal override object ResultOf(Task succeeded) => null;
 
         internal override Task FromValue(object value) => value as Task ?? Task.CompletedTask;
 
@@ -190,7 +204,11 @@ internal abstract class TaskLike
 
     private class OfTask<T> : TaskLike
     {
+        internal override Type ResultType => typeof(T);
+
         internal override Task ToTask(object returned) => (Task<T>) returned;
+
+        internal override object ResultOf(Task succeeded) => ((Task<T>) succeeded).Result;
 
         internal override Task FromValue(object value) => value as Task<T> ?? Task.FromResult(value == null ? default : (T) value);
 
