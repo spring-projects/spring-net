@@ -163,13 +163,18 @@ public class PersistenceExceptionTranslationInterceptor : IMethodInterceptor, IO
     /// <summary>
     /// Return a translated exception if this is appropriate, otherwise rethrow the original exception.
     /// </summary>
+    /// <remarks>
+    /// For a method that returns a <see cref="Task"/> or a <see cref="ValueTask"/>, this also applies to the exception with
+    /// which that fails. The translated one is then in the task that the caller gets.
+    /// </remarks>
     /// <param name="invocation"></param>
     /// <returns></returns>
     public object Invoke(IMethodInvocation invocation)
     {
+        object returnValue;
         try
         {
-            return invocation.Proceed();
+            returnValue = invocation.Proceed();
         }
         catch (Exception ex)
         {
@@ -178,10 +183,20 @@ public class PersistenceExceptionTranslationInterceptor : IMethodInterceptor, IO
             {
                 throw;
             }
-            else
-            {
-                throw dex;
-            }
+
+            throw dex;
         }
+
+        return TaskLike.For(invocation, returnValue) is { } taskLike
+            ? taskLike.ToReturnType(TranslateLater(taskLike, taskLike.ToTask(returnValue)))
+            : returnValue;
+    }
+
+    private async Task<Task> TranslateLater(TaskLike taskLike, Task work)
+    {
+        Exception exception = await TaskLike.FailureOf(work).ConfigureAwait(false);
+        return exception != null && DataAccessUtils.TranslateIfNecessary(exception, persistenceExceptionTranslator) is { } translated
+            ? taskLike.FromException(translated)
+            : work;
     }
 }
