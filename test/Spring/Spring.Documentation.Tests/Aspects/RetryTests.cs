@@ -4,6 +4,7 @@ namespace Shop.Retries
     {
         string Pay();
         int Balance();
+        Task<int> BalanceAsync();
     }
 
     [AttributeUsage(AttributeTargets.Method)]
@@ -23,6 +24,12 @@ namespace Shop.Retries
 
         [BankCall]
         public int Balance() => ++Calls <= failures ? throw failure() : Calls;
+
+        public async Task<int> BalanceAsync()
+        {
+            await Task.Yield();
+            return Balance();
+        }
     }
 
     public class PaymentException(string message, Exception innerException) : Exception(message, innerException);
@@ -204,6 +211,17 @@ namespace Shop.Tests
             Assert.That(WithRule("execute #e.ToString()").Pay(), Is.Null);
             Assert.That(WithRule("execute #e.ToString()").Balance(), Is.Zero);
             Assert.That(() => WithRule("log 'failed'").Pay(), Throws.TypeOf<TimeoutException>());
+        }
+
+        [Test]
+        public async Task ActionsOnAnAsyncMethod()
+        {
+            Assert.That(await WithRule("return -1").BalanceAsync(), Is.EqualTo(-1));
+            Assert.That(await WithRule("swallow").BalanceAsync(), Is.Zero);
+            Assert.That(await WithRule("execute #e.ToString()").BalanceAsync(), Is.Zero);
+
+            Task<int> translated = WithRule("wrap Shop.Retries.PaymentException 'no answer'").BalanceAsync();
+            await Assert.ThatAsync(() => translated, Throws.TypeOf<PaymentException>().With.InnerException.TypeOf<TimeoutException>());
         }
 
         [TestCase("wrap Shop.Retries.PaymentExeption 'x'", Description = "a type that does not exist")]

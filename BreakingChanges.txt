@@ -300,6 +300,26 @@ Changes (3.1 to 4.0)
    AdoPlatformTransactionManager. SchedulerFactoryObject and SchedulerAccessorObject register jobs and triggers on the
    calling thread.
 
+33. RetryAdvice, ExceptionHandlerAdvice, IAfterReturningAdvice and IThrowsAdvice wait for a method that returns a Task,
+   Task<T>, ValueTask or ValueTask<T>. They looked only at the call, which had always succeeded.
+   - Rules of RetryAdvice and ExceptionHandlerAdvice, and IThrowsAdvice, now apply when the task fails or is cancelled.
+     A rule that had no effect on an async method now calls it several times, or replaces its exception. A broad rule
+     such as "on exception name Exception" matches cancellations, too.
+   - IAfterReturningAdvice runs when the work has succeeded, and no longer after a failure. It gets the completed task.
+     [InvalidateCache] and [CacheParameter] therefore act at that time, too.
+   - An exception of such an advice is in the task. The call threw it.
+   - return, swallow and execute give a completed task, also when the method throws before it returns one. When a retry
+     rule matches such an exception, the last one is in the task, too.
+   - The advice and later attempts can run on another thread, without the caller's context, and after a pooled target
+     has been given back. The caller can get another Task object than the one that the method returned: a method that
+     declares Task and returns a Task<T> may give one that can't be cast to Task<T>.
+   - An IAsyncEnumerable<T> is not waited for.
+
+34. An AOP proxy checks that a result fits the method. When an interceptor returns an object of another type than the
+   reference type that the method declares, or puts one into a ref or out argument, the call throws an
+   InvalidCastException. The caller got the wrong object, and failed later. For value types, this was so already.
+   A return value of the wrong type in a rule of ExceptionHandlerAdvice now fails in the same way.
+
 Changes (3.0.x to 3.1)
 ========================
 

@@ -683,16 +683,17 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     }
 
     /// <summary>
-    /// Emits MSIL instructions to convert the boxed representation
-    /// of the supplied <paramref name="type"/> to its unboxed form.
+    /// Emits MSIL instructions to convert an <see cref="object"/> to the supplied <paramref name="type"/>:
+    /// a value type is unboxed, a reference type is cast.
     /// </summary>
     /// <param name="il">The IL generator to use.</param>
     /// <param name="type">The type specified in the instruction.</param>
     protected static void EmitUnboxIfNeeded(ILGenerator il, Type type)
     {
-        if (type.IsValueType || type.IsGenericParameter)
+        // an object is never a pointer or a reference to a variable
+        if (!type.IsPointer && !type.IsByRef)
         {
-            il.Emit(OpCodes.Unbox_Any, type);
+            il.Emit(OpCodes.Unbox_Any, type); // for a class, the same as Castclass
         }
     }
 }

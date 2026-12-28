@@ -32,6 +32,11 @@ namespace Spring.Aop;
 /// throws advice.
 /// </p>
 /// <p>
+/// For a method that returns a <see cref="System.Threading.Tasks.Task"/> or a
+/// <see cref="System.Threading.Tasks.ValueTask"/>, the advice is also invoked
+/// when that fails or is cancelled, possibly on another thread than the caller's.
+/// </p>
+/// <p>
 /// There are any number of possible uses for this type of advice. Some
 /// examples would include the ubiquitous logging of any such exceptions,
 /// monitoring the number and type of exceptions and sending emails to

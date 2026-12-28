@@ -46,6 +46,6 @@ Ask by name, because the single printer has the same interface. Every *call* tak
 
 - **When all are in use, the next call waits**, without a time limit.
 - **`MaxSize` is required.** Without it, the container doesn't start.
-- **Async methods don't work.** The printer goes back when the method returns its `Task`, and another caller gets it while it still prints.
+- **Async methods don't work.** The printer goes back when the method returns its `Task`, and another caller gets it while it still prints. A [retry](async.md#aspects-that-wait) calls it again later, although it was given back.
 
 `Active` and `Free` of [`SimplePoolTargetSource`](api:Spring.Aop.Target.SimplePoolTargetSource) count the objects. The pool disposes them with the container.

@@ -154,7 +154,7 @@ No open orders
 - **Ask for the interface.** `GetObject<OrderService>()` fails, because the proxy is not an `OrderService`.
 - **Only calls through the proxy count.** A method that calls another one of its own class doesn't pass the interceptor. [How proxies work](proxies.md) has the ways out.
 - **Only objects of the container get a proxy**, not those you create with `new`.
-- **An async method** has ended for the aspect when it returns its `Task`. [Advice types](advice.md#async-methods) shows how to wait for the work.
+- **An async method** has ended for your interceptor when it returns its `Task`. [Advice types](advice.md#async-methods) shows how to wait for the work.
 
 ## Aspects that exist already
 

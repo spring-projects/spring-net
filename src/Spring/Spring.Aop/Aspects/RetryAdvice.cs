@@ -28,7 +28,9 @@ namespace Spring.Aspects;
 /// For example, <code>on exception name ArithmeticException retry 3x delay 1s</code>
 /// </summary>
 /// <remarks>
-///
+/// If a method returns a <see cref="Task"/> or a <see cref="ValueTask"/>, a failure or cancellation of that counts as an
+/// exception, too. The caller gets a task at once, which ends as the last attempt does. No thread is blocked between the
+/// attempts, unless you pass a <see cref="SleepHandler"/> of your own.
 /// </remarks>
 /// <author>Mark Pollack</author>
 [Serializable]
@@ -38,6 +40,8 @@ public class RetryAdvice : AbstractExceptionHandlerAdvice
     ///The type of the callback that is called for delaying retries.
     ///</summary>
     public delegate void SleepHandler(TimeSpan duration);
+
+    private static readonly SleepHandler s_blockThread = Thread.Sleep;
 
     private static readonly ILogger log;
     private static readonly TimeSpanConverter timeSpanConverter;
@@ -98,7 +102,7 @@ public class RetryAdvice : AbstractExceptionHandlerAdvice
     /// Creates a new RetryAdvice instance, using <see cref="Thread.Sleep(TimeSpan)"/> for delaying retries
     /// </summary>
     public RetryAdvice()
-        : this(new SleepHandler(Thread.Sleep))
+        : this(s_blockThread)
     {
     }
 
@@ -133,47 +137,118 @@ public class RetryAdvice : AbstractExceptionHandlerAdvice
     /// </exception>
     public override object Invoke(IMethodInvocation invocation)
     {
-        IDictionary<string, object> callContextDictionary = new Dictionary<string, object>();
-        callContextDictionary.Add("method", invocation.Method);
-        callContextDictionary.Add("args", invocation.Arguments);
-        callContextDictionary.Add("target", invocation.Target);
-        int numAttempts = 0;
-
-        object returnVal = null;
-        do
+        var failures = new Failures(retryExceptionHandler, invocation);
+        while (true)
         {
+            object returnVal;
             try
             {
                 returnVal = invocation.Proceed();
-                break;
             }
             catch (Exception ex)
             {
-                callContextDictionary["e"] = ex;
-                if (retryExceptionHandler.CanHandleException(ex, callContextDictionary))
-                {
-                    numAttempts++;
-                    if (numAttempts == retryExceptionHandler.MaximumRetryCount)
-                    {
-                        throw;
-                    }
-                    else
-                    {
-                        log.LogTrace("Retrying {MethodName}", invocation.Method.Name);
-
-                        callContextDictionary["n"] = numAttempts;
-                        Sleep(retryExceptionHandler, callContextDictionary, sleepHandler);
-                    }
-                }
-                else
+                if (!failures.AllowRetry(ex))
                 {
                     throw;
                 }
-            }
-        } while (numAttempts <= retryExceptionHandler.MaximumRetryCount);
 
-        log.LogDebug("Invoked successfully after {AttemptCount} attempt(s)", numAttempts);
-        return returnVal;
+                if (TaskLike.For(invocation.Method.ReturnType) is { } asyncMethod)
+                {
+                    return asyncMethod.ToReturnType(RetryLater(asyncMethod, null, invocation, failures));
+                }
+
+                Sleep(retryExceptionHandler, failures.CallContext, sleepHandler);
+                continue;
+            }
+
+            if (TaskLike.For(invocation, returnVal) is { } taskLike)
+            {
+                return taskLike.ToReturnType(RetryLater(taskLike, taskLike.ToTask(returnVal), invocation, failures));
+            }
+
+            LogSuccess(failures);
+            return returnVal;
+        }
+    }
+
+    /// <summary>
+    /// Waits for an async method, and repeats it as long as the rule says so.
+    /// </summary>
+    /// <param name="taskLike">Knows the return type of the method.</param>
+    /// <param name="attempt">The first attempt, or null if it threw an exception and has to be repeated.</param>
+    /// <param name="invocation">The call to repeat.</param>
+    /// <param name="failures">The attempts that have failed.</param>
+    /// <returns>The last attempt.</returns>
+    private async Task<Task> RetryLater(TaskLike taskLike, Task attempt, IMethodInvocation invocation, Failures failures)
+    {
+        attempt ??= await WaitAndProceed(taskLike, invocation, failures).ConfigureAwait(false);
+        while (await TaskLike.FailureOf(attempt).ConfigureAwait(false) is { } exception)
+        {
+            if (!failures.AllowRetry(exception))
+            {
+                return attempt;
+            }
+
+            attempt = await WaitAndProceed(taskLike, invocation, failures).ConfigureAwait(false);
+        }
+
+        LogSuccess(failures);
+        return attempt;
+    }
+
+    private async Task<Task> WaitAndProceed(TaskLike taskLike, IMethodInvocation invocation, Failures failures)
+    {
+        Task delay = Task.CompletedTask;
+        SleepHandler wait = sleepHandler == s_blockThread ? duration => delay = Task.Delay(duration) : sleepHandler;
+        Sleep(retryExceptionHandler, failures.CallContext, wait);
+        await delay.ConfigureAwait(false);
+
+        try
+        {
+            object returned = invocation.Proceed();
+            return returned == null
+                ? throw new InvalidOperationException($"The method '{invocation.Method.DeclaringType?.Name}.{invocation.Method.Name}' returned null instead of a task when it was called again.")
+                : taskLike.ToTask(returned);
+        }
+        catch (Exception ex)
+        {
+            return taskLike.FromException(ex);
+        }
+    }
+
+    private static void LogSuccess(Failures failures)
+    {
+        log.LogDebug("Invoked successfully after {AttemptCount} attempt(s)", failures.Count);
+    }
+
+    /// <summary>The failed attempts of one call.</summary>
+    private sealed class Failures(RetryExceptionHandler handler, IMethodInvocation invocation)
+    {
+        public int Count { get; private set; }
+
+        /// <summary>The variables of the expressions in the rule, null before the first failure.</summary>
+        public IDictionary<string, object> CallContext { get; private set; }
+
+        /// <summary>Counts a failure, and decides whether there is another attempt.</summary>
+        public bool AllowRetry(Exception exception)
+        {
+            CallContext ??= new Dictionary<string, object>
+            {
+                ["method"] = invocation.Method,
+                ["args"] = invocation.Arguments,
+                ["target"] = invocation.Target
+            };
+            CallContext["e"] = exception;
+
+            if (!handler.CanHandleException(exception, CallContext) || ++Count >= handler.MaximumRetryCount)
+            {
+                return false;
+            }
+
+            log.LogTrace("Retrying {MethodName}", invocation.Method.Name);
+            CallContext["n"] = Count;
+            return true;
+        }
     }
 
     private static void Sleep(RetryExceptionHandler handler, IDictionary<string, object> callContextDictionary, SleepHandler sleepHandler)

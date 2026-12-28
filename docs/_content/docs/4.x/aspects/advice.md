@@ -85,7 +85,28 @@ When a class implements two of these interfaces, only one of them is used, witho
 
 ## Async methods
 
-`Proceed()` returns when the method returns its `Task`, before the work is done. `IAfterReturningAdvice` runs at that time, too, and `IThrowsAdvice` never sees the exception. To do something after the work, attach it to the task:
+The smaller interfaces know methods that return a `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>`:
+
+- `IMethodBeforeAdvice` runs at the call. Its exception is thrown there, not in the `Task`.
+- `IAfterReturningAdvice` runs when the work has succeeded. It gets the task, which is complete then.
+- `IThrowsAdvice` runs when the work has failed or was cancelled.
+
+The caller's `Task` ends after the advice, and has the exception if the advice throws one. This advice prints the amount for `Pay` and for `PayAsync`:
+
+<!-- snippet: advice-async-result title="PaidAdvice.cs" {5} -->
+```csharp title="PaidAdvice.cs" {5}
+public class PaidAdvice : IAfterReturningAdvice
+{
+    public void AfterReturning(object returnValue, MethodInfo method, object[] args, object target)
+    {
+        var amount = returnValue is Task<decimal> paid ? paid.Result : returnValue; // Result doesn't wait here
+        Console.WriteLine($"paid {amount}");
+    }
+}
+```
+<!-- endsnippet -->
+
+An `IMethodInterceptor` has to do this work itself. `Proceed()` returns when the method returns its `Task`, before the work is done. To do something afterwards, attach it to the task:
 
 <!-- snippet: advice-async title="DoneInterceptor.cs" {8} -->
 ```csharp title="DoneInterceptor.cs" {8}

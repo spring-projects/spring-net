@@ -79,8 +79,23 @@ public sealed class AfterReturningAdviceInterceptor : IMethodInterceptor
     public object Invoke(IMethodInvocation invocation)
     {
         object returnValue = invocation.Proceed();
+        if (TaskLike.For(invocation, returnValue) is { } taskLike)
+        {
+            return taskLike.ToReturnType(AdviseLater(taskLike, taskLike.ToTask(returnValue), invocation));
+        }
+
         advice.AfterReturning(
             returnValue, invocation.Method, invocation.Arguments, invocation.This);
         return returnValue;
+    }
+
+    private async Task<Task> AdviseLater(TaskLike taskLike, Task work, IMethodInvocation invocation)
+    {
+        if (await TaskLike.FailureOf(work).ConfigureAwait(false) == null)
+        {
+            advice.AfterReturning(taskLike.ToReturnType(work), invocation.Method, invocation.Arguments, invocation.This);
+        }
+
+        return work;
     }
 }

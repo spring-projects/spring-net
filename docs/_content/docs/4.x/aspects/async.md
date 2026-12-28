@@ -1,13 +1,32 @@
 ---
 title: Spring aspects and async methods
-description: Why [Transaction] refuses an async method, why a retry or cache aspect does not work on one, and what to do instead.
+description: Which aspects wait for the work of an async method, why [Transaction] refuses one, and what to do instead.
 ---
 
-A method with `[Transaction]` must be synchronous. A call to one that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` throws a `TransactionUsageException`, and the method doesn't run. The other aspects accept such a method, but they don't wait for its work.
+An async method returns its `Task` at the first `await` that has to wait, long before the work is done. An aspect runs around the call, so it has to wait for the `Task`, too. Not every aspect does:
 
-## Why
+| Aspect | On an async method |
+|---|---|
+| `[Transaction]`, `<tx:advice>` | Throws a `TransactionUsageException` |
+| [`RetryAdvice`](retry-and-exceptions.md) | Calls the method again when the `Task` fails |
+| [`ExceptionHandlerAdvice`](retry-and-exceptions.md#translate-exceptions) | Applies its rules to the exception in the `Task` |
+| [`IAfterReturningAdvice`, `IThrowsAdvice`](advice.md#async-methods) | Run when the work is done |
+| [`[CacheResult]`](caching.md) | Stores the `Task`, also one that fails later |
+| [`[InvalidateCache]`, `[CacheParameter]`](caching.md) | Remove the entry, or store the argument, when the work has succeeded |
+| Your own `IMethodInterceptor` | The code after `Proceed()` runs before the work is done |
 
-An aspect runs around the *call* of a method. An async method returns its `Task` at the first `await` that has to wait, long before the work is done, and every exception goes into the `Task`. For the aspect, the method has always ended well. A transaction would commit too early, and no failure would roll it back. So it doesn't begin:
+## Aspects that wait
+
+`RetryAdvice`, `ExceptionHandlerAdvice`, `IAfterReturningAdvice` and `IThrowsAdvice` wait for a method that declares `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` as its return type. No thread is blocked meanwhile, and you configure nothing. The caller gets a `Task` that ends when the advice is done, too.
+
+- **Cancellation counts as an exception**, a `TaskCanceledException` or an `OperationCanceledException`. The name `Canceled` in a rule matches both, and so does `Exception`: a retry with that name repeats a cancelled call. Without a rule, the caller's task is cancelled as before.
+- **Another thread can run the advice**, and a second attempt of the method. What belongs to the thread of the caller isn't there: the context of the user interface, `HttpContext.Current`, or [`AopContext.CurrentProxy`](proxies.md). An `AsyncLocal<T>` keeps its value.
+- **A pooled target is given back when the method returns its `Task`.** The rest of the work and every later attempt of a retry use an object that another caller can have. [Pooled objects](pooling.md#limits) and async methods don't go together.
+- **Nothing waits for an `IAsyncEnumerable<T>`.** For the advice, the method has ended when it returns the stream. An exception that comes while the caller reads it isn't seen.
+
+## Why transactions refuse
+
+A method with `[Transaction]` must be synchronous. A call to one that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` throws a `TransactionUsageException`, and the method doesn't run. The transaction belongs to a thread, and after an `await`, the rest of the method can run on another one:
 
 <!-- snippet: async-transaction title="Payments.cs" {4} -->
 ```csharp title="Payments.cs" {4}
@@ -23,15 +42,7 @@ public class Payments(AdoTemplate ado) : IPayments
 ```
 <!-- endsnippet -->
 
-| Aspect | On an async method |
-|---|---|
-| `[Transaction]`, `<tx:advice>` | Throws a `TransactionUsageException` |
-| `RetryAdvice` | Does not retry: the failure is in the `Task`, which it does not look at |
-| `CacheAspect` | Stores the `Task`, also one that fails later |
-| `ExceptionHandlerAdvice` | Does not see the exception |
-| Your own `IMethodInterceptor` | The code after `Proceed()` runs before the work is done |
-
-## Which methods are refused
+### Which methods are refused
 
 - The return type that the method declares decides. It makes no difference that a task is already complete.
 - With `[Transaction]` on a class, only its async methods throw. The others have their transactions.
@@ -43,7 +54,7 @@ public class Payments(AdoTemplate ado) : IPayments
 Its return type doesn't tell that the method is async. The transaction commits at the first `await` that has to wait, and what comes after it runs without a transaction.
 :::
 
-## Find them
+### Find them
 
 The exception comes with the first call, not when the container starts. Search for methods that have both, in your classes and in the names that your `<tx:advice>` elements match:
 
@@ -53,7 +64,7 @@ The exception comes with the first call, not when the container starts. Search f
 
 This finds the attribute on methods. It can also be on a class: check the async methods of those classes, too.
 
-## What to do instead
+## Use a transaction in async code
 
 ### Wait outside the transaction
 
