@@ -369,6 +369,8 @@ Changes (3.1 to 4.0)
    - An IEventRegistryAware object of a parent keeps the event registry of the parent. It got the one of the child.
    - A child of a context with configuration classes, scanning or <context:attribute-config/> starts. It failed with an
      InvalidOperationException.
+   - A factory object that a child defines is found by its own type, so a SchedulerFactoryObject in a child hears the start
+     of its context and starts its scheduler. The lookup asked the parent for it.
    Lookups by type, such as GetObjectsOfType, still include the parents.
 
 Changes (3.0.x to 3.1)

@@ -2,6 +2,7 @@ using NUnit.Framework;
 using Spring.Context.Attributes;
 using Spring.Context.Events;
 using Spring.Objects.Events;
+using Spring.Objects.Factory;
 using Spring.Objects.Factory.Attributes;
 using Spring.Objects.Factory.Config;
 using Spring.Objects.Factory.Support;
@@ -51,6 +52,22 @@ public class ChildApplicationContextTests
 
         Assert.That(parent.GetObject<Listener>("parentListener").Heard, Is.EqualTo(1));
         Assert.That(child.GetObject<Listener>("childListener").Heard, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void FactoryObjectThatListensHearsTheEventsOfItsContext([Values] bool inChild, [Values] bool madeByMethod)
+    {
+        using var parent = Context(null);
+        using var context = inChild ? new GenericApplicationContext(parent) : new GenericApplicationContext();
+        context.RegisterObjectDefinition("configuration", new RootObjectDefinition(typeof(ListenerConfiguration)));
+        context.RegisterObjectDefinition("factory", madeByMethod
+            ? new RootObjectDefinition { FactoryObjectName = "configuration", FactoryMethodName = nameof(ListenerConfiguration.Factory) }
+            : new RootObjectDefinition(typeof(ListeningFactory)));
+        context.Refresh();
+
+        context.PublishEvent(this, new SomethingHappened());
+
+        Assert.That(((Listener) context.GetObject("&factory")).Heard, Is.EqualTo(1));
     }
 
     [Test]
@@ -136,6 +153,20 @@ public class ChildApplicationContextTests
                 Heard++;
             }
         }
+    }
+
+    public class ListeningFactory : Listener, IFactoryObject
+    {
+        public Type ObjectType => typeof(object);
+
+        public bool IsSingleton => true;
+
+        public object GetObject() => new();
+    }
+
+    public class ListenerConfiguration
+    {
+        public ListeningFactory Factory() => new();
     }
 
     public class NeedsListener
