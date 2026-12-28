@@ -37,13 +37,16 @@ namespace Spring.Transaction.Interceptor;
 /// types.
 /// </para>
 /// <para>
+/// On a class or an interface, the attribute applies to the methods that this type declares itself.
+/// The attribute of a class or of its method overrides those of the interfaces that it implements.
+/// </para>
+/// <para>
 /// An async method can't have a transaction: a call to it throws a <see cref="TransactionUsageException"/>.
 /// See <see cref="TransactionInterceptor"/>.
 /// </para>
 /// </remarks>
 /// <author>Mark Pollack (.NET)</author>
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class,
-    Inherited = true)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class | AttributeTargets.Interface, Inherited = true)]
 [Serializable]
 public class TransactionAttribute : Attribute
 {

@@ -273,8 +273,9 @@ Changes (3.1 to 4.0)
 
 29. A call to an async method that needs a transaction throws a TransactionUsageException, and the method doesn't run. The
    transaction committed when the method returned its task, before the work was done, and no later failure rolled it back.
-   - This applies to methods that return a Task, a ValueTask or an IAsyncEnumerable<T>, with [Transaction] on the method or
-     its class, <tx:advice> or TransactionProxyFactoryObject. A method that returns a completed task is refused, too.
+   - This applies to methods that return a Task, a ValueTask or an IAsyncEnumerable<T>, with [Transaction] on the method,
+     its class or its interface, <tx:advice> or TransactionProxyFactoryObject. A method that returns a completed task is
+     refused, too.
    - Make the method synchronous, or remove the transaction and open a TransactionScope inside the method. The propagations
      Never and NotSupported are still allowed.
    - TransactionTemplate rolls back and throws the same exception when its callback returns such an object.
@@ -375,6 +376,21 @@ Changes (3.1 to 4.0)
    - A listener or post-processor made by a method of the product of a factory object (factory-object="f") is left out when
      f is itself made by a method. This was already so when f is defined by its type.
    Lookups by type, such as GetObjectsOfType, still include the parents.
+
+41. [Transaction] on a method of an interface, or on an interface, now starts a transaction. On a method it was ignored
+   without an error, and on an interface it did not compile. An attribute on the class or on its method still wins.
+   - A call of an async method that gets the attribute this way throws a TransactionUsageException (see 29).
+   - A method that is not public and has no attribute of its own, such as an explicit implementation, now takes the
+     attribute of the public method with the same name and parameters, or of the class that declares that one, before the
+     attribute of its own class. So an explicit implementation beside a public method with [Transaction] now runs in a
+     transaction, with the settings of that method. The same goes for the method that the compiler adds to implement an
+     interface with a method of a base class in another assembly. A generic method whose parameters use its type
+     parameters is not found this way.
+   - A class whose only transactions are on explicitly implemented methods now gets a proxy. So does a class with
+     [Transaction] whose only method is an explicit Dispose: the call now runs in a transaction. Take such an object by
+     its interface, because an interface proxy is not of its class.
+   - An attribute on an interface that a proxy can't implement, because it is not visible to it, stays ignored, and the
+     log now warns about it.
 
 Changes (3.0.x to 3.1)
 ========================

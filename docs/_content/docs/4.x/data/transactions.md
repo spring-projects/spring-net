@@ -152,15 +152,21 @@ To roll back without an exception, call `TransactionInterceptor.CurrentTransacti
 |---|---|
 | Public method of a class with an interface | Yes |
 | Class | Yes, for the methods that it declares |
-| Method that is inherited from a class without the attribute | **No, without an error**: put it on the base class, too |
-| Method of an interface | **No, without an error** |
+| Method that is inherited from a class without the attribute | **No, without an error**: put it on the base class, too. But yes, if your class adds the interface to a method of another assembly that isn't `virtual` and implements no interface there |
+| Method of an interface | Yes, unless the class or its method has the attribute, too |
+| Interface | Yes, for the methods that it declares, not for those of an interface that it extends |
+| Method that implements an interface explicitly | Yes, with the attribute on either of the two methods |
+| Method of a generic interface | Yes |
+| Interface that is not public, or its methods | No: a warning in the log says so |
 | Method that is called through `this` | **No, without an error**: the call doesn't pass the proxy |
 | `virtual` method of a class without an interface | Yes |
 | Method that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` | No: [the call throws](../aspects/async.md) |
 | Other method of a class without an interface | **No.** It runs on the proxy, whose fields are not set |
 | `sealed` class without an interface | No: the container doesn't start |
 
-So give a class with transactions an interface, and put the attribute on the class or its methods. [How proxies work](../aspects/proxies.md) explains the reasons.
+So give a class with transactions an interface. [How proxies work](../aspects/proxies.md) explains the reasons.
+
+When several places have the attribute, one of them counts, with all its settings. Spring.NET looks at the method of the class, the class, the method of the interface and the interface, in this order. A method that isn't `public`, such as an explicit implementation, also takes the attribute of a `public` method with the same name and parameters, and of the class of that method, before that of its own class. This doesn't work for a generic method whose parameters use its type parameters. If one method implements two interfaces that both have the attribute, put it on the class. A class whose only transactional methods implement their interface explicitly gets no transaction when another [auto-proxy creator](../aspects/auto-proxy.md) has wrapped it first.
 
 ## Without the attribute
 
