@@ -229,6 +229,12 @@ public sealed class TransactionSynchronizationManager
 
         ArrayList syncs = new ArrayList();
         LogicalThreadContext.SetData(syncsDataSlotName, syncs);
+
+        // Created here, because .NET Framework would drop it at the end of an async method that binds the first resource.
+        if (LogicalThreadContext.GetData(resourcesDataSlotName) == null)
+        {
+            LogicalThreadContext.SetData(resourcesDataSlotName, new Hashtable());
+        }
     }
 
     /// <summary>
@@ -250,6 +256,11 @@ public sealed class TransactionSynchronizationManager
         LOG.LogDebug("Clearing transaction synchronization");
 
         LogicalThreadContext.FreeNamedDataSlot(syncsDataSlotName);
+
+        if (LogicalThreadContext.GetData(resourcesDataSlotName) is IDictionary { Count: 0 })
+        {
+            LogicalThreadContext.FreeNamedDataSlot(resourcesDataSlotName);
+        }
     }
 
     /// <summary>

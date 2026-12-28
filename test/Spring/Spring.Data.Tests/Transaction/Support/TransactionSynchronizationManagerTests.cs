@@ -53,6 +53,42 @@ public class TransactionSynchronizationManagerTests
         Assert.Throws<InvalidOperationException>(() => TransactionSynchronizationManager.RegisterSynchronization(A.Fake<ITransactionSynchronization>()));
     }
 
+    /// <summary>
+    /// The job store of Quartz asks for its connection inside an async method. On .NET Framework, data of the thread that is
+    /// created there is gone when the method returns.
+    /// </summary>
+    [Test]
+    public void AResourceThatAnAsyncMethodBindsStaysBound()
+    {
+        object key = new object();
+        object resource = new object();
+        TransactionSynchronizationManager.InitSynchronization();
+
+        BindAsync(key, resource).GetAwaiter().GetResult();
+
+        Assert.That(TransactionSynchronizationManager.GetResource(key), Is.SameAs(resource));
+        Assert.That(TransactionSynchronizationManager.UnbindResource(key), Is.SameAs(resource));
+    }
+
+    private static async Task BindAsync(object key, object resource)
+    {
+        TransactionSynchronizationManager.BindResource(key, resource);
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public void AResourceOutlivesTheSynchronization()
+    {
+        object key = new object();
+        TransactionSynchronizationManager.InitSynchronization();
+        TransactionSynchronizationManager.BindResource(key, "resource");
+
+        TransactionSynchronizationManager.ClearSynchronization();
+
+        Assert.That(TransactionSynchronizationManager.UnbindResource(key), Is.EqualTo("resource"));
+        Assert.That(TransactionSynchronizationManager.ResourceDictionary, Is.Empty);
+    }
+
     [Test]
     public void SynchronizationsLifeCycle()
     {

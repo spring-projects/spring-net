@@ -19,6 +19,7 @@ using Quartz;
 using Quartz.Impl.AdoJobStore;
 using Quartz.Util;
 using Spring.Data.Support;
+using Spring.Transaction.Support;
 
 namespace Spring.Scheduling.Quartz;
 
@@ -86,16 +87,50 @@ public class LocalDataSourceJobStore : JobStoreCMT
     protected override ConnectionAndTransactionHolder GetNonManagedTXConnection()
     {
         ConnectionTxPair pair = ConnectionUtils.DoGetConnection(dbProvider);
-        return new ConnectionAndTransactionHolder((DbConnection) pair.Connection, (DbTransaction) pair.Transaction);
+        DbConnection connection = (DbConnection) pair.Connection;
+        DbTransaction transaction = (DbTransaction) pair.Transaction;
+
+        // Only this thread knows whether the connection belongs to a transaction, and Quartz closes it on another one.
+        if (TransactionSynchronizationManager.GetResource(dbProvider) is ConnectionHolder springHolder
+            && ReferenceEquals(springHolder.Connection, connection))
+        {
+            return new SpringManagedConnection(connection, transaction, springHolder);
+        }
+
+        return new ConnectionAndTransactionHolder(connection, transaction);
     }
 
     /// <summary>
-    /// Closes the connection.
+    /// Closes the connection, unless it belongs to a transaction of Spring.NET, which closes it at its end.
     /// </summary>
     /// <param name="connectionAndTransactionHolder">The connection and transaction holder.</param>
     protected override void CloseConnection(ConnectionAndTransactionHolder connectionAndTransactionHolder)
     {
-        // Will work for transactional and non-transactional connections.
+        if (connectionAndTransactionHolder is SpringManagedConnection springManaged)
+        {
+            springManaged.Release();
+            return;
+        }
+
         ConnectionUtils.DisposeConnection(connectionAndTransactionHolder.Connection, dbProvider);
+    }
+
+    /// <summary>
+    /// A connection that is bound to a transaction of Spring.NET.
+    /// </summary>
+    private sealed class SpringManagedConnection : ConnectionAndTransactionHolder
+    {
+        private readonly ConnectionHolder springHolder;
+
+        public SpringManagedConnection(DbConnection connection, DbTransaction transaction, ConnectionHolder springHolder)
+            : base(connection, transaction)
+        {
+            this.springHolder = springHolder;
+        }
+
+        /// <summary>
+        /// Gives the connection back to the transaction, as <see cref="ConnectionUtils.DisposeConnection"/> does on its thread.
+        /// </summary>
+        public void Release() => springHolder.Released();
     }
 }

@@ -296,6 +296,10 @@ Changes (3.1 to 4.0)
    - The containers read the id, body and correlation id of each message, whatever the read filter says.
    - An override of these container or handler methods may see a completed transaction, Rollback or an exception.
 
+32. The Quartz3 job store leaves the connection of a Spring transaction open, so jobs can be scheduled in a transaction of
+   AdoPlatformTransactionManager. SchedulerFactoryObject and SchedulerAccessorObject register jobs and triggers on the
+   calling thread.
+
 Changes (3.0.x to 3.1)
 ========================
 
