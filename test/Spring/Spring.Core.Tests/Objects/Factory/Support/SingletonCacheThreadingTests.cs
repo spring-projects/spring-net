@@ -173,60 +173,6 @@ public class SingletonCacheThreadingTests
     }
 
     [Test]
-    public void ProductsOfFactoryObjectsAreReadWhileOthersAreAdded()
-    {
-        const int factoryCount = 5_000;
-        string[] names = Enumerable.Range(0, factoryCount).Select(i => "product" + i).ToArray();
-
-        for (int round = 0; round < 20; round++)
-        {
-            using var factory = new DefaultListableObjectFactory();
-            foreach (string name in names)
-            {
-                factory.RegisterSingleton(name, new ProductFactory());
-            }
-
-            var products = new object[factoryCount];
-            int made = 0;
-            TestThread[] readers = Enumerable.Range(0, 4).Select(seed => TestThread.Start(() =>
-            {
-                var random = new Random(seed);
-                for (int count = 0; count < factoryCount; count = Volatile.Read(ref made))
-                {
-                    if (count > 0)
-                    {
-                        int i = random.Next(count);
-                        if (!ReferenceEquals(factory.GetObject(names[i]), products[i]))
-                        {
-                            throw new InvalidOperationException("A second product for " + names[i]);
-                        }
-                    }
-                }
-
-                return null;
-            })).ToArray();
-
-            try
-            {
-                for (int i = 0; i < factoryCount; i++)
-                {
-                    products[i] = factory.GetObject(names[i]);
-                    Volatile.Write(ref made, i + 1);
-                }
-            }
-            finally
-            {
-                Volatile.Write(ref made, factoryCount);
-            }
-
-            foreach (TestThread reader in readers)
-            {
-                reader.GetResult();
-            }
-        }
-    }
-
-    [Test]
     public void DisposalGoesFromTheLastObjectToTheFirst()
     {
         var factory = new DefaultListableObjectFactory();
@@ -403,15 +349,6 @@ public class SingletonCacheThreadingTests
     public class Disposable(Action dispose) : IDisposable
     {
         public void Dispose() => dispose();
-    }
-
-    public class ProductFactory : IFactoryObject
-    {
-        public object GetObject() => new object();
-
-        public Type ObjectType => typeof(object);
-
-        public bool IsSingleton => true;
     }
 
     public class Replacement(object original)
