@@ -37,7 +37,7 @@ In `Spring.Objects.Factory.Attributes`. [Autowire by type](../container/autowiri
 | Attribute | On | Effect | Defaults and limits |
 |---|---|---|---|
 | `[Autowired]` | Constructor, property, field, method | Injects objects by type | `Required = true`: the start fails without a match. With `false`, a property stays `null` and a method isn't called |
-| `[Qualifier("…")]` | Class; property, field, parameter | Chooses among several objects of a type | Compares with `[Qualifier]` or [`<qualifier>`](xml-objects.md#parts-of-an-object) of the candidates, not with their names. Can't find objects of `[ObjectDef]` methods |
+| `[Qualifier("…")]` | Class, `[ObjectDef]` method; property, field, parameter | Chooses among several objects of a type | Compares with `[Qualifier]` or [`<qualifier>`](xml-objects.md#parts-of-an-object) of the candidates. The name counts for one that has neither |
 | `[Required]` | Property | The start fails if XML doesn't set it | XML only: on scanned classes and results of `[ObjectDef]`, the start always fails |
 | `[Value("…")]` | Property, field, parameter of an `[Autowired]` member | An [expression](expression-language.md), or a [setting](../container/settings.md) with `${…}` | |
 

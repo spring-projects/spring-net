@@ -46,13 +46,34 @@ In XML, `[Autowired]` is ignored without an error until you [turn on attributes]
 
 The container decides in this order:
 
-1. `[Qualifier]` keeps the objects with the same qualifier. In XML, `autowire-candidate="false"` removes one.
+1. `[Qualifier]` keeps the objects with the same qualifier, or with its name. In XML, `autowire-candidate="false"` removes one.
 2. `primary="true"` wins. This exists only in XML.
 3. The object with the name of the parameter or property wins. Upper and lower case matter.
 
 If that leaves more than one, the start fails with `expected single matching object but found 2`.
 
-In [configuration classes](code-configuration.md), use the name. This property gets the object `Invoice`:
+`[Qualifier("invoice")]` fits an object that has one of these:
+
+- `[Qualifier("invoice")]` on its class or `[ObjectDef]` method, or `<qualifier value="invoice"/>` in XML.
+- No qualifier at all, but the name or alias `invoice`. Upper and lower case matter here, too.
+
+If one object has the qualifier and another one the name, both fit.
+
+In a [configuration class](code-configuration.md), put it on the method:
+
+<!-- snippet: autowiring-qualifier-method title="PaymentConfiguration.cs" {1,4} -->
+```csharp title="PaymentConfiguration.cs" {1,4}
+[ObjectDef, Qualifier("card")]
+public virtual IPayments ByCard() => new CardPayments();
+
+[ObjectDef, Qualifier("invoice")]
+public virtual IPayments ByInvoice() => new InvoicePayments();
+```
+<!-- endsnippet -->
+
+Without it, the class that the method returns can have the qualifier. The method must then return `InvoicePayments`: from `IPayments`, the container doesn't know the class.
+
+Often the name of the property is enough. This one gets the object `Invoice`:
 
 <!-- snippet: autowiring-name title="CheckoutConfiguration.cs" {5-6} -->
 ```csharp title="CheckoutConfiguration.cs" {5-6}
@@ -69,12 +90,6 @@ public class CheckoutConfiguration
 ```
 <!-- endsnippet -->
 
-:::caution[`[Qualifier]` fails with `[ObjectDef]` methods]
-If one of the objects comes from an `[ObjectDef]` method, the start fails with `Object definition does not carry a resolved System.Type`.
-:::
-
-`[Qualifier("invoice")]` looks for another `[Qualifier("invoice")]`, or for `<qualifier value="invoice"/>` in XML. The name of an object doesn't count.
-
 ## All objects of a type
 
 | Type | Gives |
@@ -89,4 +104,4 @@ If there is no object of the type, the start fails, too. You don't get an empty 
 
 With `[Autowired(Required = false)]`, a property keeps its value, normally `null`, when nothing fits.
 
-Otherwise the start fails. For a property, the message is `Could not autowire property`, with a `NullReferenceException` inside. It means that no object has the type of the property, or none has its `[Qualifier]`.
+Otherwise the start fails. For a property, the message is `Could not autowire property`, with a `NullReferenceException` inside. It means that no object has the type of the property, or none fits its `[Qualifier]`.

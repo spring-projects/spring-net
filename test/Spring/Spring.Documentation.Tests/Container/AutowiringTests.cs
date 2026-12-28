@@ -77,6 +77,38 @@ public class PaymentConfiguration
     public virtual IPayments Invoice() => new InvoicePayments();
 }
 
+[Configuration]
+public class QualifiedPaymentConfiguration
+{
+    #region autowiring-qualifier-method
+    [ObjectDef, Qualifier("card")]
+    public virtual IPayments ByCard() => new CardPayments();
+
+    [ObjectDef, Qualifier("invoice")]
+    public virtual IPayments ByInvoice() => new InvoicePayments();
+    #endregion
+}
+
+[Configuration]
+public class LowerCasePaymentConfiguration
+{
+    [ObjectDef]
+    public virtual IPayments card() => new CardPayments();
+
+    [ObjectDef]
+    public virtual IPayments invoice() => new InvoicePayments();
+}
+
+[Configuration]
+public class QualifierAndNameConfiguration
+{
+    [ObjectDef, Qualifier("invoice")]
+    public virtual IPayments Special() => new InvoicePayments();
+
+    [ObjectDef]
+    public virtual IPayments invoice() => new InvoicePayments();
+}
+
 #region autowiring-name
 [Configuration]
 [Import(typeof(PaymentConfiguration))] // defines Card() and Invoice()
@@ -123,11 +155,27 @@ public class AutowiringTests
         Assert.That(context.GetObject<Checkout>().Payments, Is.InstanceOf<InvoicePayments>());
     }
 
+    [TestCase(typeof(QualifiedPaymentConfiguration))]
+    [TestCase(typeof(LowerCasePaymentConfiguration))] // by name
+    public void QualifierWorksWithConfigurationClasses(Type configuration)
+    {
+        using var context = Start(configuration, typeof(Checkout));
+
+        Assert.That(context.GetObject<Checkout>().Payments, Is.InstanceOf<InvoicePayments>());
+    }
+
     [Test]
-    public void QualifierDoesNotWorkWithConfigurationClasses()
+    public void QualifierComparesNamesWithUpperAndLowerCase()
     {
         Assert.That(() => Start(typeof(PaymentConfiguration), typeof(Checkout)),
-            Throws.TypeOf<ObjectCreationException>().With.Message.Contains("Object definition does not carry a resolved System.Type"));
+            Throws.TypeOf<UnsatisfiedDependencyException>().With.Message.Contains("expected at least 1 matching object"));
+    }
+
+    [Test]
+    public void QualifierAndNameBothFit()
+    {
+        Assert.That(() => Start(typeof(QualifierAndNameConfiguration), typeof(Checkout)),
+            Throws.TypeOf<UnsatisfiedDependencyException>().With.Message.Contains("expected single matching object but found 2"));
     }
 
     [Test]

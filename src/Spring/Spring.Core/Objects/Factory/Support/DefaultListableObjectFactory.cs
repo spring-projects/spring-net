@@ -1539,6 +1539,6 @@ public class DefaultListableObjectFactory :
         ResolveObjectType(rod, objectName);
         return
             AutowireCandidateResolver.IsAutowireCandidate(
-                new ObjectDefinitionHolder(rod, objectName, GetAliases(objectName)), descriptor);
+                new ObjectDefinitionHolder(rod, objectName, GetAliases(objectName)) { DefiningFactory = this }, descriptor);
     }
 }

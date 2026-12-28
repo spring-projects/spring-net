@@ -4,8 +4,9 @@
 /// This annotation may be used on a field or parameter as a qualifier for
 /// candidate beans when autowiring. It may also be used to annotate other
 /// custom annotations that can then in turn be used as qualifiers.
+/// On a class, or on a method that creates an object, it is the qualifier of the candidate.
 /// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]
 public class QualifierAttribute : Attribute
 {
     private readonly string _value;
@@ -47,7 +48,8 @@ public class QualifierAttribute : Attribute
         var o1 = obj as QualifierAttribute;
         if (_value != o1._value) return false;
 
-        return true;
+        // what a derived attribute adds
+        return base.Equals(obj);
     }
 
     public override int GetHashCode()
