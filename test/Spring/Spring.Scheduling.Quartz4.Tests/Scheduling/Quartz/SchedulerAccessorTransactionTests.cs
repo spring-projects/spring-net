@@ -114,11 +114,20 @@ public class SchedulerAccessorTransactionTests
         IScheduler scheduler = CreateSchedulerThatCompletesOnOtherThreads(recorder);
         RecordingTransactionManager transactionManager = new RecordingTransactionManager(recorder);
 
-        transactionManager.GetTransaction(null);
-        await scheduler.AddJob(JobBuilder.Create().OfType(typeof(NoOpJob)).WithIdentity("job").Build()).ConfigureAwait(false);
-        transactionManager.Commit(null);
+        // An await of a completed call stays on its thread, so the call completes only when Register waits for it.
+        recorder.MayComplete.Reset();
+        Task registration = Register();
+        recorder.MayComplete.Set();
+        await registration;
 
         Assert.That(transactionManager.Committed, Is.Not.EqualTo(transactionManager.Begun));
+
+        async Task Register()
+        {
+            transactionManager.GetTransaction(null);
+            await scheduler.AddJob(JobBuilder.Create().OfType(typeof(NoOpJob)).WithIdentity("job").Build()).ConfigureAwait(false);
+            transactionManager.Commit(null);
+        }
     }
 
     private static ValueTask<DateTimeOffset> ThrowsOnAnotherThread()
@@ -177,6 +186,8 @@ public class SchedulerAccessorTransactionTests
 
         public IReadOnlyList<(string Name, int Thread)> Calls => calls.ToArray();
 
+        public ManualResetEventSlim MayComplete { get; } = new ManualResetEventSlim(true);
+
         // Records the thread of the caller, then completes on a thread of its own after a delay, as the real scheduler
         // completes on whichever thread it happens to be on. The completing thread is never the thread of the caller, and
         // it runs the continuation of a caller that awaits the call, so an implementation that awaits is moved to it.
@@ -192,11 +203,12 @@ public class SchedulerAccessorTransactionTests
             return new ValueTask<T>(CompleteOnNewThread(result));
         }
 
-        private static Task<T> CompleteOnNewThread<T>(T result)
+        private Task<T> CompleteOnNewThread<T>(T result)
         {
             TaskCompletionSource<T> source = new TaskCompletionSource<T>();
             Thread thread = new Thread(() =>
             {
+                MayComplete.Wait();
                 Thread.Sleep(10);
                 source.SetResult(result);
             })
