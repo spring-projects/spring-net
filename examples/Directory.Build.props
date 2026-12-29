@@ -37,6 +37,9 @@
 
     <TreatWarningsAsErrors>True</TreatWarningsAsErrors>
 
+    <!-- NuGet audits only the direct packages of a project that targets .NET Framework alone. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+
     <CLSCompliant>True</CLSCompliant>
     <ComVisible>False</ComVisible>
 
