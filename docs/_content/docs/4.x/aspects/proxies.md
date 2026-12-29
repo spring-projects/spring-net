@@ -131,6 +131,7 @@ public class ExposedStock : IStock
 - Calls before the constructor of your class has finished run without aspects.
 - A call of an explicit implementation of an interface reaches your class, but runs without aspects.
 - It takes only the methods that the class declares itself. Set `ProxyDeclaredMembersOnly` to `false` for the inherited ones.
+- `ProxyInterfaces` has no effect, and setting it logs a warning. For aspects around methods that aren't virtual, use a proxy that implements the interfaces, as an [auto-proxy creator](auto-proxy.md) makes it, in place of this configurer.
 - In XML, give constructor arguments by position, not by name and not with `autowire="constructor"`.
 
 ## Look behind a proxy

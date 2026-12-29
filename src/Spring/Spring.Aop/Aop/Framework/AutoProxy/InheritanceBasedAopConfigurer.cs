@@ -17,6 +17,7 @@
 using System.Collections;
 using System.Runtime.Serialization;
 using AopAlliance.Aop;
+using Microsoft.Extensions.Logging;
 using Spring.Util;
 using Spring.Objects.Factory;
 using Spring.Objects.Factory.Config;
@@ -105,12 +106,14 @@ public class InheritanceBasedAopConfigurer : IObjectFactoryPostProcessor, IObjec
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether interfaces members should be proxied.
+    /// This property has no effect. Methods that aren't virtual run without advice, also when they are called
+    /// through an interface.
     /// </summary>
-    /// <value>
-    /// <see langword="true"/> if interfaces members should be proxied;
-    /// otherwise, <see langword="false"/>.
-    /// </value>
+    /// <remarks>
+    /// To run advice around the methods of the interfaces, use a proxy that implements them, such as one of an
+    /// <see cref="AbstractAutoProxyCreator"/> or a <see cref="ProxyFactoryObject"/>, in place of this class.
+    /// Setting the property to <see langword="true"/> logs a warning.
+    /// </remarks>
     public bool ProxyInterfaces
     {
         get { return proxyInterfaces; }
@@ -151,6 +154,14 @@ public class InheritanceBasedAopConfigurer : IObjectFactoryPostProcessor, IObjec
     /// </remarks>
     public void PostProcessObjectFactory(IConfigurableListableObjectFactory factory)
     {
+        if (ProxyInterfaces)
+        {
+            LogManager.GetLogger<InheritanceBasedAopConfigurer>().LogWarning(
+                "ProxyInterfaces of InheritanceBasedAopConfigurer has no effect: methods that aren't virtual run without " +
+                "advice, also when they are called through an interface. For advice around the methods of the interfaces, " +
+                "use a proxy that implements them, such as one of an auto-proxy creator");
+        }
+
         var objectDefinitionNames = factory.GetObjectDefinitionNames();
         for (int i = 0; i < objectDefinitionNames.Count; ++i)
         {
