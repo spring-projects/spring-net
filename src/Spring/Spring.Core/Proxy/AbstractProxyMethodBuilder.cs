@@ -41,6 +41,9 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
     /// </summary>
     protected bool explicitImplementation;
 
+    // the generic parameters of the proxy method that is being built
+    private Type[] _genericArguments;
+
     /// <summary>
     /// Creates a new instance of the method builder.
     /// </summary>
@@ -74,6 +77,7 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
     {
         MethodBuilder methodBuilder =
             DefineMethod(method, interfaceMethod, explicitImplementation);
+        _genericArguments = methodBuilder.GetGenericArguments();
 
         ILGenerator il = methodBuilder.GetILGenerator();
 
@@ -333,8 +337,86 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
         }
 
         // call method
-        il.EmitCall(OpCodes.Call, method, null);
+        if (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly)
+        {
+            il.EmitCall(OpCodes.Call, method, null);
+        }
+        else
+        {
+            // such as the private method behind an explicit implementation of an interface
+            CallThroughPointer(il, method);
+        }
     }
+
+    // A call instruction on a method that only its class may call throws MethodAccessException. A calli instruction
+    // on the pointer to the method checks no access, and like the call it doesn't look for an override.
+    private void CallThroughPointer(ILGenerator il, MethodInfo method)
+    {
+        LocalBuilder handle = il.DeclareLocal(typeof(RuntimeMethodHandle));
+        PushMethodHandle(il, method);
+        il.Emit(OpCodes.Stloc, handle);
+        il.Emit(OpCodes.Ldloca, handle);
+        il.Emit(OpCodes.Call, References.GetFunctionPointerMethod);
+        il.EmitCalli(OpCodes.Calli, CallingConventions.HasThis, method.ReturnType,
+            ReflectionUtils.GetParameterTypes(method.GetParameters()), null);
+    }
+
+    private void PushMethodHandle(ILGenerator il, MethodInfo method)
+    {
+#if NETFRAMEWORK
+        // The Reflection.Emit of .NET Framework leaves the modifiers out of the token of a generic method, or of a method
+        // of a generic type, and then the runtime finds no method: reflection finds it at the call instead.
+        if ((method.IsGenericMethod || method.DeclaringType.IsGenericType) && HasModifiers(method))
+        {
+            PushMethodHandleFoundByReflection(il, method);
+            return;
+        }
+#endif
+        il.Emit(OpCodes.Ldtoken, method.IsGenericMethodDefinition ? method.MakeGenericMethod(_genericArguments) : method);
+    }
+
+#if NETFRAMEWORK
+    private static bool HasModifiers(MethodInfo method)
+    {
+        return method.GetParameters().Append(method.ReturnParameter)
+            .Any(p => p.GetRequiredCustomModifiers().Length > 0 || p.GetOptionalCustomModifiers().Length > 0);
+    }
+
+    private void PushMethodHandleFoundByReflection(ILGenerator il, MethodInfo method)
+    {
+        il.Emit(OpCodes.Ldtoken, method.DeclaringType);
+        il.Emit(OpCodes.Call, References.GetTypeFromHandleMethod);
+        il.Emit(OpCodes.Callvirt, typeof(Type).GetProperty(nameof(Type.Module)).GetGetMethod());
+        il.Emit(OpCodes.Ldc_I4, method.MetadataToken);
+        il.Emit(OpCodes.Callvirt, typeof(Module).GetMethod(nameof(Module.ResolveMethod), [typeof(int)]));
+        MethodInfo getMethodHandle = typeof(MethodBase).GetProperty(nameof(MethodBase.MethodHandle)).GetGetMethod();
+        il.Emit(OpCodes.Callvirt, getMethodHandle);
+
+        // the method of the closed type
+        il.Emit(OpCodes.Ldtoken, method.DeclaringType);
+        il.Emit(OpCodes.Call, typeof(MethodBase).GetMethod(nameof(MethodBase.GetMethodFromHandle),
+            [typeof(RuntimeMethodHandle), typeof(RuntimeTypeHandle)]));
+
+        if (method.IsGenericMethodDefinition)
+        {
+            il.Emit(OpCodes.Castclass, typeof(MethodInfo));
+            il.Emit(OpCodes.Ldc_I4, _genericArguments.Length);
+            il.Emit(OpCodes.Newarr, typeof(Type));
+            for (int i = 0; i < _genericArguments.Length; i++)
+            {
+                il.Emit(OpCodes.Dup);
+                il.Emit(OpCodes.Ldc_I4, i);
+                il.Emit(OpCodes.Ldtoken, _genericArguments[i]);
+                il.Emit(OpCodes.Call, References.GetTypeFromHandleMethod);
+                il.Emit(OpCodes.Stelem_Ref);
+            }
+
+            il.Emit(OpCodes.Callvirt, typeof(MethodInfo).GetMethod(nameof(MethodInfo.MakeGenericMethod)));
+        }
+
+        il.Emit(OpCodes.Callvirt, getMethodHandle);
+    }
+#endif
 
     /// <summary>
     /// Replaces a raw reference with a reference to a proxy.
@@ -415,4 +497,7 @@ internal struct References
 
     public static readonly MethodInfo UnderstandsMethod =
         typeof(AssertUtils).GetMethod("Understands", new Type[] { typeof(object), typeof(string), typeof(Type) });
+
+    public static readonly MethodInfo GetFunctionPointerMethod =
+        typeof(RuntimeMethodHandle).GetMethod(nameof(RuntimeMethodHandle.GetFunctionPointer), Type.EmptyTypes);
 }

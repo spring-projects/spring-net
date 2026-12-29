@@ -108,14 +108,14 @@ public class RefReturnProxyTypeBuilderTests
     }
 
     [Test]
-    public void InheritanceProxy([Values(typeof(Cell), typeof(FinalCell))] Type targetType)
+    public void InheritanceProxy([Values(typeof(Cell), typeof(FinalCell), typeof(ExplicitCell))] Type targetType)
     {
         InheritanceProxyTypeBuilder builder = new() { TargetType = targetType };
 
-        // The compiler implements a non-virtual method with an in parameter by a private method, which an
-        // inheritance proxy can't call: the same as for every explicit implementation of an interface.
-        AssertReturnsReferences((ICell) Activator.CreateInstance(builder.BuildProxyType()), targetType == typeof(Cell),
-            callsPeek: targetType == typeof(Cell) || CallsModifiedGenerics);
+        // .NET Framework can't call a generic method that returns 'ref readonly' by its name, as the proxy does for a
+        // public method that is not virtual
+        AssertReturnsReferences((ICell) Activator.CreateInstance(builder.BuildProxyType()),
+            callsPeek: targetType != typeof(FinalCell) || CallsModifiedGenerics);
     }
 
     [Test]
@@ -143,20 +143,16 @@ public class RefReturnProxyTypeBuilderTests
         Assert.That(peeked, Is.EqualTo(3));
     }
 
-    private static void AssertReturnsReferences(ICell proxy, bool withInParameter = true,
-        bool callsPeek = true, bool callsItem = true)
+    private static void AssertReturnsReferences(ICell proxy, bool callsPeek = true, bool callsItem = true)
     {
         ref int value = ref proxy.Value();
         value = 5;
         Assert.That(proxy.Read(), Is.EqualTo(5));
         Assert.That(proxy.Price, Is.EqualTo(5));
 
-        if (withInParameter)
-        {
-            ref readonly int fixedValue = ref proxy.Fixed(0);
-            value = 6;
-            Assert.That(fixedValue, Is.EqualTo(6));
-        }
+        ref readonly int fixedValue = ref proxy.Fixed(0);
+        value = 6;
+        Assert.That(fixedValue, Is.EqualTo(6));
 
         ref string name = ref proxy.Name;
         name = "other";

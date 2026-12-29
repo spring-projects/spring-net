@@ -19,6 +19,7 @@ public class RefReturnProxyTests
         DecoratorOfFinalMethods,
         Inheritance,
         InheritanceOfFinalMethods,
+        InheritanceOfExplicitImplementations,
         Introduction,
         CompositionOfExplicitImplementations,
         DecoratorOfExplicitImplementations,
@@ -155,14 +156,9 @@ public class RefReturnProxyTests
         target.Change(20);
         Assert.That(new[] { limit, price }, Is.EqualTo(new[] { 20, 20 }));
 
-        // The compiler implements a non-virtual method with an in parameter by a private method, which an
-        // inheritance proxy can't call: the same as for every explicit implementation of an interface.
-        if (kind != ProxyKind.InheritanceOfFinalMethods)
-        {
-            ref readonly int slot = ref proxy.Slot(1);
-            target.Change(30);
-            Assert.That(slot, Is.EqualTo(30));
-        }
+        ref readonly int slot = ref proxy.Slot(1);
+        target.Change(30);
+        Assert.That(slot, Is.EqualTo(30));
 
         int[] numbers = [1, 2];
         proxy.First(numbers) = 3;
@@ -179,17 +175,20 @@ public class RefReturnProxyTests
         proxy[0] = 9;
         Assert.That(target[0], Is.EqualTo(9));
 
-#if NETFRAMEWORK
-        AssertRefusedForGenerics("Peek", () => proxy.Peek(numbers));
-#else
-        ref readonly int peeked = ref proxy.Peek(numbers);
-        numbers[0] = 4;
-        Assert.That(peeked, Is.EqualTo(4));
-#endif
+        if (CallsModifiedGenericMethod(kind))
+        {
+            ref readonly int peeked = ref proxy.Peek(numbers);
+            numbers[0] = 4;
+            Assert.That(peeked, Is.EqualTo(4));
+        }
+        else
+        {
+            AssertNoSuchMethod("Peek", () => proxy.Peek(numbers));
+        }
 
         if (CallsGenericInterface(kind))
         {
-            AssertRefusedForGenerics("Item", () => proxy.Item());
+            AssertNoSuchMethod("Item", () => proxy.Item());
         }
         else
         {
@@ -213,10 +212,18 @@ public class RefReturnProxyTests
         AssertRefused("get_Sold", () => _ = proxy.Sold);
         AssertRefused("get_Price", () => _ = proxy.Price);
         AssertRefused("get_Number", () => _ = proxy[0]);
-        AssertRefusedForGenerics("Peek", () => proxy.Peek(new[] { 1 }));
+        if (CallsModifiedGenericMethod(kind))
+        {
+            AssertRefused("Peek", () => proxy.Peek(new[] { 1 }));
+        }
+        else
+        {
+            AssertNoSuchMethod("Peek", () => proxy.Peek(new[] { 1 }));
+        }
+
         if (CallsGenericInterface(kind))
         {
-            AssertRefusedForGenerics("Item", () => proxy.Item());
+            AssertNoSuchMethod("Item", () => proxy.Item());
         }
         else
         {
@@ -291,12 +298,21 @@ public class RefReturnProxyTests
     /// A generic method, or a method of a generic type, that returns 'ref readonly': the Reflection.Emit of .NET
     /// Framework can't make such a call, with or without advice.
     /// </summary>
-    private static void AssertRefusedForGenerics(string method, Action call)
+    private static void AssertNoSuchMethod(string method, Action call)
+    {
+        Assert.That(() => call(), Throws.TypeOf<MissingMethodException>(), method);
+    }
+
+    /// <summary>
+    /// Whether the proxy can call a generic method that returns 'ref readonly'. On .NET Framework, only an inheritance
+    /// proxy of explicit implementations can.
+    /// </summary>
+    private static bool CallsModifiedGenericMethod(ProxyKind kind)
     {
 #if NETFRAMEWORK
-        Assert.That(() => call(), Throws.TypeOf<MissingMethodException>(), method);
+        return kind == ProxyKind.InheritanceOfExplicitImplementations;
 #else
-        AssertRefused(method, call);
+        return true;
 #endif
     }
 
@@ -308,7 +324,8 @@ public class RefReturnProxyTests
     private static bool CallsGenericInterface(ProxyKind kind)
     {
 #if NETFRAMEWORK
-        return kind is not (ProxyKind.Decorator or ProxyKind.Inheritance or ProxyKind.InheritanceOfFinalMethods);
+        return kind is not (ProxyKind.Decorator or ProxyKind.Inheritance or ProxyKind.InheritanceOfFinalMethods
+            or ProxyKind.InheritanceOfExplicitImplementations);
 #else
         return false;
 #endif
@@ -320,7 +337,8 @@ public class RefReturnProxyTests
         ProxyFactory factory = kind switch
         {
             ProxyKind.Introduction or ProxyKind.IntroductionOfExplicitImplementations => new ProxyFactory { Target = new object() },
-            ProxyKind.CompositionOfExplicitImplementations or ProxyKind.DecoratorOfExplicitImplementations => new ProxyFactory(new ExplicitShelf()),
+            ProxyKind.CompositionOfExplicitImplementations or ProxyKind.DecoratorOfExplicitImplementations
+                or ProxyKind.InheritanceOfExplicitImplementations => new ProxyFactory(new ExplicitShelf()),
             ProxyKind.DecoratorOfFinalMethods or ProxyKind.InheritanceOfFinalMethods => new ProxyFactory(new FinalShelf()),
             _ => new ProxyFactory(new Shelf())
         };
@@ -342,7 +360,7 @@ public class RefReturnProxyTests
             factory.AddAdvisor(advisor);
         }
 
-        if (kind is ProxyKind.Inheritance or ProxyKind.InheritanceOfFinalMethods)
+        if (kind is ProxyKind.Inheritance or ProxyKind.InheritanceOfFinalMethods or ProxyKind.InheritanceOfExplicitImplementations)
         {
             Type proxyType = new InheritanceAopProxyTypeBuilder(factory).BuildProxyType();
             ExpressionEvaluator.GetValue(factory, "Activate()");
