@@ -107,13 +107,18 @@ public class HibernateTests
     }
 
     [Test]
-    public void TheDbProviderMustBeSet()
+    public void AdoTemplateIsInTheTransactionWithoutADbProvider()
     {
         var manager = new HibernateTransactionManager(SessionFactory);
-        Assert.That(manager.DbProvider, Is.Not.SameAs(_context.GetObject<IDbProvider>()));
-
-        manager.DbProvider = _context.GetObject<IDbProvider>();
         Assert.That(manager.DbProvider, Is.SameAs(_context.GetObject<IDbProvider>()));
+
+        Assert.That(() => new TransactionTemplate(manager).Execute(_ =>
+        {
+            _ado.ExecuteNonQuery(CommandType.Text, "insert into customer values (1, 'Ada')");
+            throw new InvalidOperationException("roll back");
+        }), Throws.InvalidOperationException);
+
+        Assert.That(Count(), Is.Zero);
     }
 
     [Test]

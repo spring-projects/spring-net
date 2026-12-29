@@ -63,6 +63,8 @@ Three [settings](transaction-settings.md) work differently with this manager:
 
 With `Always`, a method that writes can't join a transaction that is `ReadOnly`: it throws an `IllegalTransactionStateException`.
 
+A transaction of `AdoPlatformTransactionManager` inside the scope doesn't leave it, not even with `RequiresNew`: the connection that it opens enlists in the scope.
+
 ## Distributed transactions
 
 As soon as a second connection takes part, .NET needs the coordinator of Windows (MSDTC).
