@@ -1889,7 +1889,8 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         // In case of FactoryObject, return singleton status of created object if not a dereference
         if (od.IsPrototype)
         {
-            return (!IsFactoryDereference(name) || IsObjectTypeMatch(objectName, od, typeof(IFactoryObject)));
+            // the predicted type, because a definition with a factory method names none
+            return !IsFactoryDereference(name) || typeof(IFactoryObject).IsAssignableFrom(PredictObjectType(objectName, od));
         }
         else
         {
@@ -2270,6 +2271,9 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 throw new NoSuchObjectDefinitionException(name, "Cannot find definition for object [" + name + "]");
             }
 
+            // arguments and suppressConfigure make a prototype of a singleton, too
+            bool isPrototype = !mergedObjectDefinition.IsSingleton;
+
             if (arguments != null || suppressConfigure)
             {
                 // Clone ObjectDefinition
@@ -2302,6 +2306,13 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 try
                 {
                     instance = InstantiateObject(name, mergedObjectDefinition, arguments, true, suppressConfigure);
+
+                    // As for a singleton, a factory object gives what it makes, unless it is asked for itself. A factory
+                    // that was not configured can't make anything yet.
+                    if (instance is IFactoryObject && isPrototype && !suppressConfigure)
+                    {
+                        instance = GetObjectForInstance(instance, name, objectName, mergedObjectDefinition);
+                    }
                 }
                 finally
                 {

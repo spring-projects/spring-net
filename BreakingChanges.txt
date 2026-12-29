@@ -419,6 +419,15 @@ Changes (3.1 to 4.0)
      post-processors of the folder act on it, and relative paths in its definition start in the folder.
    - ConfigurationUtils.GetSection gives the section for the folder of the request. Outside a request nothing changes.
 
+44. A prototype IFactoryObject that an [ObjectDef] method or a factory method in XML creates now gives what it makes, as a
+   singleton does: GetObject("x") returns the product and GetObject("&x") the factory. Before, "x" gave the factory.
+   - The same holds for a scanned [Component] factory class with a prototype scope, and for a child definition with
+     singleton="false" of a factory definition, such as one of a ProxyFactoryObject.
+   - Code that asked for the name to get the factory now asks for "&x".
+   - Lookups by type still don't find the product, so ask for it by name.
+   - A call of an [ObjectDef] method with a factory return type still gives the factory. One declared as object gives the
+     product.
+
 Changes (3.0.x to 3.1)
 ========================
 
