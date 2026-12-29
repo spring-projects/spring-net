@@ -17,6 +17,7 @@
 using System.Collections;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Spring.Util;
 
@@ -414,12 +415,19 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
         private void DefineReplacedMethod(TypeBuilder typeBuilder, MethodInfo method, FieldBuilder field)
         {
             ParameterInfo[] methodParameters = method.GetParameters();
+
+            // Modifiers, such as those of 'in' and 'init', are part of the signature of a virtual method:
+            // without them, the new method doesn't override it.
             MethodBuilder methodBuilder
                 = typeBuilder.DefineMethod(method.Name,
                     CalculateMethodAttributes(method),
                     method.CallingConvention,
                     method.ReturnType,
-                    ReflectionUtils.GetParameterTypes(methodParameters));
+                    method.ReturnParameter.GetRequiredCustomModifiers(),
+                    method.ReturnParameter.GetOptionalCustomModifiers(),
+                    ReflectionUtils.GetParameterTypes(methodParameters),
+                    Array.ConvertAll(methodParameters, p => p.GetRequiredCustomModifiers()),
+                    Array.ConvertAll(methodParameters, p => p.GetOptionalCustomModifiers()));
             //DefineOverrideMethodParameters(methodParameters, methodBuilder);
             ILGenerator il = methodBuilder.GetILGenerator();
             LocalBuilder returnValue = DefineReturnValueIfAny(method, il);
@@ -549,10 +557,17 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
                 il.Emit(OpCodes.Ldloc, args);
                 il.Emit(OpCodes.Ldc_I4, i);
                 il.Emit(OpCodes.Ldarg_S, i + 1);
-                ParameterInfo parameter = methodParameters[i];
-                if (parameter.ParameterType.IsEnum || parameter.ParameterType.IsValueType)
+                Type type = methodParameters[i].ParameterType;
+                if (type.IsByRef && Array.IndexOf(methodParameters[i].GetRequiredCustomModifiers(), typeof(InAttribute)) >= 0)
                 {
-                    il.Emit(OpCodes.Box, parameter.ParameterType);
+                    // an 'in' argument is passed as a reference: the replacer gets the value
+                    type = type.GetElementType();
+                    il.Emit(OpCodes.Ldobj, type);
+                }
+
+                if (type.IsValueType)
+                {
+                    il.Emit(OpCodes.Box, type);
                 }
 
                 il.Emit(OpCodes.Stelem_Ref);

@@ -32,6 +32,7 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
 
     private IAdvised advised;
     private bool proxyDeclaredMembersOnly = true;
+    private FieldBuilder constructingField;
 
     /// <summary>
     /// AdvisedProxy instance calls should be delegated to.
@@ -97,6 +98,9 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
 
         // declare fields
         DeclareAdvisedProxyInstanceField(typeBuilder);
+        constructingField = typeBuilder.DefineField("__constructing", typeof(bool), FieldAttributes.Private);
+        constructingField.SetCustomAttribute(
+            ReflectionUtils.CreateCustomAttribute(typeof(NonSerializedAttribute)));
 
         // implement ISerializable if possible
         if (advised.IsSerializable)
@@ -119,7 +123,10 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
             {
                 // implement interface (proxy only final methods)
                 ImplementInterface(typeBuilder,
-                    new BaseAopProxyMethodBuilder(typeBuilder, this, targetMethods, proxyMethods),
+                    new BaseAopProxyMethodBuilder(typeBuilder, this, targetMethods, proxyMethods)
+                    {
+                        ConstructingField = constructingField
+                    },
                     intf, TargetType, false);
             }
             else if (target is IIntroductionAdvisor)
@@ -133,7 +140,10 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
 
         // inherit from target type
         InheritType(typeBuilder,
-            new BaseAopProxyMethodBuilder(typeBuilder, this, targetMethods, proxyMethods),
+            new BaseAopProxyMethodBuilder(typeBuilder, this, targetMethods, proxyMethods)
+            {
+                ConstructingField = constructingField
+            },
             TargetType, ProxyDeclaredMembersOnly);
 
         // implement IAdvised interface
@@ -279,6 +289,12 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
         ConstructorBuilder builder, ILGenerator il, ConstructorInfo constructor)
     {
         int paramCount = constructor.GetParameters().Length;
+
+        // until the advised proxy is there, the overridden methods call the class without advice
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4_1);
+        il.Emit(OpCodes.Stfld, constructingField);
+
         il.Emit(OpCodes.Ldarg_0);
         for (int i = 0; i < paramCount; i++)
         {
@@ -292,6 +308,10 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
         il.Emit(OpCodes.Ldarg_0);
         il.Emit(OpCodes.Newobj, References.AdvisedProxyConstructor);
         il.Emit(OpCodes.Stfld, advisedProxyField);
+
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldc_I4_0);
+        il.Emit(OpCodes.Stfld, constructingField);
     }
 
     /// <summary>

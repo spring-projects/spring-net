@@ -42,6 +42,9 @@ public class BaseProxyMethodBuilder : AbstractProxyMethodBuilder
     {
     }
 
+    // no advice is around these methods, so one that an override couldn't call is better left as it is
+    internal override bool OverridesUncallableRefReturns => false;
+
     /// <summary>
     /// Generates the proxy method.
     /// </summary>

@@ -52,6 +52,26 @@ A `sealed` or `internal` class can't have such a proxy: `AopConfigException`. An
 
 An interface must be `public`, too. The proxy leaves out an `internal` one without an error, and `GetObject<IStock>()` then finds nothing.
 
+## Methods with references or spans
+
+No aspect can run around these methods, because an interceptor works with objects:
+
+- a method that returns `ref` or `ref readonly`. Writing to the returned reference changes your object.
+- on modern .NET, a method with a parameter of a `ref struct` type, such as `Span<T>` or `ReadOnlySpan<T>`, or one that returns such a type.
+
+The proxy passes such a call straight to your object.
+
+- **If a pointcut matches the method, the call throws a `NotSupportedException`**, every call if the pointcut decides only at the call, as a control flow pointcut does. Creating the proxy works. Change the pointcut, or move the method to a class without aspects.
+- **A pooled target doesn't suit a method that returns by reference.** The object [goes back to the pool](pooling.md) when the method returns, while the caller still holds a reference into it.
+- **.NET Framework can't call some `ref readonly` methods.** A call of a generic one, or of one that the proxy calls through a generic type, throws a `MissingMethodException`.
+
+## Generic methods with `in` on .NET Framework
+
+.NET Framework can't generate a call to an `in` method or an `init` setter that is generic, or in a generic type. There:
+
+- A proxy that derives from your class treats it like a method that is not virtual: no aspect runs, and with `ProxyTargetType = true` it [runs on an empty object](#without-an-interface-make-methods-virtual).
+- A proxy that implements an interface throws a `MissingMethodException` at the call.
+
 ## Calls to self
 
 The proxy is around the object, not inside it. A method that calls another one of its class doesn't pass the aspect:
@@ -108,6 +128,7 @@ public class ExposedStock : IStock
 <!-- endsnippet -->
 
 - It works for objects from XML, and for [scanned](../container/scanning.md) classes whose constructor has no parameters. With an `[ObjectDef]` method, the container doesn't start.
+- Calls before the constructor of your class has finished run without aspects.
 - It takes only the methods that the class declares itself. Set `ProxyDeclaredMembersOnly` to `false` for the inherited ones.
 - In XML, give constructor arguments by position, not by name and not with `autowire="constructor"`.
 
