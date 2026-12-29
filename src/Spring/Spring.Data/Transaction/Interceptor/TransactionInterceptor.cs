@@ -69,6 +69,13 @@ public class TransactionInterceptor : TransactionAspectSupport, IMethodIntercept
 
         // If the transaction attribute is null, the method is non-transactional.
         ITransactionAttribute attribute = TransactionAttributeSource.ReturnTransactionAttribute(invocation.Method, targetType);
+        if (attribute == null && AopUtils.IsInheritanceAopProxy(invocation.This))
+        {
+            // An inheritance proxy implements the interfaces again, so its type doesn't tell which of their methods
+            // those of the class implement. The class does.
+            attribute = TransactionAttributeSource.ReturnTransactionAttribute(invocation.Method, targetType.BaseType);
+        }
+
         if (attribute != null)
         {
             RefuseAsyncMethod(invocation, attribute);

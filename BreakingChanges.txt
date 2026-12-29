@@ -523,6 +523,12 @@ Changes (3.1 to 4.0)
      interface, beside other interfaces, makes no proxy.
    - No configuration that worked before behaves differently.
 
+53. Behind InheritanceBasedAopConfigurer, a transaction that a method map gives a virtual method by the method of an
+   interface or of a base class now applies. The pointcut matched it, and the method ran without a transaction.
+   - A method that returns a Task and now gets a transaction throws a TransactionUsageException (see 29).
+   - Attributes, and maps that name the class's own method, work as before. A custom ITransactionAttributeSource is
+     asked a second time, with the class, when it answers null for the proxy type.
+
 Changes (3.0.x to 3.1)
 ========================
 
