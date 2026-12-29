@@ -566,8 +566,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
-        Assert.That(DummyJob.count > 0, Is.True);
+        // the trigger fires twice
+        Assert.That(() => DummyJob.count, Is.EqualTo(2).After(10_000, 20));
         Assert.That(taskExecutor.count, Is.EqualTo(DummyJob.count));
 
         factoryObject.Dispose();
@@ -609,8 +609,8 @@ public class QuartzSupportTests
     [Test]
     public async Task TestSchedulerWithQuartzJobObject()
     {
-        DummyJob.param = 0;
-        DummyJob.count = 0;
+        DummyJobObject.param = 0;
+        DummyJobObject.count = 0;
 
         JobDetailImpl jobDetail = new JobDetailImpl();
         jobDetail.JobType = typeof(DummyJobObject);
@@ -631,9 +631,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.That(() => DummyJobObject.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJobObject.param, Is.EqualTo(10));
-        Assert.That(DummyJobObject.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -667,9 +666,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.That(() => DummyJob.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJob.param, Is.EqualTo(10));
-        Assert.That(DummyJob.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -739,9 +737,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.That(() => DummyRunnable.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyRunnable.param, Is.EqualTo(10));
-        Assert.That(DummyRunnable.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -774,9 +771,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.That(() => DummyJobObject.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJobObject.param, Is.EqualTo(10));
-        Assert.That(DummyJobObject.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -797,9 +793,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.That(() => DummyJob.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJob.param, Is.EqualTo(10));
-        Assert.That(DummyJob.count > 0, Is.True);
 
         factoryObject.Dispose();
     }

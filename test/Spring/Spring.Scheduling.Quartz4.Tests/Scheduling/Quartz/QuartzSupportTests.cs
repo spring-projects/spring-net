@@ -406,8 +406,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        Assert.That(DummyJob.count > 0, Is.True);
+        // the trigger fires twice
+        Assert.That(() => DummyJob.count, Is.EqualTo(2).After(10_000, 20));
         Assert.That(taskExecutor.count, Is.EqualTo(DummyJob.count));
 
         factoryObject.Dispose();
@@ -441,9 +441,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.That(() => DummyJobObject.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJobObject.param, Is.EqualTo(10));
-        Assert.That(DummyJobObject.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -478,9 +477,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.That(() => DummyJob.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJob.param, Is.EqualTo(10));
-        Assert.That(DummyJob.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -553,9 +551,8 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.That(() => DummyJobObject.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJobObject.param, Is.EqualTo(10));
-        Assert.That(DummyJobObject.count > 0, Is.True);
 
         factoryObject.Dispose();
     }
@@ -588,7 +585,7 @@ public class QuartzSupportTests
         factoryObject.AfterPropertiesSet();
         await factoryObject.Start();
 
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.That(() => DummyJobObject.count, Is.GreaterThan(0).After(10_000, 20));
         Assert.That(DummyJobObject.param, Is.EqualTo(7));
 
         factoryObject.Dispose();
