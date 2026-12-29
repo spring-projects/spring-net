@@ -31,6 +31,9 @@ public static class ConfigurationUtils
     private static readonly ConcurrentDictionary<string, object> cachedSections =
         new ConcurrentDictionary<string, object>();
 
+    // HttpContext.Current in a web application, else null
+    private static readonly Func<object> currentHttpContext = FindCurrentHttpContext();
+
     /// <summary>
     /// Parses the configuration section.
     /// </summary>
@@ -44,12 +47,36 @@ public static class ConfigurationUtils
     /// If Microsoft paid a bit more attention to preserving backwards
     /// compatibility we would not even need it, but... :(
     /// </p>
+    /// <p>
+    /// The first answer for a name is kept. During a web request nothing is kept or taken from there, because the
+    /// <c>Web.config</c> of the folder of the request decides what the section is. ASP.NET caches it for each folder.
+    /// </p>
     /// </remarks>
     /// <param name="sectionName">Name of the configuration section.</param>
     /// <returns>Object created by a corresponding <see cref="IConfigurationSectionHandler"/>.</returns>
     public static object GetSection(string sectionName)
     {
+        if (currentHttpContext?.Invoke() != null)
+        {
+            return DoGetSection(sectionName);
+        }
+
         return cachedSections.GetOrAdd(sectionName, DoGetSection);
+    }
+
+    // Spring.Core doesn't reference System.Web, which only web applications of .NET Framework have.
+    private static Func<object> FindCurrentHttpContext()
+    {
+        // ASP.NET sets this for the application domain of each web application
+        if (AppDomain.CurrentDomain.GetData(".appVPath") == null)
+        {
+            return null;
+        }
+
+        var current = Type.GetType("System.Web.HttpContext, System.Web, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a")
+            ?.GetProperty("Current", BindingFlags.Public | BindingFlags.Static);
+
+        return current == null ? null : (Func<object>) Delegate.CreateDelegate(typeof(Func<object>), current.GetGetMethod());
     }
 
     private static object DoGetSection(string sectionName)

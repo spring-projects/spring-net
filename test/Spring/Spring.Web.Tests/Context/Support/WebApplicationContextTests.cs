@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
+using System.Web;
+using System.Web.Hosting;
+using System.Xml;
 using NUnit.Framework;
 using NUnitAspEx;
 using Spring.Objects.Factory;
 using Spring.TestSupport;
 using Spring.Threading;
+using Spring.Util;
 
 namespace Spring.Context.Support;
 
@@ -32,6 +36,101 @@ public class WebApplicationContextTests : WebFormTestCase
     public WebApplicationContextTests()
         : base("/Test", "/Spring/Context/Support/WebApplicationContextTests/")
     {
+    }
+
+    [Test]
+    public void FolderWithItsOwnWebConfigHasItsOwnContext()
+    {
+        Host.Execute(new TestAction(FolderWithItsOwnWebConfigHasItsOwnContextImpl));
+    }
+
+    public static void FolderWithItsOwnWebConfigHasItsOwnContextImpl()
+    {
+        using var request = new Request();
+        IApplicationContext root = WebApplicationContext.GetRootContext();
+        IApplicationContext folder = WebApplicationContext.GetContext("/Test/Folder/page.aspx");
+        IApplicationContext otherFolder = WebApplicationContext.GetContext("/Test/OtherFolder/page.aspx");
+        IApplicationContext folderWithoutWebConfig = WebApplicationContext.GetContext("/Test/Plain/page.aspx");
+
+        Assert.That(folder.ParentContext, Is.SameAs(root));
+        Assert.That(otherFolder.ParentContext, Is.SameAs(root));
+        Assert.That(folderWithoutWebConfig, Is.SameAs(root));
+
+        Assert.That(folder.ContainsObject("objectOfTheFolder"), Is.True);
+        Assert.That(folder.ContainsObject("singletonObject"), Is.True);
+        Assert.That(folder.ContainsObject("objectOfTheOtherFolder"), Is.False);
+        Assert.That(otherFolder.ContainsObject("objectOfTheOtherFolder"), Is.True);
+        Assert.That(otherFolder.ContainsObject("objectOfTheFolder"), Is.False);
+        Assert.That(root.ContainsObject("objectOfTheFolder"), Is.False);
+    }
+
+    [Test]
+    public void SectionOfAFolderIsNotTakenForAnotherFolder()
+    {
+        Host.Execute(new TestAction(SectionOfAFolderIsNotTakenForAnotherFolderImpl));
+    }
+
+    public static void SectionOfAFolderIsNotTakenForAnotherFolderImpl()
+    {
+        using var request = new Request();
+        Assert.That(ObjectsSectionOf("/Test/"), Does.Contain("singletonObject"));
+        Assert.That(ObjectsSectionOf("/Test/Folder/"), Does.Contain("objectOfTheFolder"));
+        Assert.That(ObjectsSectionOf("/Test/OtherFolder/"), Does.Contain("objectOfTheOtherFolder"));
+        Assert.That(ObjectsSectionOf("/Test/"), Does.Contain("singletonObject"));
+    }
+
+    private static string ObjectsSectionOf(string virtualDirectory)
+    {
+        using (new HttpContextSwitch(virtualDirectory))
+        {
+            return ((XmlElement) ConfigurationUtils.GetSection("spring/objects")).InnerXml;
+        }
+    }
+
+    [Test]
+    public void FolderAskedForWithoutARequestStillGetsItsOwnContext()
+    {
+        Host.Execute(new TestAction(FolderAskedForWithoutARequestStillGetsItsOwnContextImpl));
+    }
+
+    public static void FolderAskedForWithoutARequestStillGetsItsOwnContextImpl()
+    {
+        ContextRegistry.Clear();
+        WebApplicationContext.GetContext("/Test/Folder/page.aspx");
+
+        using var request = new Request();
+        IApplicationContext folder = WebApplicationContext.GetContext("/Test/Folder/page.aspx");
+
+        Assert.That(folder.ContainsObject("objectOfTheFolder"), Is.True);
+    }
+
+    [Test]
+    public void FirstRequestForAFolderCreatesTheContextOfTheApplicationFirst()
+    {
+        Host.Execute(new TestAction(FirstRequestForAFolderCreatesTheContextOfTheApplicationFirstImpl));
+    }
+
+    public static void FirstRequestForAFolderCreatesTheContextOfTheApplicationFirstImpl()
+    {
+        ContextRegistry.Clear();
+
+        using var request = new Request();
+        IApplicationContext folder = WebApplicationContext.GetContext("/Test/Folder/page.aspx");
+
+        Assert.That(folder.ContainsObject("objectOfTheFolder"), Is.True);
+        Assert.That(folder.ParentContext.ContainsObject("singletonObject"), Is.True);
+        Assert.That(folder.ParentContext.ContainsObject("objectOfTheFolder"), Is.False);
+    }
+
+    // Host.Execute runs the code in the web application, but not in a request
+    private sealed class Request : IDisposable
+    {
+        public Request()
+        {
+            HttpContext.Current = new HttpContext(new SimpleWorkerRequest("dummy.aspx", string.Empty, new StringWriter()));
+        }
+
+        public void Dispose() => HttpContext.Current = null;
     }
 
     [Test]

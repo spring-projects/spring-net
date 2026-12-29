@@ -61,11 +61,11 @@ namespace Shop.Tests
             Assert.That(_shop.Get("Admin/Report.aspx").Text, Does.StartWith("2 orders"));
         }
 
-        // Spring.Util.ConfigurationUtils.GetSection keeps the first spring/context section for the whole application.
+        // The page asks the container of its folder for an object that only Admin/Web.config defines.
         [Test]
-        public void ContainerInTheWebConfigOfAFolderIsIgnored()
+        public void FolderWithItsOwnWebConfigHasItsOwnContainer()
         {
-            Assert.That(_shop.Get("Admin/Report.aspx").Text, Does.EndWith("False"));
+            Assert.That(_shop.Get("Admin/Report.aspx").Text, Does.EndWith("True"));
         }
     }
 }
