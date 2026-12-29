@@ -63,6 +63,12 @@ public class NameMatchMethodPointcut : StaticMethodMatcherPointcut
     /// Does the <see cref="System.Reflection.MemberInfo.Name"/> of the supplied
     /// <paramref name="method"/> matches any of the mapped names?
     /// </summary>
+    /// <remarks>
+    /// <p>
+    /// A method that implements an interface explicitly has the name of the interface in front of its name. It also
+    /// matches by the name that it has in the interface.
+    /// </p>
+    /// </remarks>
     /// <param name="method">
     /// The <see cref="System.Reflection.MethodBase"/> to check.
     /// </param>
@@ -75,10 +81,21 @@ public class NameMatchMethodPointcut : StaticMethodMatcherPointcut
     /// </returns>
     public override bool Matches(MethodInfo method, Type targetType)
     {
+        if (MatchesMappedName(method.Name))
+        {
+            return true;
+        }
+
+        string nameInInterface = ExplicitImplementation.NameInInterface(method);
+        return nameInInterface != null && MatchesMappedName(nameInInterface);
+    }
+
+    private bool MatchesMappedName(string methodName)
+    {
         for (int i = 0; i < this._mappedNames.Length; i++)
         {
             string mappedName = this._mappedNames[i];
-            if (mappedName.Equals(method.Name) || IsMatch(method.Name, mappedName))
+            if (mappedName.Equals(methodName) || IsMatch(methodName, mappedName))
             {
                 return true;
             }

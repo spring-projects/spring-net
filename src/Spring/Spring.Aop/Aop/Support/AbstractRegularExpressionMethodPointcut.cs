@@ -187,6 +187,11 @@ public abstract class AbstractRegularExpressionMethodPointcut
     /// the supplied <paramref name="method"/>.
     /// </p>
     /// <p>
+    /// The name of an explicit interface implementation starts with the name of its interface, as in
+    /// <c>Shop.Shelf.Shop.IShelf.Count</c>. Such a method is tried as <c>Shop.Shelf.Count</c>, too, and a match
+    /// of either name is enough.
+    /// </p>
+    /// <p>
     /// Note that the declaring <see cref="System.Type"/> is that
     /// <see cref="System.Type"/> that originally declared
     /// the method, not necessarily the <see cref="System.Type"/> that is
@@ -206,22 +211,24 @@ public abstract class AbstractRegularExpressionMethodPointcut
     /// </returns>
     public override bool Matches(MethodInfo method, Type targetType)
     {
-        string patt = string.Empty;
-        patt = String.Format("{0}.{1}", method.DeclaringType, method.Name);
+        string declaringType = method.DeclaringType.IsGenericType
+            ? ReflectionUtils.GetTypeFriendlyName(method.DeclaringType)
+            : method.DeclaringType.ToString();
 
-        if (method.DeclaringType.IsGenericType)
+        if (MatchesAnyPattern(declaringType + "." + method.Name))
         {
-            patt = String.Format("{0}.{1}", ReflectionUtils.GetTypeFriendlyName(method.DeclaringType), method.Name);
-        }
-        else
-        {
-            patt = String.Format("{0}.{1}", method.DeclaringType, method.Name);
+            return true;
         }
 
-        for (int i = 0; i < this.Patterns.Length; ++i)
+        string nameInInterface = ExplicitImplementation.NameInInterface(method);
+        return nameInInterface != null && MatchesAnyPattern(declaringType + "." + nameInInterface);
+    }
+
+    private bool MatchesAnyPattern(string candidate)
+    {
+        for (int i = 0; i < Patterns.Length; ++i)
         {
-            bool matched = Matches(patt, i);
-            if (matched)
+            if (Matches(candidate, i))
             {
                 return true;
             }

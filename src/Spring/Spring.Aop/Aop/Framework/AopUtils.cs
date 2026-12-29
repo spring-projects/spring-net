@@ -275,7 +275,7 @@ public sealed class AopUtils
 
         // It may apply to the class
         // Check whether it can apply on any method
-        // Checks public methods, including inherited methods
+        // Checks public methods, including inherited methods, and explicit interface implementations
         MethodInfo[] methods = targetType.GetMethods();
         for (int i = 0; i < methods.Length; ++i)
         {
@@ -291,6 +291,22 @@ public sealed class AopUtils
             if (pointcut.MethodMatcher.Matches(m, targetType))
             {
                 return true;
+            }
+        }
+
+        // Explicit implementations aren't public, and a proxy has them through their interfaces. Those of a proxy
+        // are left out, so that no proxy gets a second one for methods that didn't count before.
+        if (!IsAopProxyType(targetType))
+        {
+            List<Type> proxied = null;
+            foreach ((Type implemented, MethodInfo method) in ExplicitImplementation.Of(targetType))
+            {
+                proxied ??= ProxiableInterfaces.Of(proxyInterfaces ?? targetType.GetInterfaces());
+                if (proxied.Contains(implemented)
+                    && pointcut.MethodMatcher.Matches(method, targetType))
+                {
+                    return true;
+                }
             }
         }
 

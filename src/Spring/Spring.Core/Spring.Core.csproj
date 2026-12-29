@@ -64,6 +64,7 @@
 
   <ItemGroup>
     <Compile Include="..\Obsoletions.cs" Link="Obsoletions.cs" />
+    <Compile Include="..\ProxiableInterfaces.cs" Link="ProxiableInterfaces.cs" />
   </ItemGroup>
 
 </Project>

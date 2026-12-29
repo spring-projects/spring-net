@@ -89,6 +89,13 @@ public class AttributeMethodMatcher : StaticMethodMatcher, ISerializable
         }
         else
         {
+            // The name of an explicit implementation doesn't lead to the method of its interface.
+            if (ExplicitImplementation.Is(method)
+                && ExplicitImplementation.InterfaceMethodsOf(method).Any(m => m.IsDefined(attributeType, true)))
+            {
+                return true;
+            }
+
             Type[] parameterTypes = ReflectionUtils.GetParameterTypes(method);
 
             // Also check whether the attribute is defined on a method implemented from an interface.

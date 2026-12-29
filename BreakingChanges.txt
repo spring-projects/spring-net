@@ -449,6 +449,33 @@ Changes (3.1 to 4.0)
    - On .NET Framework, a generic method, or a method of a generic type, is an exception: a proxy that derives from the
      class still runs it without advice, and a proxy of an interface throws a MissingMethodException at the call.
 
+47. Selecting by name now finds a method that implements an interface explicitly, such as int IShelf.Count(), by its
+   name in the interface. Until now it was compared as "Namespace.IShelf.Count" only, so MappedName="Count" ran no
+   advice and began no transaction. This is so for NameMatchMethodPointcut and its advisor, <tx:attributes>,
+   NameMatchTransactionAttributeSource, TransactionProxyFactoryObject and MethodMapTransactionAttributeSource.
+   Attribute pointcuts now find an attribute on the method of an interface that is implemented explicitly:
+   AttributeMatchingPointcut for method attributes, and AttributeMatchMethodPointcut with CheckInterfaces also for a
+   generic interface.
+   - Advice, transactions, caching, validation and checks that were skipped now run. Look at the explicit
+     implementations that your patterns and attributes match, also those such as IEnumerable.GetEnumerator or
+     IDisposable.Dispose.
+   - A regular expression pointcut sees an explicit implementation as "Namespace.Class.Count", too, and a match of
+     either name is enough. So a pattern can match more, also one with a negative lookahead.
+   - Of the transaction patterns that match such a method, the exact name in the interface wins over a wildcard of
+     the full name, and the longest wildcard wins over both names. With "*" and a read-only "Get*", an explicit
+     IStore.GetAll now runs in a read-only transaction; it had the settings of "*".
+   - In MethodMapTransactionAttributeSource the exact name of a public method now wins over a wildcard, too. Until
+     now the longer name was kept when it was added first, and an ArgumentException was thrown when it was added last
+     or both had the same length.
+   - Auto proxying now makes a proxy for a class whose only matching methods are explicit. The proxy implements the
+     interfaces, so take the object by its interface: injecting it by its class fails. This includes a [Repository]
+     class whose only method of an interface is an explicit Dispose.
+   - With ProxyTargetType, creating such an object fails with an AopConfigException if its class is sealed or
+     internal. Turn ProxyTargetType off, or narrow the pointcut.
+   - An explicit method that returns by reference, or has a ref struct parameter or result, now throws a
+     NotSupportedException when a pointcut matches its name in the interface (see 45). The call worked without advice.
+   - A pointcut of your own can now be asked about explicit methods when an auto proxy creator looks for a match.
+
 Changes (3.0.x to 3.1)
 ========================
 

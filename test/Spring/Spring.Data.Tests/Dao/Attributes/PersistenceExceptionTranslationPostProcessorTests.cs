@@ -21,6 +21,7 @@ using Spring.Context.Support;
 using Spring.Dao.Support;
 using Spring.Objects;
 using Spring.Objects.Factory.Support;
+using Spring.Stereotype;
 
 namespace Spring.Dao.Attributes;
 
@@ -76,6 +77,30 @@ public class PersistenceExceptionTranslationPostProcessorTests
         Assert.That(AopUtils.IsAopProxy(shouldBeProxied), Is.True);
 
         CheckWillTranslateExceptions(shouldBeProxied);
+    }
+
+    [Test]
+    public void ProxiesARepositoryWhoseMethodsAreAllExplicit()
+    {
+        GenericApplicationContext gac = new GenericApplicationContext();
+        gac.RegisterObjectDefinition("translator", new RootObjectDefinition(typeof(PersistenceExceptionTranslationPostProcessor)));
+        gac.RegisterObjectDefinition("proxied", new RootObjectDefinition(typeof(ExplicitRepository)));
+        gac.RegisterObjectDefinition("chainedTranslator",
+            new RootObjectDefinition(typeof(ChainedPersistenceExceptionTranslator)));
+        gac.Refresh();
+
+        IRepositoryInterface repository = (IRepositoryInterface) gac.GetObject("proxied");
+        Assert.That(AopUtils.IsAopProxy(repository), Is.True);
+
+        CheckWillTranslateExceptions(repository);
+    }
+
+    [Repository]
+    public class ExplicitRepository : IRepositoryInterface
+    {
+        void IRepositoryInterface.Throws()
+        {
+        }
     }
 
     private void CheckWillTranslateExceptions(object o)
