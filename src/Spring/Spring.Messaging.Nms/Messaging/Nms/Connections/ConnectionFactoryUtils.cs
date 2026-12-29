@@ -165,10 +165,8 @@ public abstract class ConnectionFactoryUtils
     public static ISession GetTransactionalSession(IConnectionFactory cf, IConnection existingCon,
         bool synchedLocalTransactionAllowed)
     {
-        return
-            DoGetTransactionalSession(cf,
-                new AnonymousClassResourceFactory(existingCon, cf,
-                    synchedLocalTransactionAllowed), true, true).GetAsyncResult();
+        return DoGetTransactionalSessionSync(cf,
+            new AnonymousClassResourceFactory(existingCon, cf, synchedLocalTransactionAllowed), true);
     }
 
     /// <summary>
@@ -181,12 +179,111 @@ public abstract class ConnectionFactoryUtils
     /// <param name="startConnection">whether the underlying Connection approach should be
     /// started in order to allow for receiving messages. Note that a reused Connection
     /// may already have been started before, even if this flag is <code>false</code>.</param>
-    /// <param name="sync">whether to start the connection with its synchronous method</param>
+    /// <param name="sync">whether to do everything before this method returns, with the synchronous methods of NMS.
+    /// Without it, the session is bound to the transaction in an asynchronous method: on .NET Framework, that binding ends
+    /// with the method, and anywhere after an <c>await</c> it can belong to another thread.</param>
     /// <returns>
     /// the transactional Session, or <code>null</code> if none found
     /// </returns>
     /// <throws>NMSException in case of NMS failure </throws>
-    public static async Task<ISession> DoGetTransactionalSession(Object resourceKey, ResourceFactory resourceFactory, bool startConnection, bool sync = false)
+    public static Task<ISession> DoGetTransactionalSession(Object resourceKey, ResourceFactory resourceFactory, bool startConnection, bool sync = false)
+    {
+        if (!sync)
+        {
+            return DoGetTransactionalSessionAsync(resourceKey, resourceFactory, startConnection);
+        }
+
+        try
+        {
+            return Task.FromResult(DoGetTransactionalSessionSync(resourceKey, resourceFactory, startConnection));
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<ISession>(ex);
+        }
+    }
+
+    /// <summary>
+    /// Obtain a NMS Session that is synchronized with the current transaction, if any, for a synchronous caller.
+    /// </summary>
+    /// <remarks>
+    /// This must not become an async method, or call one that binds the session: what an async method binds to the
+    /// transaction is gone for its caller on .NET Framework, and can end up on another thread everywhere.
+    /// </remarks>
+    /// <param name="resourceKey">the TransactionSynchronizationManager key to bind to
+    /// (usually the ConnectionFactory)</param>
+    /// <param name="resourceFactory">the ResourceFactory to use for extracting or creating
+    /// NMS resources</param>
+    /// <param name="startConnection">whether to start the underlying Connection, in order to receive messages</param>
+    /// <returns>the transactional Session, or <code>null</code> if none found</returns>
+    internal static ISession DoGetTransactionalSessionSync(object resourceKey, ResourceFactory resourceFactory, bool startConnection)
+    {
+        AssertUtils.ArgumentNotNull(resourceKey, "Resource key must not be null");
+        AssertUtils.ArgumentNotNull(resourceFactory, "ResourceFactory must not be null");
+
+        NmsResourceHolder resourceHolder =
+            (NmsResourceHolder) TransactionSynchronizationManager.GetResource(resourceKey);
+        if (resourceHolder != null)
+        {
+            ISession rhSession = resourceFactory.GetSession(resourceHolder);
+            if (rhSession != null)
+            {
+                if (startConnection)
+                {
+                    resourceFactory.GetConnection(resourceHolder)?.Start();
+                }
+
+                return rhSession;
+            }
+        }
+
+        if (!TransactionSynchronizationManager.SynchronizationActive)
+        {
+            return null;
+        }
+
+        NmsResourceHolder resourceHolderToUse = resourceHolder ?? new NmsResourceHolder();
+        IConnection con = resourceFactory.GetConnection(resourceHolderToUse);
+        ISession session = null;
+        try
+        {
+            if (con == null)
+            {
+                con = resourceFactory.CreateConnection();
+                resourceHolderToUse.AddConnection(con);
+            }
+
+            session = resourceFactory.CreateSession(con);
+            resourceHolderToUse.AddSession(session, con);
+            if (startConnection)
+            {
+                con.Start();
+            }
+        }
+        catch
+        {
+            NmsUtils.CloseSession(session);
+            NmsUtils.CloseConnection(con);
+            throw;
+        }
+
+        if (resourceHolderToUse != resourceHolder)
+        {
+            BindToTransaction(resourceKey, resourceFactory, resourceHolderToUse);
+        }
+
+        return session;
+    }
+
+    private static void BindToTransaction(object resourceKey, ResourceFactory resourceFactory, NmsResourceHolder resourceHolder)
+    {
+        TransactionSynchronizationManager.RegisterSynchronization(
+            new NmsResourceSynchronization(resourceHolder, resourceKey, resourceFactory.SynchedLocalTransactionAllowed));
+        resourceHolder.SynchronizedWithTransaction = true;
+        TransactionSynchronizationManager.BindResource(resourceKey, resourceHolder);
+    }
+
+    private static async Task<ISession> DoGetTransactionalSessionAsync(object resourceKey, ResourceFactory resourceFactory, bool startConnection)
     {
         AssertUtils.ArgumentNotNull(resourceKey, "Resource key must not be null");
         AssertUtils.ArgumentNotNull(resourceKey, "ResourceFactory must not be null");
@@ -203,8 +300,7 @@ public abstract class ConnectionFactoryUtils
                     IConnection conn = resourceFactory.GetConnection(resourceHolder);
                     if (conn != null)
                     {
-                        if (sync) conn.Start();
-                        else await conn.StartAsync().Awaiter();
+                        await conn.StartAsync().Awaiter();
                     }
                 }
 
@@ -238,8 +334,7 @@ public abstract class ConnectionFactoryUtils
             resourceHolderToUse.AddSession(session, con);
             if (startConnection)
             {
-                if (sync) con.Start();
-                else await con.StartAsync().Awaiter();
+                await con.StartAsync().Awaiter();
             }
         }
         catch (NMSException)
@@ -248,8 +343,7 @@ public abstract class ConnectionFactoryUtils
             {
                 try
                 {
-                    if (sync) session.Close();
-                    else await session.CloseAsync().Awaiter();
+                    await session.CloseAsync().Awaiter();
                 }
                 catch (Exception)
                 {
@@ -261,8 +355,7 @@ public abstract class ConnectionFactoryUtils
             {
                 try
                 {
-                    if (sync) con.Close();
-                    else await con.CloseAsync().Awaiter();
+                    await con.CloseAsync().Awaiter();
                 }
                 catch (Exception)
                 {
@@ -275,11 +368,7 @@ public abstract class ConnectionFactoryUtils
 
         if (resourceHolderToUse != resourceHolder)
         {
-            TransactionSynchronizationManager.RegisterSynchronization(
-                new NmsResourceSynchronization(resourceHolderToUse, resourceKey,
-                    resourceFactory.SynchedLocalTransactionAllowed));
-            resourceHolderToUse.SynchronizedWithTransaction = true;
-            TransactionSynchronizationManager.BindResource(resourceKey, resourceHolderToUse);
+            BindToTransaction(resourceKey, resourceFactory, resourceHolderToUse);
         }
 
         return session;

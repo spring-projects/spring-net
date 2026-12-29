@@ -165,7 +165,112 @@ public class MessageTemplateTests
         A.CallTo(() => mockConnection.Close()).MustHaveHappenedOnceExactly();
     }
 
-    [Ignore("TODO Fix / Investigate")]
+    // The other resource of the transaction, such as a database, decides about the messages.
+    [Test]
+    public void TheSessionBelongsToTheSynchronizedTransaction([Values] bool commit)
+    {
+        A.CallTo(() => mockConnection.CreateSession(AcknowledgementMode.Transactional)).Returns(mockSession).Once();
+        NmsTemplate template = CreateTemplate();
+        template.ConnectionFactory = mockConnectionFactory;
+        template.SessionTransacted = true;
+
+        TransactionSynchronizationManager.InitSynchronization();
+        try
+        {
+            template.ConvertAndSend("testDestination", "1");
+            template.ConvertAndSend("testDestination", "2");
+
+            Assert.That(ConnectionFactoryUtils.IsSessionTransactional(mockSession, mockConnectionFactory), Is.True);
+            Assert.That(ConnectionFactoryUtils.GetTransactionalSession(mockConnectionFactory, null, true), Is.SameAs(mockSession));
+            A.CallTo(() => mockSession.Commit()).MustNotHaveHappened();
+            A.CallTo(() => mockSession.Close()).MustNotHaveHappened();
+
+            Complete(commit);
+        }
+        finally
+        {
+            TransactionSynchronizationManager.ClearSynchronization();
+        }
+
+        Assert.That(TransactionSynchronizationManager.ResourceDictionary, Is.Empty);
+        A.CallTo(() => mockSession.Commit()).MustHaveHappened(commit ? 1 : 0, Times.Exactly);
+        A.CallTo(() => mockSession.Close()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => mockConnection.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ASynchronousCallBindsTheSessionForItsCaller()
+    {
+        ConnectionFactoryUtils.ResourceFactory resources = A.Fake<ConnectionFactoryUtils.ResourceFactory>();
+        A.CallTo(() => resources.GetConnection(A<NmsResourceHolder>._)).Returns(null);
+        A.CallTo(() => resources.GetSession(A<NmsResourceHolder>._)).Returns(null);
+        A.CallTo(() => resources.CreateConnection()).Returns(mockConnection);
+        A.CallTo(() => resources.CreateSession(mockConnection)).Returns(mockSession);
+        // As with a real connection, the rest of an asynchronous method runs on another thread.
+        A.CallTo(() => resources.CreateConnectionAsync()).ReturnsLazily(() => Task.Run(() => mockConnection));
+        A.CallTo(() => resources.CreateSessionAsync(mockConnection)).ReturnsLazily(() => Task.Run(() => mockSession));
+        object key = new object();
+
+        TransactionSynchronizationManager.InitSynchronization();
+        try
+        {
+            ISession session = ConnectionFactoryUtils.DoGetTransactionalSession(key, resources, true, true).GetAwaiter().GetResult();
+
+            Assert.That(session, Is.SameAs(mockSession));
+            Assert.That(TransactionSynchronizationManager.HasResource(key), Is.True);
+            A.CallTo(() => mockConnection.Start()).MustHaveHappenedOnceExactly();
+            Complete(true);
+        }
+        finally
+        {
+            TransactionSynchronizationManager.ClearSynchronization();
+        }
+
+        A.CallTo(() => mockSession.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    // Whatever the provider throws.
+    [TestCase(typeof(NMSException))]
+    [TestCase(typeof(TimeoutException))]
+    public void NothingStaysOpenWhenTheSessionCannotBeCreated(Type exception)
+    {
+        A.CallTo(() => mockConnection.CreateSession(AcknowledgementMode.Transactional))
+            .Throws((Exception) Activator.CreateInstance(exception, "No session"));
+        NmsTemplate template = CreateTemplate();
+        template.ConnectionFactory = mockConnectionFactory;
+        template.SessionTransacted = true;
+
+        TransactionSynchronizationManager.InitSynchronization();
+        try
+        {
+            Assert.That(() => template.ConvertAndSend("testDestination", "1"), Throws.TypeOf(exception));
+            Assert.That(TransactionSynchronizationManager.Synchronizations, Is.Empty);
+        }
+        finally
+        {
+            TransactionSynchronizationManager.ClearSynchronization();
+        }
+
+        A.CallTo(() => mockConnection.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    private static void Complete(bool commit)
+    {
+        ITransactionSynchronization synchronization = (ITransactionSynchronization) TransactionSynchronizationManager.Synchronizations[0];
+        if (commit)
+        {
+            synchronization.BeforeCommit(false);
+        }
+
+        synchronization.BeforeCompletion();
+        if (commit)
+        {
+            synchronization.AfterCommit();
+        }
+
+        synchronization.AfterCompletion(commit ? TransactionSynchronizationStatus.Committed : TransactionSynchronizationStatus.Rolledback);
+    }
+
     [Test]
     public void SessionCallbackWithinSynchronizedTransaction()
     {

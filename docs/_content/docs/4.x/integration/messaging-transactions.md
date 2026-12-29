@@ -37,13 +37,6 @@ public void Place(string order)
 
 If the transaction rolls back, the message is dropped. This works with `NmsTemplate` only. Don't use `NmsTemplateAsync` in such a transaction: it sends at once, or fails with an `InvalidOperationException`.
 
-:::danger[On .NET Framework]
-There, the message is sent at once, even if the transaction rolls back later.
-
-- In a program that isn't a web application, this line at the start corrects it: `Spring.Threading.LogicalThreadContext.SetStorage(new Spring.Threading.ThreadStaticStorage());`
-- In a web application, don't change the storage, because `Spring.Web` sets its own. Send the message after the method with `[Transaction]` has returned.
-:::
-
 :::caution[Not a distributed transaction]
 The database commits first. If the broker can't take the message after that, it is lost: your method still returns without an exception, and only the [log](../container/logging.md) has an error. When this must not happen, store the message in a table in the same transaction, and let a [job](scheduling.md) send it.
 :::

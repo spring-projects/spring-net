@@ -486,6 +486,14 @@ Changes (3.1 to 4.0)
 49. SingletonNames of an object factory gives the names as they are registered. A factory without singletons gave one
    empty name, and gives none now. A name with a comma came back as two names, and stays whole now.
 
+50. On .NET Framework, NmsTemplate with SessionTransacted = true no longer sends before the commit in a transaction
+   that has nothing bound yet, such as one of TxScopeTransactionManager with TransactionSynchronization = Always. The
+   message left at once, also if the transaction rolled back later. With AdoPlatformTransactionManager, it already
+   waited. ConnectionFactoryUtils.GetTransactionalSession is corrected in the same way.
+   - If you wait for a reply inside such a transaction, send the request outside it.
+   - A message that NmsTemplate receives in such a transaction goes back to the queue when the transaction rolls
+     back. It was gone.
+
 Changes (3.0.x to 3.1)
 ========================
 
