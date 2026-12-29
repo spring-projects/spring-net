@@ -15,7 +15,7 @@ Use a name [from this table](../data/providers.md#names). It means the same on b
 
 `LogicalThreadContext` keeps values such as the current transaction. On .NET Framework it uses `CallContext`, on modern .NET a thread-static field.
 
-- One thing differs: a message that you send inside a transaction waits for the commit on modern .NET. On .NET Framework, it [leaves at once](../integration/messaging-transactions.md), unless you change the storage.
+- One thing differs: a value that an `async` method sets is gone when that method returns on .NET Framework. On modern .NET, it stays on the thread.
 - Neither follows an `await`. [Keep a value for the thread](../reference/utilities.md#keep-a-value-for-the-thread) has a switch for your own values.
 
 ## Distributed transactions

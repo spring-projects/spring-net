@@ -153,6 +153,28 @@ namespace Shop.Tests
 #endif
         }
 
+        // "Ambient state" in what-differs.md
+        [Test]
+        public void WhatBecomesOfAValueThatAnAsyncMethodSets()
+        {
+            const string name = "shop.async";
+            SetInAsyncMethod(name).GetAwaiter().GetResult();
+            object value = Spring.Threading.LogicalThreadContext.GetData(name);
+            Spring.Threading.LogicalThreadContext.FreeNamedDataSlot(name);
+
+#if NETFRAMEWORK
+            Assert.That(value, Is.Null);
+#else
+            Assert.That(value, Is.EqualTo("Ada"));
+#endif
+        }
+
+        private static async Task SetInAsyncMethod(string name)
+        {
+            Spring.Threading.LogicalThreadContext.SetData(name, "Ada");
+            await Task.CompletedTask;
+        }
+
         [Test]
         public void TransactionOnAnAsyncMethodIsRefused()
         {

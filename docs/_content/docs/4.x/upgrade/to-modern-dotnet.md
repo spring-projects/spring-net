@@ -28,7 +28,7 @@ Microsoft's [porting guide](https://learn.microsoft.com/dotnet/core/porting/) co
 | `[Configuration]` classes and scanning | Same |
 | Expressions, validation, aspects | Same |
 | `AdoTemplate`, `[Transaction]`, NHibernate 5 | Same; some [provider names](what-differs.md#database-providers) change |
-| NMS and Quartz3 | Same, but a message in a transaction [waits for the commit](what-differs.md#ambient-state) |
+| NMS and Quartz3 | Same |
 
 ## What does not come along
 

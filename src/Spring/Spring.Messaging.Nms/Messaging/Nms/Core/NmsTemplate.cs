@@ -151,8 +151,8 @@ public class NmsTemplate : NmsDestinationAccessor, INmsOperations
         try
         {
             ISession sessionToUse =
-                ConnectionFactoryUtils.DoGetTransactionalSession(ConnectionFactory, transactionalResourceFactory,
-                    startConnection, true).GetAsyncResult();
+                ConnectionFactoryUtils.DoGetTransactionalSessionSync(ConnectionFactory, transactionalResourceFactory,
+                    startConnection);
             if (sessionToUse == null)
             {
                 conToClose = CreateConnection();
