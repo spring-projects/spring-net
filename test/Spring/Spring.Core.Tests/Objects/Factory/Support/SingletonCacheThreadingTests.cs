@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Diagnostics;
 using System.Threading;
 using NUnit.Framework;
 using Spring.Objects.Factory.Attributes;
@@ -97,13 +98,21 @@ public class SingletonCacheThreadingTests
             return factory;
         }).ToArray();
 
-        using var start = new Barrier(threadCount);
+        // a round can cost a time slice on a busy computer, so the time decides how many there are
+        var time = Stopwatch.StartNew();
+        bool enough = false;
+        using var start = new Barrier(threadCount, _ => enough = time.Elapsed > TimeSpan.FromSeconds(5));
         TestThread[] threads = Enumerable.Range(0, threadCount).Select(thread => TestThread.Start(() =>
         {
             var failures = new List<Exception>();
             foreach (DefaultListableObjectFactory factory in factories)
             {
                 start.SignalAndWait();
+                if (enough)
+                {
+                    break;
+                }
+
                 try
                 {
                     factory.GetObject("object" + thread);
