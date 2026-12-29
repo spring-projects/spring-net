@@ -157,7 +157,7 @@ These are two classes for a reason: the second gets the finished `ISessionFactor
 
 ::::
 
-- **Give the transaction manager the `DbProvider`.** It is optional, but without it, `AdoTemplate` is not in the same transaction.
+- `AdoTemplate` is in the transaction if it uses the same `DbProvider` object as the transaction manager. If you leave the property out, the manager takes the one of `LocalSessionFactoryObject`. If that has none either, a warning in the log says that `AdoTemplate` stays outside.
 - `ExposeTransactionAwareSessionFactory` makes `GetCurrentSession()` return the session of the transaction.
 - The mapping file and the XML files are in the folder `Data` of the project. [Have the build copy them](../start/quick-start.md).
 - `dialect` and `connection.driver_class` depend on your database. For SQL Server with the current driver, the class is `NHibernate.Driver.MicrosoftDataSqlClientDriver`.

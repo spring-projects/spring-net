@@ -61,6 +61,9 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
 
     private bool autodetectDbProvider = true;
 
+    // Whether AfterPropertiesSet found the DbProvider, so that AutodetectDbProvider can drop it again.
+    private bool dbProviderDetected;
+
     private Object entityInterceptor;
 
     private IAdoExceptionTranslator adoExceptionTranslator;
@@ -96,10 +99,18 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
     /// Gets or sets the db provider.
     /// </summary>
     /// <value>The db provider.</value>
+    /// <remarks>
+    /// An AdoTemplate takes part in the transactions of this manager if it uses the same object. If none is set, it is
+    /// the one that <see cref="LocalSessionFactoryObject"/> was given, unless <see cref="AutodetectDbProvider"/> is false.
+    /// </remarks>
     public IDbProvider DbProvider
     {
         get { return dbProvider; }
-        set { dbProvider = value; }
+        set
+        {
+            dbProvider = value;
+            dbProviderDetected = false;
+        }
     }
 
     /// <summary>
@@ -242,10 +253,21 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
     /// 	<p>Can be turned off to deliberately ignore an available IDbProvider,
     /// to not expose Hibernate transactions as ADO.NET transactions for that IDbProvider.
     /// </p>
+    /// <p>
+    /// Setting it to false also drops a provider that was detected before, as the constructor with a
+    /// SessionFactory does. A provider that was set stays.
+    /// </p>
     /// </remarks>
     public bool AutodetectDbProvider
     {
-        set { autodetectDbProvider = value; }
+        set
+        {
+            autodetectDbProvider = value;
+            if (!value && dbProviderDetected)
+            {
+                DbProvider = null;
+            }
+        }
     }
 
     /// <summary>
@@ -348,10 +370,10 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
         if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider))
         {
             throw new IllegalTransactionStateException(
-                "Pre-bound ADO.NET Connection found - HibernateTransactionManager does not support " +
-                "running within AdoTransactionManager if told to manage the DbProvider itself. " +
-                "It is recommended to use a single HibernateTransactionManager for all transactions " +
-                "on a single DbProvider, no matter whether Hibernate or ADO.NET access.");
+                "Pre-bound ADO.NET Connection found - HibernateTxScopeTransactionManager cannot run within a transaction of " +
+                "AdoPlatformTransactionManager, or of the manager of another SessionFactory, on the same DbProvider. " +
+                "Use one HibernateTxScopeTransactionManager for all transactions on a DbProvider. To keep the connection of " +
+                "this manager to itself, set its AutodetectDbProvider to false and no DbProvider.");
         }
 
         try
@@ -420,6 +442,9 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
             {
                 //investigate passing null for tx.
                 ConnectionHolder conHolder = new ConnectionHolder(con, adoTx);
+                // An AdoPlatformTransactionManager inside joins the transaction. It would take over the holder
+                // otherwise, and commit the transaction of the session.
+                conHolder.TransactionActive = true;
                 if (timeout != DefaultTransactionDefinition.TIMEOUT_DEFAULT)
                 {
                     conHolder.TimeoutInSeconds = timeout;
@@ -557,7 +582,8 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
         SessionHolder sessionHolder =
             (SessionHolder) TransactionSynchronizationManager.UnbindResource(SessionFactory);
         ConnectionHolder connectionHolder = null;
-        if (DbProvider != null)
+        // A NotSupported transaction of AdoPlatformTransactionManager around this one has suspended it already.
+        if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider))
         {
             connectionHolder = (ConnectionHolder) TransactionSynchronizationManager.UnbindResource(DbProvider);
         }
@@ -596,7 +622,7 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
         }
 
         TransactionSynchronizationManager.BindResource(SessionFactory, resourcesHolder.SessionHolder);
-        if (DbProvider != null)
+        if (DbProvider != null && resourcesHolder.ConnectionHolder != null)
         {
             TransactionSynchronizationManager.BindResource(DbProvider, resourcesHolder.ConnectionHolder);
         }
@@ -1092,19 +1118,22 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
         // Try to derive a DbProvider given the SessionFactory.
         if (this.autodetectDbProvider && DbProvider == null)
         {
-            IDbProvider sfDbProvider = SessionFactoryUtils.GetDbProvider(SessionFactory);
+            // Transactions are bound to the provider object, so only the one of the SessionFactory is of use.
+            IDbProvider sfDbProvider = SessionFactoryUtils.GetConfiguredDbProvider(SessionFactory);
             if (sfDbProvider != null)
             {
-                // Use the SessionFactory's DataSource for exposing transactions to ADO.NET code.
-                log.LogInformation("Derived DbProvider [{ProductName}" +
-                                   "] of Hibernate SessionFactory for HibernateTransactionManager",
-                                   sfDbProvider.DbMetadata.ProductName);
+                // Its metadata is not logged: a provider that delegates may not have any yet.
+                log.LogInformation("Using the DbProvider of the Hibernate SessionFactory for HibernateTxScopeTransactionManager");
 
                 DbProvider = sfDbProvider;
+                dbProviderDetected = true;
             }
             else
             {
-                log.LogInformation("Could not auto detect DbProvider from SessionFactory configuration");
+                log.LogWarning("The Hibernate SessionFactory has no DbProvider that HibernateTxScopeTransactionManager can use, " +
+                               "so AdoTemplate does not take part in its transactions. Set the DbProvider property of the " +
+                               "transaction manager to the DbProvider of the AdoTemplate, or AutodetectDbProvider to false " +
+                               "if no AdoTemplate is used with it");
             }
         }
     }

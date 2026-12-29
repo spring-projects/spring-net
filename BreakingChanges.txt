@@ -179,8 +179,8 @@ Changes (3.1 to 4.0)
    Consequences for them:
    - HibernateTemplate translates a database error by its code, for example into a
      DataIntegrityViolationException, where it threw a HibernateSystemException.
-   - HibernateTransactionManager and HibernateTxScopeTransactionManager derive their DbProvider from the
-     session factory. Set AutodetectDbProvider to false to keep them from it.
+   - HibernateTransactionManager and HibernateTxScopeTransactionManager don't use this lookup for their DbProvider:
+     see 42.
    If several definitions describe the driver, GetDbProvider returns the first one for its exact version, and
    otherwise the last one that names no version. So a definition without a version in the application's own
    dbProviders.xml now comes before such a built-in one.
@@ -391,6 +391,25 @@ Changes (3.1 to 4.0)
      its interface, because an interface proxy is not of its class.
    - An attribute on an interface that a proxy can't implement, because it is not visible to it, stays ignored, and the
      log now warns about it.
+
+42. HibernateTransactionManager and HibernateTxScopeTransactionManager use the DbProvider that LocalSessionFactoryObject
+   was given, when their own DbProvider is not set, so an AdoTemplate with that object takes part in their transactions.
+   Before, they looked up a new provider by the database driver, which matched nothing: AdoTemplate ran outside the
+   transaction, and its rows stayed after a rollback.
+   - AdoTemplate now runs on the connection of the session, and is committed or rolled back with it.
+   - When the session factory has no such provider, or takes its connections from somewhere else, the managers expose
+     none and log a warning.
+   - AutodetectDbProvider = false keeps the connection of the session to the manager. Setting it also drops a provider
+     that the constructor had detected.
+   - An AdoPlatformTransactionManager transaction on that provider, inside one of these managers, now joins it. Before,
+     it ran on a connection of its own or, with a DbProvider set by hand, committed the transaction of the session. So
+     Never throws an IllegalTransactionStateException, Nested throws a NestedTransactionNotSupportedException, and a
+     transaction that writes inside a read-only one throws an IllegalTransactionStateException when the outer manager
+     uses transaction synchronization.
+   - A transaction of these managers inside an AdoPlatformTransactionManager transaction on the same provider, or inside
+     one of the manager of another session factory with it, throws an IllegalTransactionStateException. Without a
+     DbProvider set by hand, it ran on a connection of its own. Use one manager for the provider, or set
+     AutodetectDbProvider to false.
 
 Changes (3.0.x to 3.1)
 ========================

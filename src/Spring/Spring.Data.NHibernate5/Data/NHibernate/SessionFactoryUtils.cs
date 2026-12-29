@@ -652,7 +652,13 @@ public abstract class SessionFactoryUtils
     /// name string of the hibernate Driver.ConnectionType to those in
     /// the DbProviderFactory definitions.  A definition for the exact version of the driver comes
     /// first.  Among those that name no version the last one is used, so one that the application
-    /// added comes before a built-in one.  No connections are created in performing this comparison.</remarks>
+    /// added comes before a built-in one.  No connections are created in performing this comparison.
+    /// <para>
+    /// The result describes the database and its error codes, and Spring.NET uses it only to translate exceptions.
+    /// It comes from the definitions of <see cref="DbProviderFactory"/>, so it is not the provider that a
+    /// <see cref="LocalSessionFactoryObject"/> was given.  Don't set it as the DbProvider of a transaction manager:
+    /// transactions are bound to the provider object, and this one normally has no connection string.
+    /// </para></remarks>
     /// <param name="sessionFactory">The session factory.</param>
     /// <returns>The corresponding IDbProvider, null if no mapping was found.</returns>
     /// <exception cref="InvalidOperationException">If DbProviderFactory's ApplicaitonContext is not
@@ -717,6 +723,19 @@ public abstract class SessionFactoryUtils
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Gets the provider that a <see cref="LocalSessionFactoryObject"/> was given, and that the sessions of the
+    /// session factory take their connections from.
+    /// </summary>
+    /// <param name="sessionFactory">The session factory.</param>
+    /// <returns>The same object, or null if the connections come from somewhere else.</returns>
+    internal static IDbProvider GetConfiguredDbProvider(ISessionFactory sessionFactory)
+    {
+        LocalSessionFactoryObject.DbProviderWrapper connectionProvider =
+            (sessionFactory as ISessionFactoryImplementor)?.ConnectionProvider as LocalSessionFactoryObject.DbProviderWrapper;
+        return connectionProvider?.DbProvider;
     }
 
     /// <summary>
