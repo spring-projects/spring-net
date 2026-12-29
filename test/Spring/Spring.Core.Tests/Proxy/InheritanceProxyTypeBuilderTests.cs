@@ -309,6 +309,117 @@ public sealed class InheritanceProxyTypeBuilderTests : AbstractProxyTypeBuilderT
         Assert.That(attrs.Length, Is.EqualTo(0), "Should not have attribute applied to the method's return value.");
     }
 
+    public interface ITill<T>
+    {
+        T Name { get; set; }
+        event EventHandler Closed;
+        int Count();
+        string Tag<TItem>(TItem item);
+        int Add(in int extra);
+        ref readonly int Front(in int offset);
+        void Close();
+    }
+
+    public class Till : ITill<string>
+    {
+        private int _front = 40;
+        private EventHandler _closed;
+
+        public Till()
+        {
+            ITill<string> self = this;
+            self.Name = "till";
+            Opened = self.Count() + self.Tag(1).Length + self.Add(1) + self.Front(0);
+        }
+
+        public int Opened { get; }
+
+        public virtual int Count() => 1;
+
+        string ITill<string>.Name { get; set; }
+
+        event EventHandler ITill<string>.Closed
+        {
+            add => _closed += value;
+            remove => _closed -= value;
+        }
+
+        int ITill<string>.Count() => 7;
+        string ITill<string>.Tag<TItem>(TItem item) => $"{typeof(TItem).Name} {item}";
+        int ITill<string>.Add(in int extra) => 7 + extra;
+
+        ref readonly int ITill<string>.Front(in int offset)
+        {
+            _front += offset;
+            return ref _front;
+        }
+
+        void ITill<string>.Close() => _closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public class Branch : Till;
+
+    public class Crate<T> : ITill<T>
+    {
+        private int _front = 40;
+        private EventHandler _closed;
+
+        public Crate()
+        {
+            ITill<T> self = this;
+            Opened = self.Count() + self.Tag(1).Length + self.Add(1) + self.Front(0);
+        }
+
+        public int Opened { get; }
+
+        public virtual int Count() => 1;
+
+        T ITill<T>.Name { get; set; }
+
+        event EventHandler ITill<T>.Closed
+        {
+            add => _closed += value;
+            remove => _closed -= value;
+        }
+
+        int ITill<T>.Count() => 7;
+        string ITill<T>.Tag<TItem>(TItem item) => $"{typeof(TItem).Name} {item}";
+        int ITill<T>.Add(in int extra) => 7 + extra;
+
+        ref readonly int ITill<T>.Front(in int offset)
+        {
+            _front += offset;
+            return ref _front;
+        }
+
+        void ITill<T>.Close() => _closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    [Test]
+    public void CallsExplicitImplementationsOfTheClass([Values(typeof(Till), typeof(Branch), typeof(Crate<string>))] Type targetType)
+    {
+        Type proxyType = new InheritanceProxyTypeBuilder { TargetType = targetType }.BuildProxyType();
+        object proxy = Activator.CreateInstance(proxyType);
+        ITill<string> till = (ITill<string>) proxy;
+        int closed = 0;
+
+        // the constructor of the class has called them too
+        Assert.That(proxyType.GetProperty("Opened")!.GetValue(proxy), Is.EqualTo(62));
+        till.Name = "corner";
+        Assert.That(till.Name, Is.EqualTo("corner"));
+        Assert.That(till.Count(), Is.EqualTo(7));
+        Assert.That(proxyType.GetMethod("Count")!.Invoke(proxy, null), Is.EqualTo(1));
+        Assert.That(till.Tag(5), Is.EqualTo("Int32 5"));
+        Assert.That(till.Tag("five"), Is.EqualTo("String five"));
+        Assert.That(till.Add(3), Is.EqualTo(10));
+        ref readonly int front = ref till.Front(1);
+        till.Front(1);
+        Assert.That(front, Is.EqualTo(42));
+        till.Closed += (_, _) => closed++;
+        till.Close();
+        Assert.That(closed, Is.EqualTo(1));
+    }
+
     protected override IProxyTypeBuilder GetProxyBuilder()
     {
         return new InheritanceProxyTypeBuilder();
