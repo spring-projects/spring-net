@@ -360,9 +360,18 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
 
         Label jmpMethodReturn = il.DefineLabel();
 
+        // A type parameter can stand for a value type, so its value is boxed to compare references and the proxy is
+        // unboxed to take its place. For a reference type, both leave the reference as it is.
+        bool isTypeParameter = returnValue.LocalType.IsGenericParameter;
+
         // check if target method returned 'this', reference to target
         PushTarget(il);
         il.Emit(OpCodes.Ldloc, returnValue);
+        if (isTypeParameter)
+        {
+            il.Emit(OpCodes.Box, returnValue.LocalType);
+        }
+
         il.Emit(OpCodes.Bne_Un_S, jmpMethodReturn);
 
         // check if proxy can be casted to the return type
@@ -372,6 +381,11 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
 
         // if it did, return reference to this proxy instead
         PushProxy(il);
+        if (isTypeParameter)
+        {
+            il.Emit(OpCodes.Unbox_Any, returnValue.LocalType);
+        }
+
         il.Emit(OpCodes.Stloc, returnValue);
 
         il.MarkLabel(jmpMethodReturn);
