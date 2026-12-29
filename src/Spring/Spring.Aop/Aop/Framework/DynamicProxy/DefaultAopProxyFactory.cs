@@ -31,6 +31,8 @@ namespace Spring.Aop.Framework.DynamicProxy;
 /// Creates a decorator-base proxy if one the following is true :
 /// - the "ProxyTargetType" property is set
 /// - no interfaces have been specified
+/// - a composition-based proxy could implement none of the interfaces, but a subclass of the target can,
+///   because they have static abstract or internal members that the target class implements
 /// </p>
 /// <p>
 /// In general, specify "ProxyTargetType" to enforce a decorator-based proxy,
@@ -58,13 +60,20 @@ public class DefaultAopProxyFactory : AbstractAopProxyFactory
     /// </summary>
     /// <param name="advisedSupport"></param>
     /// <returns></returns>
+    /// <exception cref="AopConfigException">
+    /// If the proxy can't implement an interface that was named, or that is introduced.
+    /// </exception>
     protected override IAopProxy DoCreateAopProxyInstance(AdvisedSupport advisedSupport)
     {
         if (advisedSupport.ProxyType == null)
         {
+            Type targetType = advisedSupport.TargetSource.TargetType;
+            RequireImplementable(advisedSupport, advisedSupport.ProxyTargetType ? targetType : null);
+
             IProxyTypeBuilder typeBuilder;
             if ((advisedSupport.ProxyTargetType) ||
-                (advisedSupport.Interfaces.Count == 0))
+                (advisedSupport.Interfaces.Count == 0) ||
+                OnlyASubclassHas(advisedSupport.Interfaces, targetType))
             {
                 typeBuilder = new DecoratorAopProxyTypeBuilder(advisedSupport);
             }
@@ -78,6 +87,30 @@ public class DefaultAopProxyFactory : AbstractAopProxyFactory
         }
 
         return (IAopProxy) advisedSupport.ProxyConstructor.Invoke(new object[] { advisedSupport });
+    }
+
+    private static bool OnlyASubclassHas(IList<Type> interfaces, Type targetType)
+    {
+        return targetType is { IsClass: true }
+               && ProxiableInterfaces.Of(interfaces).Count == 0
+               && ProxiableInterfaces.Of(interfaces, targetType).Count > 0;
+    }
+
+    // What the caller asked for must not be missing from the proxy without a word.
+    private static void RequireImplementable(AdvisedSupport advised, Type baseType)
+    {
+        List<Type> proxied = ProxiableInterfaces.Of(advised.Interfaces, baseType);
+        Type missing = advised.NamedInterfaces
+            .Concat(advised.Introductions.SelectMany(introduction => introduction.Interfaces))
+            .FirstOrDefault(intf => !proxied.Contains(intf) && ProxiableInterfaces.IsWanted(intf));
+        if (missing != null)
+        {
+            throw new AopConfigException(
+                $"The proxy can't implement '{missing}': this interface, or one that it derives from, has a static abstract " +
+                "or an internal member, which a proxy of interfaces has nothing to implement with. A proxy that derives " +
+                "from the class has it when the class implements the interface: set ProxyTargetType, or don't name the " +
+                "interface.");
+        }
     }
 
     /// <summary>

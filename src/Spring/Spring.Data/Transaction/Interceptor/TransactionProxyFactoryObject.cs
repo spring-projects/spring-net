@@ -305,7 +305,11 @@ public class TransactionProxyFactoryObject : ProxyConfig, IFactoryObject, IIniti
         proxyFactory.TargetSource = createTargetSource(_target);
         if (_proxyInterfaces != null)
         {
-            proxyFactory.Interfaces = _proxyInterfaces;
+            // one by one: a proxy that can't implement an interface that was named is an error
+            foreach (Type intf in _proxyInterfaces)
+            {
+                proxyFactory.AddInterface(intf);
+            }
         }
         else if (!ProxyTargetType)
         {

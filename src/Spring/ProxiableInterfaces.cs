@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Serialization;
 using Spring.Proxy;
 using Spring.Util;
@@ -14,18 +16,25 @@ internal static class ProxiableInterfaces
     /// Those of the interfaces that a proxy implements, and the interfaces that they derive from.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Left out are interfaces that are marked with <see cref="ProxyIgnoreAttribute"/>, that the assembly of the
     /// proxies can't see, and <see cref="ISerializable"/>. One that another interface derives from comes with it.
+    /// </para>
+    /// <para>
+    /// Unless the type that the proxy derives from implements them, left out too are an interface that declares an
+    /// abstract member that is static, or internal and so out of the proxy's reach, and every interface that derives
+    /// from it.
+    /// </para>
     /// </remarks>
-    internal static List<Type> Of(IEnumerable<Type> interfaces)
+    /// <param name="interfaces">The interfaces asked for.</param>
+    /// <param name="baseType">The type that the proxy derives from, or <see langword="null"/>.</param>
+    internal static List<Type> Of(IEnumerable<Type> interfaces, Type baseType = null)
     {
         List<Type> proxiableInterfaces = new List<Type>();
 
         foreach (Type intf in interfaces)
         {
-            if (!Attribute.IsDefined(intf, typeof(ProxyIgnoreAttribute), false) &&
-                intf != typeof(ISerializable) &&
-                ReflectionUtils.IsTypeVisible(intf, DynamicProxyManager.ASSEMBLY_NAME))
+            if (IsWanted(intf))
             {
                 if (!proxiableInterfaces.Contains(intf))
                 {
@@ -42,6 +51,37 @@ internal static class ProxiableInterfaces
             }
         }
 
+        proxiableInterfaces.RemoveAll(intf => intf.GetInterfaces().Append(intf)
+            .Any(needed => !needed.IsAssignableFrom(baseType) && HasMemberThatAProxyCannotImplement(needed)));
+
         return proxiableInterfaces;
+    }
+
+    /// <summary>
+    /// Whether a proxy is to implement the interface, if it can.
+    /// </summary>
+    internal static bool IsWanted(Type intf)
+    {
+        return !Attribute.IsDefined(intf, typeof(ProxyIgnoreAttribute), false) &&
+               intf != typeof(ISerializable) &&
+               ReflectionUtils.IsTypeVisible(intf, DynamicProxyManager.ASSEMBLY_NAME);
+    }
+
+    /// <summary>
+    /// Whether the assembly of the proxies can override the method: an internal one only if its assembly lets it.
+    /// </summary>
+    internal static bool CanOverride(MethodInfo method)
+    {
+        return !(method.IsAssembly || method.IsFamilyAndAssembly)
+               || method.DeclaringType.Assembly.GetCustomAttributes(typeof(InternalsVisibleToAttribute), false)
+                   .Cast<InternalsVisibleToAttribute>()
+                   .Any(friend => friend.AssemblyName.Split(',')[0] == DynamicProxyManager.ASSEMBLY_NAME);
+    }
+
+    private static bool HasMemberThatAProxyCannotImplement(Type intf)
+    {
+        const BindingFlags Declared = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public |
+                                      BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        return Array.Exists(intf.GetMethods(Declared), method => method.IsAbstract && (method.IsStatic || !CanOverride(method)));
     }
 }
