@@ -411,6 +411,14 @@ Changes (3.1 to 4.0)
      DbProvider set by hand, it ran on a connection of its own. Use one manager for the provider, or set
      AutodetectDbProvider to false.
 
+43. During a web request, a <spring> section in the Web.config of a folder is read again, as before 3.0, so the folder has a
+   container of its own. Since 3.0 such a section was ignored without an error.
+   - A section that was forgotten in a folder is active again. If it has an error, the pages of that folder fail.
+   - A page that the root defines with its path in such a folder, such as ~/Admin/Report.aspx, is configured by the root
+     and then again by the container of the folder. Its properties are set twice, its init methods run twice, the
+     post-processors of the folder act on it, and relative paths in its definition start in the folder.
+   - ConfigurationUtils.GetSection gives the section for the folder of the request. Outside a request nothing changes.
+
 Changes (3.0.x to 3.1)
 ========================
 

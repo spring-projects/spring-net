@@ -317,10 +317,14 @@ public class WebApplicationContext : AbstractXmlApplicationContext
 
             // add it to the cache
             // Note: use 'contextName' not 'context.Name' here - the same context may be used for different paths!
-            s_webContextCache.Add(contextName, context);
-            if (isLogDebugEnabled)
+            // Without a request the Web.config of a folder can't be read, so the answer isn't the one of the folder.
+            if (HttpContext.Current != null || contextName == DefaultRootContextName)
             {
-                s_weblog.LogDebug("added context '{Context}' to WebContextCache for vpath '{ContextName}'", context, contextName);
+                s_webContextCache.Add(contextName, context);
+                if (isLogDebugEnabled)
+                {
+                    s_weblog.LogDebug("added context '{Context}' to WebContextCache for vpath '{ContextName}'", context, contextName);
+                }
             }
 
             if (context != null)

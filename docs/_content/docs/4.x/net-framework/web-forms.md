@@ -100,6 +100,28 @@ For a page in a folder, write the path from the root of the application:
 ```
 <!-- endsnippet -->
 
+## Give a folder its own container
+
+The `Web.config` of a subfolder can have a `<context>` too. The sections stay declared in the root:
+
+<!-- snippet: web-forms-folder-config title="Admin/Web.config" -->
+```xml title="Admin/Web.config"
+<configuration>
+  <spring>
+    <context>
+      <resource uri="~/Admin/objects.config" />
+    </context>
+  </spring>
+</configuration>
+```
+<!-- endsnippet -->
+
+This container fills the pages of the folder. It is a child of the container of the folder above, so its definitions can name the objects there. The other folders don't see what it defines.
+
+It also fills a page that the root defines with its path, such as `~/Admin/Report.aspx`: the root configures the page when it creates it, and the folder's container configures it once more. Relative paths of the definition then start in the folder.
+
+As with every [child container](../container/index.md#give-it-a-parent), placeholder configurers, interceptors and other post-processors of the root don't act on the objects of the folder.
+
 ## Register the controls
 
 Some of the next pages use controls such as `<spring:ValidationError>`. The prefix `spring` stands for the controls of `Spring.Web`. Register it once:
@@ -128,7 +150,6 @@ Some of the next pages use controls such as `<spring:ValidationError>`. The pref
 | No page of the application works | The container didn't start. The error names the definition. A definition for a page file that doesn't exist is enough |
 | `NullReferenceException` in the page | The page has no definition, or the handler isn't registered |
 | "Object named 'orders' must be of type [System.Web.IHttpHandler]" | An object has the name of the page without `.aspx`, in upper or lower case. It is taken for the definition of the page: rename it |
-| Objects in the `Web.config` of a subfolder are missing | A subfolder can't have a container of its own. Its `<spring>` section is ignored, without an error: list the file in the root |
 
 ## The way out
 
