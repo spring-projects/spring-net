@@ -81,7 +81,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <summary>
     /// Names of object that have already been created at least once
     /// </summary>
-    private readonly HashSet<string> alreadyCreated = new HashSet<string>();
+    private readonly ConcurrentDictionary<string, bool> alreadyCreated = new ConcurrentDictionary<string, bool>();
 
     /// <summary>
     /// Creates a new instance of the
@@ -195,7 +195,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// Check whether this factory's bean creation phase already started,
     /// i.e. whether any bean has been marked as created in the meantime.
     /// </summary>
-    protected bool HasObjectCreationStarted => alreadyCreated.Count > 0;
+    protected bool HasObjectCreationStarted => !alreadyCreated.IsEmpty;
 
     /// <summary>
     /// Return an instance (possibly shared or independent) of the given object name.
@@ -660,7 +660,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </returns>
     protected virtual bool IsObjectEligibleForMetadataCaching(string beanName)
     {
-        return alreadyCreated.Contains(beanName);
+        return alreadyCreated.ContainsKey(beanName);
     }
 
     protected bool CacheObjectMetadata
@@ -797,19 +797,19 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <param name="objectName">The name of the object.</param>
     protected void MarkObjectAsCreated(string objectName)
     {
-        if (alreadyCreated.Contains(objectName))
+        if (alreadyCreated.ContainsKey(objectName))
         {
             return;
         }
 
         lock (mergedObjectDefinitions)
         {
-            if (!alreadyCreated.Contains(objectName))
+            if (!alreadyCreated.ContainsKey(objectName))
             {
                 // Let the bean definition get re-merged now that we're actually creating
                 // the object... just in case some of its metadata changed in the meantime.
                 ClearMergedObjectDefinition(objectName);
-                alreadyCreated.Add(objectName);
+                alreadyCreated[objectName] = true;
             }
         }
     }
@@ -820,9 +820,15 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <param name="objectName">The name of the object</param>
     protected void CleanupAfterObjectCreationFailure(string objectName)
     {
+        if (objectName == null)
+        {
+            // GetObject(null) has failed because of the name, and the caller gets that exception.
+            return;
+        }
+
         lock (mergedObjectDefinitions)
         {
-            alreadyCreated.Remove(objectName);
+            alreadyCreated.TryRemove(objectName, out _);
         }
     }
 
