@@ -283,9 +283,29 @@ public class SimplePool : IObjectPool
             throw new ArgumentException("Cannot pool a negative number of instances.", "initialInstances");
         }
 
-        for (int i = 0; i < initialInstances; ++i)
+        int before = free.Count;
+        bool made = false;
+        try
         {
-            free.Add(factory.MakeObject());
+            for (int i = 0; i < initialInstances; ++i)
+            {
+                free.Add(factory.MakeObject());
+            }
+
+            made = true;
+        }
+        finally
+        {
+            if (!made)
+            {
+                // the constructor doesn't return a pool, so nobody else can destroy these
+                while (free.Count > before)
+                {
+                    object o = free[free.Count - 1];
+                    free.RemoveAt(free.Count - 1);
+                    Destroy(o);
+                }
+            }
         }
     }
 

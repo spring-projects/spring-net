@@ -476,6 +476,16 @@ Changes (3.1 to 4.0)
      NotSupportedException when a pointcut matches its name in the interface (see 45). The call worked without advice.
    - A pointcut of your own can now be asked about explicit methods when an auto proxy creator looks for a match.
 
+48. IsSingleton now knows a factory object that a factory method makes. IsSingleton("&x") gives true for a singleton
+   definition, where it gave false, and IsSingleton("x") gives what the factory's IsSingleton says, where it gave true.
+   The factory is created to answer, as for a factory that the definition names by its type.
+   - A prototype ProxyFactoryObject now gets a new interceptor or introduction for each proxy from such a factory when
+     its object isn't a singleton, and PropertyPathFactoryObject no longer reads such a target only once.
+   - GetObjectsOfType with includePrototypes false no longer returns such an object.
+
+49. SingletonNames of an object factory gives the names as they are registered. A factory without singletons gave one
+   empty name, and gives none now. A name with a comma came back as two names, and stays whole now.
+
 Changes (3.0.x to 3.1)
 ========================
 
