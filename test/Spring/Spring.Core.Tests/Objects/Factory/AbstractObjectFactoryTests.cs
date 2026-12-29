@@ -93,7 +93,7 @@ public abstract class AbstractObjectFactoryTests
     [Test]
     public virtual void GetObjectWithNullName()
     {
-        Assert.Throws<ArgumentNullException>(() => ObjectFactory.GetObject(null));
+        Assert.That(() => ObjectFactory.GetObject(null), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("name"));
     }
 
     /// <summary>

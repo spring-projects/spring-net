@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Spring.Collections;
@@ -67,7 +68,7 @@ public class AutowiredAttributeObjectPostProcessor
 
     private readonly SynchronizedHashtable candidateConstructorsCache = new SynchronizedHashtable();
 
-    private readonly Dictionary<string, InjectionMetadata> injectionMetadataCache = new Dictionary<string, InjectionMetadata>();
+    private readonly ConcurrentDictionary<string, InjectionMetadata> injectionMetadataCache = new ConcurrentDictionary<string, InjectionMetadata>();
 
     private readonly List<Type> autowiredPropertyTypes = new List<Type>();
 
@@ -119,7 +120,7 @@ public class AutowiredAttributeObjectPostProcessor
     public void ResetObjectDefinition(string beanName)
     {
         this.lookupMethodsChecked.Remove(beanName);
-        injectionMetadataCache.Remove(beanName);
+        injectionMetadataCache.TryRemove(beanName, out _);
     }
 
     /// <summary>

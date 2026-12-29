@@ -16,6 +16,7 @@
 
 using System.Threading;
 using NUnit.Framework;
+using Spring.Objects.Factory.Attributes;
 using Spring.Objects.Factory.Config;
 
 namespace Spring.Objects.Factory.Support;
@@ -27,7 +28,7 @@ namespace Spring.Objects.Factory.Support;
 public class SingletonCacheThreadingTests
 {
     [Test]
-    public void DifferentSingletonsCreatedByManyThreads()
+    public void DifferentSingletonsCreatedByManyThreads([Values] bool withAutowiring)
     {
         const int threadCount = 8;
         const int perThread = 100;
@@ -35,6 +36,11 @@ public class SingletonCacheThreadingTests
         for (int round = 0; round < 20; round++)
         {
             using var factory = new DefaultListableObjectFactory();
+            if (withAutowiring)
+            {
+                factory.AddObjectPostProcessor(new AutowiredAttributeObjectPostProcessor { ObjectFactory = factory });
+            }
+
             for (int i = 0; i < threadCount * perThread; i++)
             {
                 factory.RegisterObjectDefinition("object" + i, new RootObjectDefinition(typeof(object)));
@@ -69,6 +75,49 @@ public class SingletonCacheThreadingTests
                 Assert.That(factory.IsCurrentlyInCreation(entry.Key), Is.False);
             }
         }
+    }
+
+    /// <summary>
+    /// What a factory remembers of its objects is empty until the first one is created, by several threads here.
+    /// </summary>
+    [Test]
+    public void FirstObjectsCreatedBySeveralThreads()
+    {
+        const int threadCount = 4;
+
+        DefaultListableObjectFactory[] factories = Enumerable.Range(0, 2000).Select(_ =>
+        {
+            var factory = new DefaultListableObjectFactory();
+            factory.AddObjectPostProcessor(new AutowiredAttributeObjectPostProcessor { ObjectFactory = factory });
+            for (int i = 0; i < threadCount; i++)
+            {
+                factory.RegisterObjectDefinition("object" + i, new RootObjectDefinition(typeof(object), false));
+            }
+
+            return factory;
+        }).ToArray();
+
+        using var start = new Barrier(threadCount);
+        TestThread[] threads = Enumerable.Range(0, threadCount).Select(thread => TestThread.Start(() =>
+        {
+            var failures = new List<Exception>();
+            foreach (DefaultListableObjectFactory factory in factories)
+            {
+                start.SignalAndWait();
+                try
+                {
+                    factory.GetObject("object" + thread);
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(ex);
+                }
+            }
+
+            return failures;
+        })).ToArray();
+
+        Assert.That(threads.SelectMany(thread => (List<Exception>) thread.GetResult()), Is.Empty);
     }
 
     /// <summary>
