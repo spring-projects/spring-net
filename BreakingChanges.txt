@@ -494,6 +494,22 @@ Changes (3.1 to 4.0)
    - A message that NmsTemplate receives in such a transaction goes back to the queue when the transaction rolls
      back. It was gone.
 
+51. <replaced-method> and <lookup-method> work on generic methods. The method of the class ran there, without an
+   error, or the object wasn't created. Check the elements whose name matches generic methods only, also by the end
+   of a method's name: the replacer or the looked-up object now answers those calls.
+   - An element that also matches a method that isn't generic, such as name="Create" beside Create() and Create<T>(),
+     changes only that one, as before. The log names each generic method that it leaves, at the level Information.
+   - A replacer gets the method with the type arguments of the call. <arg-type match="T"> names a type parameter, by
+     its exact name.
+   - A lookup method returns the named object for every type argument, and throws an InvalidCastException if the
+     object is of another type.
+   - What a replacer leaves in the argument of a ref or out parameter goes back to the caller, also for a method that
+     isn't generic. The replacer got an invalid object there, which could end the process.
+   - A method that returns by reference, on modern .NET one with a ref struct parameter or result, and a generic one
+     with a pointer keep their own code, and the log has a warning. An abstract method of these kinds still fails.
+   - On modern .NET, a replacer of a method with a ref struct result, or with a ref or out parameter of such a type,
+     no longer runs. It worked if it always threw an exception, or if it didn't read that argument.
+
 Changes (3.0.x to 3.1)
 ========================
 

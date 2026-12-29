@@ -231,6 +231,14 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
     /// <param name="method">The method to proxy.</param>
     protected void DefineGenericParameters(MethodBuilder methodBuilder, MethodInfo method)
     {
+        CopyGenericParameters(methodBuilder, method);
+    }
+
+    /// <summary>
+    /// Gives a method the generic parameters of another one, with their constraints, so that it can override it.
+    /// </summary>
+    internal static void CopyGenericParameters(MethodBuilder methodBuilder, MethodInfo method)
+    {
         if (method.IsGenericMethodDefinition)
         {
             Type[] genericArguments = method.GetGenericArguments();
@@ -240,6 +248,7 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
                 methodBuilder.DefineGenericParameters(ReflectionUtils.GetGenericParameterNames(genericArguments));
 
             // define constraints for each generic parameter
+            Type[] typeArguments = method.DeclaringType.GetGenericArguments();
             for (int i = 0; i < genericArguments.Length; i++)
             {
                 gtpBuilders[i].SetGenericParameterAttributes(genericArguments[i].GenericParameterAttributes);
@@ -248,15 +257,43 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
                 System.Collections.Generic.List<Type> interfaces = new System.Collections.Generic.List<Type>(constraints.Length);
                 foreach (Type constraint in constraints)
                 {
-                    if (constraint.IsClass)
-                        gtpBuilders[i].SetBaseTypeConstraint(constraint);
+                    Type type = InTheNewMethod(constraint, typeArguments, gtpBuilders);
+
+                    // a type parameter goes with the interfaces, whatever it stands for
+                    if (constraint.IsClass && !constraint.IsGenericParameter)
+                        gtpBuilders[i].SetBaseTypeConstraint(type);
                     else
-                        interfaces.Add(constraint);
+                        interfaces.Add(type);
                 }
 
                 gtpBuilders[i].SetInterfaceConstraints(interfaces.ToArray());
             }
         }
+    }
+
+    // A constraint names the type parameters of the class that declares the method, and those of the method. The new
+    // method has the type arguments of that class in place of the former, and its own parameters for the latter.
+    private static Type InTheNewMethod(Type type, Type[] typeArguments, Type[] methodParameters)
+    {
+        if (type.IsGenericParameter)
+        {
+            Type[] replacements = type.DeclaringMethod == null ? typeArguments : methodParameters;
+            return replacements[type.GenericParameterPosition];
+        }
+
+        if (type.IsArray)
+        {
+            Type element = InTheNewMethod(type.GetElementType(), typeArguments, methodParameters);
+            return type.GetArrayRank() == 1 ? element.MakeArrayType() : element.MakeArrayType(type.GetArrayRank());
+        }
+
+        if (!type.IsGenericType)
+        {
+            return type;
+        }
+
+        Type[] arguments = Array.ConvertAll(type.GetGenericArguments(), a => InTheNewMethod(a, typeArguments, methodParameters));
+        return type.GetGenericTypeDefinition().MakeGenericType(arguments);
     }
 
     /// <summary>
@@ -400,23 +437,31 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
         if (method.IsGenericMethodDefinition)
         {
             il.Emit(OpCodes.Castclass, typeof(MethodInfo));
-            il.Emit(OpCodes.Ldc_I4, _genericArguments.Length);
-            il.Emit(OpCodes.Newarr, typeof(Type));
-            for (int i = 0; i < _genericArguments.Length; i++)
-            {
-                il.Emit(OpCodes.Dup);
-                il.Emit(OpCodes.Ldc_I4, i);
-                il.Emit(OpCodes.Ldtoken, _genericArguments[i]);
-                il.Emit(OpCodes.Call, References.GetTypeFromHandleMethod);
-                il.Emit(OpCodes.Stelem_Ref);
-            }
-
-            il.Emit(OpCodes.Callvirt, typeof(MethodInfo).GetMethod(nameof(MethodInfo.MakeGenericMethod)));
+            EmitMakeGenericMethod(il, _genericArguments);
         }
 
         il.Emit(OpCodes.Callvirt, getMethodHandle);
     }
 #endif
+
+    /// <summary>
+    /// Replaces the generic method definition on the stack with the method for the type arguments of the current call.
+    /// </summary>
+    internal static void EmitMakeGenericMethod(ILGenerator il, Type[] genericArguments)
+    {
+        il.Emit(OpCodes.Ldc_I4, genericArguments.Length);
+        il.Emit(OpCodes.Newarr, typeof(Type));
+        for (int i = 0; i < genericArguments.Length; i++)
+        {
+            il.Emit(OpCodes.Dup);
+            il.Emit(OpCodes.Ldc_I4, i);
+            il.Emit(OpCodes.Ldtoken, genericArguments[i]);
+            il.Emit(OpCodes.Call, References.GetTypeFromHandleMethod);
+            il.Emit(OpCodes.Stelem_Ref);
+        }
+
+        il.Emit(OpCodes.Callvirt, typeof(MethodInfo).GetMethod(nameof(MethodInfo.MakeGenericMethod)));
+    }
 
     /// <summary>
     /// Replaces a raw reference with a reference to a proxy.

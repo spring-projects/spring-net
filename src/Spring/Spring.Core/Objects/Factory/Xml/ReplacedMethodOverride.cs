@@ -126,7 +126,15 @@ public sealed class ReplacedMethodOverride : MethodOverride
         {
             string identifier = this.typeIdentifiers[i];
             ParameterInfo parameter = parameters[i];
-            if (parameter.ParameterType.FullName.IndexOf(identifier) == -1)
+            Type type = parameter.ParameterType;
+            Type valueType = type.IsByRef ? type.GetElementType() : type;
+
+            // A type parameter is matched by its exact name only: 'Item' is not 'TItem'. A type that contains one has
+            // no full name: 'List`1[T]'.
+            bool matches = valueType.IsGenericParameter
+                ? identifier == valueType.Name || identifier == type.Name
+                : (type.FullName ?? type.ToString()).IndexOf(identifier) != -1;
+            if (!matches)
             {
                 // this parameter cannot match, so neither can the whole override...
                 return false;

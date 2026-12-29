@@ -19,6 +19,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
+using Spring.Proxy;
 using Spring.Util;
 
 namespace Spring.Objects.Factory.Support;
@@ -233,6 +234,10 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
         /// </remarks>
         internal const string MethodLookupPropertyName = "MethodLookup";
 
+        // .NET Framework has no by-ref-like types: it boxes them like other structs. The netstandard2.0 build runs there, too.
+        private static readonly bool s_boxesRefStructs =
+            RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal);
+
         private RootObjectDefinition objectDefinition;
         private FieldBuilder methodReplacementField;
         private FieldBuilder methodLookupField;
@@ -350,12 +355,26 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
         {
             MethodInfo[] methods = BaseType.GetMethods(
                 BindingFlags.Public | BindingFlags.Instance | BindingFlags.NonPublic);
+            // fetched for each generated class: the logger of the strategy is that of the time when it was first used
+            ILogger logger = LogManager.GetLogger<MethodInjectingInstantiationStrategy>();
             for (int i = 0; i < methods.Length; ++i)
             {
                 MethodInfo method = methods[i];
                 MethodOverride methodOverride
-                    = this.objectDefinition.MethodOverrides.GetOverride(method);
-                if (methodOverride != null)
+                    = this.objectDefinition.MethodOverrides.GetOverride(method, BaseType);
+                if (methodOverride == null)
+                {
+                    // only a generic method can have an override that doesn't apply to it
+                    MethodOverride other = this.objectDefinition.MethodOverrides.GetOverride(method);
+                    if (other != null)
+                    {
+                        logger.LogInformation(
+                            "Method injection leaves the generic method '{Method}' of '{ObjectType}' as it is, because " +
+                            "'{MethodName}' also matches a method that isn't generic.",
+                            method, BaseType, other.MethodName);
+                    }
+                }
+                else
                 {
                     if (!method.IsVirtual || method.IsFinal)
                     {
@@ -387,11 +406,85 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
                         field = this.methodLookupField;
                     }
 
+                    // The method keeps its own code. An abstract one has none, so it goes on failing: a generic one for
+                    // lack of an override, another one in its generated override.
+                    string reason = WhyNotReplaceable(method);
+                    if (reason != null && (method.IsGenericMethodDefinition || !method.IsAbstract))
+                    {
+                        if (!method.IsAbstract)
+                        {
+                            logger.LogWarning(
+                                "Method injection leaves '{Method}' of '{ObjectType}' as it is, because {Reason}.",
+                                method, BaseType, reason);
+                        }
+
+                        continue;
+                    }
+
                     DefineReplacedMethod(typeBuilder, method, field);
                 }
             }
 
             return typeBuilder;
+        }
+
+        // Why no replacer can serve a method, or null. A replacer gets and returns objects, which can't stand for a
+        // variable or a ref struct, and for a generic method not for a pointer either.
+        private static string WhyNotReplaceable(MethodInfo method)
+        {
+            if (method.ReturnType.IsByRef)
+            {
+                return "it returns by reference";
+            }
+
+            // the replacer of a method that isn't generic can leave a pointer alone, as it could before
+            if (method.IsGenericMethodDefinition)
+            {
+                if (IsPointer(method.ReturnType))
+                {
+                    return "it returns a pointer";
+                }
+
+                if (method.GetParameters().Any(p => IsPointer(p.ParameterType)))
+                {
+                    return "it has a pointer parameter";
+                }
+            }
+
+            if (s_boxesRefStructs)
+            {
+                return null;
+            }
+
+            if (IsByRefLike(method.ReturnType))
+            {
+                return "it returns a ref struct";
+            }
+
+            return method.GetParameters().Any(p => IsByRefLike(p.ParameterType)) ? "it has a ref struct parameter" : null;
+        }
+
+        private static bool IsPointer(Type type)
+        {
+            if (type.IsByRef)
+            {
+                type = type.GetElementType();
+            }
+
+            // the second test finds a function pointer, which .NET Framework doesn't call a pointer
+            return type.IsPointer || !typeof(object).IsAssignableFrom(type);
+        }
+
+        private static bool IsByRefLike(Type type)
+        {
+            if (type.IsByRef)
+            {
+                type = type.GetElementType();
+            }
+
+            // netstandard2.0 has no Type.IsByRefLike
+            return type.IsValueType && type.GetCustomAttributesData().Any(
+                a => a.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute");
         }
 
         /// <summary>
@@ -429,14 +522,19 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
                     Array.ConvertAll(methodParameters, p => p.GetRequiredCustomModifiers()),
                     Array.ConvertAll(methodParameters, p => p.GetOptionalCustomModifiers()));
             //DefineOverrideMethodParameters(methodParameters, methodBuilder);
+            // without its generic parameters, the new method doesn't override a generic one
+            AbstractProxyMethodBuilder.CopyGenericParameters(methodBuilder, method);
+            Type[] genericArguments = method.IsGenericMethodDefinition ? methodBuilder.GetGenericArguments() : Type.EmptyTypes;
             ILGenerator il = methodBuilder.GetILGenerator();
             LocalBuilder returnValue = DefineReturnValueIfAny(method, il);
             // prepare the invocation of the 'Implement' method for the 'field' (an IMethodReplacer)...
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldfld, field);
-            PushArguments(methodParameters, il);
+            LocalBuilder args = il.DeclareLocal(typeof(object[]));
+            PushArguments(methodParameters, genericArguments, args, il);
             // invoke the 'Implement' method of the IMethodReplacer in the 'field'...
             il.Emit(OpCodes.Callvirt, MethodReplacerImplementMethod);
+            StoreByRefArguments(methodParameters, args, il);
             SetupTheReturnValueIfAny(returnValue, il);
             il.Emit(OpCodes.Ret);
         }
@@ -536,20 +634,29 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
         /// <see cref="Spring.Objects.Factory.Support.IMethodReplacer.Implement(object, MethodInfo, object[])"/>
         /// invocation.
         /// </param>
+        /// <param name="genericArguments">
+        /// The generic parameters of the new method: the replacer gets the method for the type arguments of the call.
+        /// </param>
+        /// <param name="args">The local variable for the <c>object[]</c>.</param>
         /// <param name="il">
         /// The <see cref="System.Reflection.Emit.ILGenerator"/> to emit
         /// the MSIL to.
         /// </param>
-        private static void PushArguments(ParameterInfo[] methodParameters, ILGenerator il)
+        private static void PushArguments(
+            ParameterInfo[] methodParameters, Type[] genericArguments, LocalBuilder args, ILGenerator il)
         {
             // push 'this' (1st arg)...
             il.Emit(OpCodes.Ldarg_0);
             // push the currently executing method (2nd arg)...
             il.Emit(OpCodes.Call, typeof(MethodBase).GetMethod("GetCurrentMethod", BindingFlags.Static | BindingFlags.Public));
             il.Emit(OpCodes.Castclass, typeof(MethodInfo));
+            if (genericArguments.Length > 0)
+            {
+                AbstractProxyMethodBuilder.EmitMakeGenericMethod(il, genericArguments);
+            }
+
             // push the arguments to the currently executing method as an object [] (3rd arg)...
             il.Emit(OpCodes.Ldc_I4, methodParameters.Length);
-            LocalBuilder args = il.DeclareLocal(typeof(object[]));
             il.Emit(OpCodes.Newarr, typeof(object));
             il.Emit(OpCodes.Stloc, args);
             for (int i = 0; i < methodParameters.Length; ++i)
@@ -558,14 +665,14 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
                 il.Emit(OpCodes.Ldc_I4, i);
                 il.Emit(OpCodes.Ldarg_S, i + 1);
                 Type type = methodParameters[i].ParameterType;
-                if (type.IsByRef && Array.IndexOf(methodParameters[i].GetRequiredCustomModifiers(), typeof(InAttribute)) >= 0)
+                if (type.IsByRef)
                 {
-                    // an 'in' argument is passed as a reference: the replacer gets the value
+                    // passed as a reference: the replacer gets the value
                     type = type.GetElementType();
                     il.Emit(OpCodes.Ldobj, type);
                 }
 
-                if (type.IsValueType)
+                if (type.IsValueType || type.IsGenericParameter)
                 {
                     il.Emit(OpCodes.Box, type);
                 }
@@ -574,6 +681,29 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
             }
 
             il.Emit(OpCodes.Ldloc, args);
+        }
+
+        // what the replacer leaves in the argument of a 'ref' or 'out' parameter goes back to the caller
+        private static void StoreByRefArguments(ParameterInfo[] methodParameters, LocalBuilder args, ILGenerator il)
+        {
+            for (int i = 0; i < methodParameters.Length; ++i)
+            {
+                Type type = methodParameters[i].ParameterType;
+                if (!type.IsByRef ||
+                    Array.IndexOf(methodParameters[i].GetRequiredCustomModifiers(), typeof(InAttribute)) >= 0)
+                {
+                    // the method can't write an 'in' argument, which can be a readonly variable of the caller
+                    continue;
+                }
+
+                type = type.GetElementType();
+                il.Emit(OpCodes.Ldarg_S, i + 1);
+                il.Emit(OpCodes.Ldloc, args);
+                il.Emit(OpCodes.Ldc_I4, i);
+                il.Emit(OpCodes.Ldelem_Ref);
+                il.Emit(OpCodes.Unbox_Any, type);
+                il.Emit(OpCodes.Stobj, type);
+            }
         }
 
         /// <summary>

@@ -68,6 +68,43 @@ public class GenericReturnProxyTests
 
     public class HolderMixin<T> : Holder<T>, AopAlliance.Aop.IAdvice;
 
+    public record Product;
+
+    public interface IFactory<TBase>
+    {
+        U Make<U>() where U : TBase, new();
+    }
+
+    // the constraints name the type parameter of the class, which the class below has a type for
+    public class Factory<TBase> : IFactory<TBase>
+    {
+        public virtual U Make<U>() where U : TBase, new() => new U();
+        public virtual U Same<U>() where U : IEquatable<TBase> => default;
+    }
+
+    public class ProductFactory : Factory<Product>;
+
+    [Test]
+    public void AConstraintOnTheTypeParameterOfABaseClass([Values] bool advised)
+    {
+        NopInterceptor advice = new();
+        ProxyFactory factory = new(new ProductFactory());
+        if (advised)
+        {
+            factory.AddAdvice(advice);
+        }
+
+        IFactory<Product> composed = (IFactory<Product>) factory.GetProxy();
+        Type proxyType = new InheritanceAopProxyTypeBuilder(factory) { ProxyDeclaredMembersOnly = false }.BuildProxyType();
+        IAopProxy inherited = (IAopProxy) proxyType.GetConstructor([typeof(IAdvised)])!.Invoke([factory]);
+        ProductFactory derived = (ProductFactory) inherited.GetProxy();
+
+        Assert.That(composed.Make<Product>(), Is.EqualTo(new Product()));
+        Assert.That(derived.Make<Product>(), Is.EqualTo(new Product()));
+        Assert.That(derived.Same<Product>(), Is.Null);
+        Assert.That(advice.Count, Is.EqualTo(advised ? 3 : 0));
+    }
+
     [Test]
     public void ATypeParameterOfTheMethod([Values] ProxyKind kind, [Values] Returned returned, [Values] bool advised)
     {
