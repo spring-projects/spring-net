@@ -90,6 +90,8 @@ public class ConnectionFactory : IFactoryObject
 - `IsSingleton` decides whether `GetObject()` runs once or each time.
 - `GetObject()` must not return `null`.
 - The container doesn't dispose what the factory makes. [AbstractFactoryObject](api:Spring.Objects.Factory.Config.AbstractFactoryObject) does it for a singleton that is `IDisposable`.
+- An `<object>` that names the class of a factory object, and has no `parent`, must be a singleton. A factory object can be a [prototype](lifetimes.md) if a method returns it, if it is a scanned `[Component]`, or if a child of its definition says so: `archive` is then what a new factory makes.
+- A lookup by type doesn't find what a prototype factory makes; ask for it by name.
 
 ### In a configuration class
 
