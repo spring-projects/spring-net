@@ -24,6 +24,18 @@ public sealed class SimplePoolFailureTests
         Assert.That(Borrow(pool), Is.Not.Null);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void DestroysTheObjectsItMadeWhenItCannotMakeThemAll(bool destroyFails)
+    {
+        var factory = new Factory { DestroyFails = destroyFails, Limit = 2 };
+
+        Assert.That(() => new SimplePool(factory, 3), Throws.InvalidOperationException.With.Message.EqualTo("make"));
+
+        Assert.That(factory.Made, Has.Count.EqualTo(2));
+        Assert.That(factory.Destroyed, Is.EquivalentTo(factory.Made));
+    }
+
     [Test]
     public void DestroysARejectedObjectOnce()
     {
@@ -138,6 +150,8 @@ public sealed class SimplePoolFailureTests
 
         public bool DestroyFails { get; set; }
 
+        public int Limit { get; set; } = int.MaxValue;
+
         public Action<object> Activate { get; set; } = o => { };
 
         public Func<object, bool> Valid { get; set; } = o => true;
@@ -146,7 +160,7 @@ public sealed class SimplePoolFailureTests
 
         public object MakeObject()
         {
-            if (MakeFails)
+            if (MakeFails || Made.Count >= Limit)
             {
                 throw new InvalidOperationException("make");
             }

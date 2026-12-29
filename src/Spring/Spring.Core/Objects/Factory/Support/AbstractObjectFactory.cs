@@ -1834,7 +1834,8 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             // In case of IFactoryObject, return singleton status of created object if not a dereference
             if (od.IsSingleton)
             {
-                if (IsObjectTypeMatch(objectName, od, typeof(IFactoryObject)))
+                // the predicted type, because a definition with a factory method names none, or the class of the method
+                if (typeof(IFactoryObject).IsAssignableFrom(PredictObjectType(objectName, od)))
                 {
                     if (IsFactoryDereference(name))
                     {
@@ -2864,9 +2865,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         {
             lock (singletonCache)
             {
-                return
-                    StringUtils.DelimitedListToStringArray(
-                        StringUtils.CollectionToDelimitedString(registeredSingletons, ","), ",");
+                return registeredSingletons.ToArray();
             }
         }
     }

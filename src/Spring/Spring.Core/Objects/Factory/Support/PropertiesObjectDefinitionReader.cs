@@ -276,9 +276,13 @@ public class PropertiesObjectDefinitionReader : AbstractObjectDefinitionReader
     public int RegisterObjectDefinitions(NameValueCollection nameValueCollection)
     {
         IDictionary id = new Hashtable();
-        foreach (DictionaryEntry de in nameValueCollection)
+        foreach (string key in nameValueCollection.AllKeys)
         {
-            id.Add(de.Key, de.Value);
+            // an entry without a name defines nothing
+            if (key != null)
+            {
+                id.Add(key, nameValueCollection[key]);
+            }
         }
 
         return RegisterObjectDefinitions(id);
