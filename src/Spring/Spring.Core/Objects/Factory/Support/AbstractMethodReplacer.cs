@@ -96,7 +96,14 @@ public abstract class AbstractMethodReplacer : IMethodReplacer
     /// </returns>
     protected MethodOverride GetOverride(MethodInfo method)
     {
-        return this.objectDefinition.MethodOverrides.GetOverride(method);
+        if (!method.IsGenericMethod)
+        {
+            return this.objectDefinition.MethodOverrides.GetOverride(method);
+        }
+
+        // an override is for the method as the class declares it, not for one set of type arguments
+        return this.objectDefinition.MethodOverrides.GetOverride(
+            method.GetGenericMethodDefinition(), this.objectDefinition.ObjectType);
     }
 
     /// <summary>

@@ -162,6 +162,21 @@ public class MethodOverrides : IEnumerable<MethodOverride>
         return null;
     }
 
+    /// <summary>
+    /// The override for a method of <paramref name="objectType"/>. One that matches a method which isn't generic is
+    /// for such methods only: a definition written for one of them keeps to it beside a generic method of its name.
+    /// </summary>
+    internal MethodOverride GetOverride(MethodInfo method, Type objectType)
+    {
+        if (!method.IsGenericMethod || _overrides == null)
+        {
+            return GetOverride(method);
+        }
+
+        MethodInfo[] methods = objectType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        return _overrides.FirstOrDefault(o => o.Matches(method) && !methods.Any(m => !m.IsGenericMethod && o.Matches(m)));
+    }
+
     /// <inheritdoc />
     public IEnumerator<MethodOverride> GetEnumerator()
     {

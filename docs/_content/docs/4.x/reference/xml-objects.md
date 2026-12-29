@@ -59,12 +59,20 @@ The value `default` means: as the attribute of `<objects>` says.
 | `<constructor-arg>` | `name`, or `index` from 0, and `type`. `value`, `ref` or `expression` | An [argument](../container/injection.md). `type`, such as `int`, helps to choose among constructors, and is ignored with `name`. `name` with `index` is an error |
 | `<property>` | `name`. `value`, `ref` or `expression` | `Address.City` sets a property of a property |
 | `<lookup-method>` | `name`, `object` | A `virtual` or abstract method that returns [a new object](../container/lifetimes.md) |
-| `<replaced-method>` | `name`, `replacer` | Calls an [`IMethodReplacer`](api:Spring.Objects.Factory.Support.IMethodReplacer) in place of a `virtual` method. For an `int` or another value type, it must return exactly this type, and not `null`. Needs an `<arg-type match="…">` for each parameter: without them, nothing is replaced and there is no error. Also replaces methods whose name only ends with `name` |
+| `<replaced-method>` | `name`, `replacer` | Calls an [`IMethodReplacer`](api:Spring.Objects.Factory.Support.IMethodReplacer) in place of a `virtual` method. For an `int` or another value type, it must return exactly this type, and not `null`. Needs an `<arg-type match="…">` for each parameter: without them, nothing is replaced and there is no error. Also replaces methods whose name only ends with `name`. What the replacer leaves in the argument of a `ref` or `out` parameter goes back to the caller |
 | `<listener>` | `event`, `method` | Connects a [.NET event](../container/events.md) of the `<ref>` in it. `event` is a name or a regular expression, and all events without it. Write several as `^(Opened\|Closed)$`: without the brackets the start fails, and without `^` and `$` a part of the name is enough. `method="On${event}"` works |
 | `<meta>` | `key`, `value` | A note for code that reads definitions |
 | `<qualifier>` | `value`, `type` | For [`[Qualifier]`](attributes.md#connect-objects). `type` is another attribute class, and `<attribute key="…" value="…">` one of its properties |
 
 If one element has several of `value`, `ref` and `expression`, the first in this order wins.
+
+`<lookup-method>` and `<replaced-method>` work on generic methods too. An element that also matches a method that isn't generic leaves the generic ones as they are.
+
+- The `method` that a replacer gets has the type arguments of the call.
+- In `match`, the exact name of a type parameter, such as `T`, names it. For any other type, a part of its name is enough, so `T` also matches `DateTime`.
+- A lookup method such as `T Create<T>()` returns the named object for every `T`, and throws an `InvalidCastException` if the object isn't a `T`.
+
+A method that returns by reference stays as it is, and the log has a warning. So do a generic method with a pointer as a parameter or as its result and, except on .NET Framework, a method with a `ref struct` parameter or return type. An abstract method of these kinds fails.
 
 ## Values
 
