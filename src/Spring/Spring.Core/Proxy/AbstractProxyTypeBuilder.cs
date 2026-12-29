@@ -17,7 +17,6 @@
 using System.Collections;
 using System.Reflection;
 using System.Reflection.Emit;
-using System.Runtime.Serialization;
 using Microsoft.Extensions.Logging;
 using Spring.Core.TypeResolution;
 using Spring.Util;
@@ -857,43 +856,6 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
     /// </returns>
     protected virtual IList<Type> GetProxiableInterfaces(IList<Type> interfaces)
     {
-        List<Type> proxiableInterfaces = new List<Type>();
-
-        foreach (Type intf in interfaces)
-        {
-            if (!Attribute.IsDefined(intf, typeof(ProxyIgnoreAttribute), false) &&
-                !IsSpecialInterface(intf) &&
-                ReflectionUtils.IsTypeVisible(intf, DynamicProxyManager.ASSEMBLY_NAME))
-            {
-                if (!proxiableInterfaces.Contains(intf))
-                {
-                    proxiableInterfaces.Add(intf);
-                }
-
-                Type[] baseInterfaces = intf.GetInterfaces();
-                foreach (Type baseInterface in baseInterfaces)
-                {
-                    if (!proxiableInterfaces.Contains(baseInterface))
-                    {
-                        proxiableInterfaces.Add(baseInterface);
-                    }
-                }
-            }
-        }
-
-        return proxiableInterfaces;
-    }
-
-    /// <summary>
-    /// Checks if specified interface is of a special type
-    /// that should never be proxied (i.e. ISerializable).
-    /// </summary>
-    /// <param name="intf">Interface type to check.</param>
-    /// <returns>
-    /// <c>true</c> if it is, <c>false</c> otherwise.
-    /// </returns>
-    private bool IsSpecialInterface(Type intf)
-    {
-        return intf == typeof(ISerializable);
+        return ProxiableInterfaces.Of(interfaces);
     }
 }

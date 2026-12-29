@@ -132,7 +132,13 @@ public class MethodMapTransactionAttributeSource : ITransactionAttributeSource
     /// Add an attribute for a transactional method.
     /// </summary>
     /// <remarks>
+    /// <p>
     /// Method names can end or start with "*" for matching multiple methods.
+    /// </p>
+    /// <p>
+    /// When several names match a method, the name of the method itself wins over a wildcard, else the longest
+    /// name wins. Of two names of the same length, the one that is added later wins.
+    /// </p>
     /// </remarks>
     /// <param name="type">The target interface or class.</param>
     /// <param name="mappedName">The mapped method name.</param>
@@ -149,43 +155,62 @@ public class MethodMapTransactionAttributeSource : ITransactionAttributeSource
         IList matchingMethods = new ArrayList();
         for (int i = 0; i < methods.Length; i++)
         {
-            if (methods[i].Name.Equals(mappedName) || IsMatch(methods[i].Name, mappedName))
+            if (MatchesName(methods[i].Name, mappedName))
             {
                 matchingMethods.Add(methods[i]);
             }
         }
 
-        if (matchingMethods.Count == 0)
+        // An explicit implementation isn't public, and has the name of its interface in front.
+        MethodInfo[] explicitMethods = ExplicitImplementation.Of(type)
+            .Select(implementation => implementation.Method)
+            .Where(m => MatchesName(m.Name, mappedName) || MatchesName(ExplicitImplementation.NameInInterface(m), mappedName))
+            .ToArray();
+
+        if (matchingMethods.Count == 0 && explicitMethods.Length == 0)
         {
             throw new TransactionUsageException("Couldn't find method '" + mappedName + "' on Type [" + type.Name + "]");
         }
 
-        // register all matching methods
-        foreach (MethodInfo currentMethod in matchingMethods)
+        foreach (MethodInfo method in matchingMethods.Cast<MethodInfo>().Concat(explicitMethods))
         {
-            string regularMethodName = (string) _nameMap[currentMethod];
-            if (regularMethodName == null || (!regularMethodName.Equals(name) && regularMethodName.Length <= name.Length))
-            {
-                // No already registered method name, or more specific
-                // method name specification now -> (re-)register method.
-                if (LOG.IsEnabled(LogLevel.Debug) && regularMethodName != null)
-                {
-                    LOG.LogDebug("Replacing attribute for transactional method [{Method}]: current name '" +
-                                 "{Name}' is more specific than '{RegularMethodName}'", currentMethod, name, regularMethodName);
-                }
-
-                _nameMap.Add(currentMethod, name);
-                AddTransactionalMethod(currentMethod, transactionAttribute);
-            }
-            else
-            {
-                if (LOG.IsEnabled(LogLevel.Debug) && regularMethodName != null)
-                {
-                    LOG.LogDebug("Keeping attribute for transactional method [{Method}]: current name '" +
-                                 "{Name}' is not more specific than '{RegularMethodName}'", currentMethod, name, regularMethodName);
-                }
-            }
+            AddMethodByName(type, method, name, transactionAttribute);
         }
+    }
+
+    private bool MatchesName(string methodName, string mappedName)
+    {
+        return methodName.Equals(mappedName) || IsMatch(methodName, mappedName);
+    }
+
+    // The most specific name wins: the name of the method itself, else the longest one, else the one added later.
+    // A name that is added again changes nothing. A method that was added as a MethodInfo keeps its attribute.
+    private void AddMethodByName(Type type, MethodInfo method, string name, ITransactionAttribute transactionAttribute)
+    {
+        if (_nameMap[method] is string previous)
+        {
+            bool previousIsExact = IsExact(previous);
+            bool isExact = IsExact(name);
+            if (previous == name || (previousIsExact != isExact ? previousIsExact : previous.Length > name.Length))
+            {
+                LOG.LogDebug("Keeping attribute for transactional method [{Method}]: name '{Name}' is not more " +
+                             "specific than '{PreviousName}'", method, name, previous);
+                return;
+            }
+
+            LOG.LogDebug("Replacing attribute for transactional method [{Method}]: name '{Name}' is more " +
+                         "specific than '{PreviousName}'", method, name, previous);
+        }
+        else if (_methodMap.Contains(method))
+        {
+            return;
+        }
+
+        _nameMap[method] = name;
+        _methodMap[method] = transactionAttribute;
+
+        bool IsExact(string registered) => registered == type.Name + "." + method.Name
+                                           || registered == type.Name + "." + ExplicitImplementation.NameInInterface(method);
     }
 
     /// <summary>
@@ -231,6 +256,11 @@ public class MethodMapTransactionAttributeSource : ITransactionAttributeSource
     /// </returns>
     public ITransactionAttribute ReturnTransactionAttribute(MethodInfo method, Type targetType)
     {
+        if (ExplicitImplementation.Is(method))
+        {
+            return GetAttributeOfExplicitImplementation(method);
+        }
+
         //Might have registered MethodInfo objects whose declaring type is the interface, so 'downcast'
         //to the most specific method which is typically what is passed in as the first method argument.
         foreach (DictionaryEntry dictionaryEntry in _methodMap)
@@ -275,5 +305,22 @@ public class MethodMapTransactionAttributeSource : ITransactionAttributeSource
         }
 
         return (ITransactionAttribute) _methodMap[method];
+    }
+
+    // The attribute of the method itself, else that of the interface method that it implements. No public method
+    // stands for it.
+    private ITransactionAttribute GetAttributeOfExplicitImplementation(MethodInfo method)
+    {
+        foreach (DictionaryEntry entry in _methodMap)
+        {
+            if (ExplicitImplementation.IsSame((MethodInfo) entry.Key, method))
+            {
+                return (ITransactionAttribute) entry.Value;
+            }
+        }
+
+        return ExplicitImplementation.InterfaceMethodsOf(method)
+            .Select(interfaceMethod => (ITransactionAttribute) _methodMap[interfaceMethod])
+            .FirstOrDefault(attribute => attribute != null);
     }
 }

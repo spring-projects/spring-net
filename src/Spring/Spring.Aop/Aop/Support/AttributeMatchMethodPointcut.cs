@@ -197,6 +197,14 @@ public class AttributeMatchMethodPointcut : StaticMethodMatcherPointcut, ISerial
         {
             if (CheckInterfaces)
             {
+                // The name of an explicit implementation doesn't always lead to the method of its interface, not
+                // that of a generic interface.
+                if (ExplicitImplementation.Is(method)
+                    && ExplicitImplementation.InterfaceMethodsOf(method).Any(m => m.IsDefined(Attribute, Inherit)))
+                {
+                    return true;
+                }
+
                 // Also check whether the attribute is defined on a method implemented from an interface.
                 // First find all interfaces for the type that contains the method.
                 // Next, check each interface for the presence of the attribute on the corresponding

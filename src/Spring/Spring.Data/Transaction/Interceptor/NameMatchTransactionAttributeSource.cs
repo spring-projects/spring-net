@@ -183,6 +183,10 @@ public class NameMatchTransactionAttributeSource : ITransactionAttributeSource, 
     /// Return the <see cref="Spring.Transaction.Interceptor.ITransactionAttribute"/> for this
     /// method.
     /// </summary>
+    /// <remarks>
+    /// An exact name wins, else the longest matching name. A method that implements an interface explicitly also
+    /// matches by the name that it has in the interface.
+    /// </remarks>
     /// <param name="method">The method to check.</param>
     /// <param name="targetType">
     /// The target <see cref="System.Type"/>. May be null, in which case the declaring
@@ -195,7 +199,13 @@ public class NameMatchTransactionAttributeSource : ITransactionAttributeSource, 
     public ITransactionAttribute ReturnTransactionAttribute(MethodInfo method, Type targetType)
     {
         string methodName = method.Name;
+        string nameInInterface = ExplicitImplementation.NameInInterface(method);
         ITransactionAttribute attribute = (ITransactionAttribute) nameMap[methodName];
+        if (attribute == null && nameInInterface != null)
+        {
+            attribute = (ITransactionAttribute) nameMap[nameInInterface];
+        }
+
         if (attribute != null)
         {
             return attribute;
@@ -205,7 +215,8 @@ public class NameMatchTransactionAttributeSource : ITransactionAttributeSource, 
             string bestNameMatch = null;
             foreach (string mappedName in nameMap.Keys)
             {
-                if ((IsMatch(methodName, mappedName)) && (bestNameMatch == null || bestNameMatch.Length <= mappedName.Length))
+                if ((IsMatch(methodName, mappedName) || (nameInInterface != null && IsMatch(nameInInterface, mappedName)))
+                    && (bestNameMatch == null || bestNameMatch.Length <= mappedName.Length))
                 {
                     attribute = (ITransactionAttribute) nameMap[mappedName];
                     bestNameMatch = mappedName;
