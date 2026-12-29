@@ -301,7 +301,17 @@ public sealed class AopUtils
             List<Type> proxied = null;
             foreach ((Type implemented, MethodInfo method) in ExplicitImplementation.Of(targetType))
             {
-                proxied ??= ProxiableInterfaces.Of(proxyInterfaces ?? targetType.GetInterfaces());
+                if (proxied == null)
+                {
+                    IEnumerable<Type> candidates = proxyInterfaces ?? targetType.GetInterfaces();
+                    proxied = ProxiableInterfaces.Of(candidates);
+                    if (proxied.Count == 0)
+                    {
+                        // the proxy derives from the class then, which has the members
+                        proxied = ProxiableInterfaces.Of(candidates, targetType);
+                    }
+                }
+
                 if (proxied.Contains(implemented)
                     && pointcut.MethodMatcher.Matches(method, targetType))
                 {

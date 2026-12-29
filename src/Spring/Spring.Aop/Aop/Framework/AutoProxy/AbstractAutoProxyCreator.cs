@@ -436,6 +436,9 @@ public abstract class AbstractAutoProxyCreator : ProxyConfig, IInstantiationAwar
             {
                 proxyFactory.AddInterface(interfaceType);
             }
+
+            // they were found on the target: nobody asked for them
+            proxyFactory.NamedInterfaces.ExceptWith(targetInterfaceTypes);
         }
 
         IList<IAdvisor> advisors = BuildAdvisors(targetName, specificInterceptors);

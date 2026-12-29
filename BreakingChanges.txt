@@ -510,6 +510,19 @@ Changes (3.1 to 4.0)
    - On modern .NET, a replacer of a method with a ref struct result, or with a ref or out parameter of such a type,
      no longer runs. It worked if it always threw an exception, or if it didn't read that argument.
 
+52. A proxy of a class whose interfaces have static abstract members, such as IParsable<T>, or abstract internal ones
+   is now created. Composition and decorator proxies failed with a TypeLoadException, and so did an inheritance proxy
+   for explicit static implementations.
+   - A proxy that implements interfaces leaves out one that has, or derives from one that has, such a member. The
+     proxy isn't of that type, so use another interface or set ProxyTargetType. A class with no other interface gets
+     a proxy that derives from it, which a sealed class can't have.
+   - Naming such an interface in AddInterface or ProxyInterfaces, or introducing it, is an AopConfigException.
+   - A proxy that derives from the class leaves internal interface members to the class. They run without advice, on
+     the proxy object.
+   - With ProxyTargetType set, an auto-proxy creator whose pointcut matches only explicit implementations of such an
+     interface, beside other interfaces, makes no proxy.
+   - No configuration that worked before behaves differently.
+
 Changes (3.0.x to 3.1)
 ========================
 

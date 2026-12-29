@@ -52,6 +52,8 @@ A `sealed` or `internal` class can't have such a proxy: `AopConfigException`. An
 
 An interface must be `public`, too. The proxy leaves out an `internal` one without an error, and `GetObject<IStock>()` then finds nothing.
 
+On modern .NET, a proxy that implements interfaces also leaves out one that has, or derives from one that has, a `static abstract` member, such as `IParsable<T>`, or an abstract `internal` one: it has nothing to implement the member with. The other interfaces stay. Naming such an interface, in `ProxyInterfaces` or `AddInterface`, is an `AopConfigException`. A proxy that derives from your class does have it: set `ProxyTargetType` to `true`. A class without any other interface gets that kind of proxy by itself.
+
 ## Methods with references or spans
 
 No aspect can run around these methods, because an interceptor works with objects:

@@ -614,6 +614,14 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
 
         for (int i = 0; i < mapping.InterfaceMethods.Length; i++)
         {
+            // A static member is not the proxy's to forward. An internal one that is out of its reach stays with a base
+            // class that implements the interface; without one, the proxy implements it like any other.
+            if (mapping.InterfaceMethods[i].IsStatic
+                || intf.IsAssignableFrom(BaseType) && !ProxiableInterfaces.CanOverride(mapping.InterfaceMethods[i]))
+            {
+                continue;
+            }
+
             if (!proxyVirtualMethods &&
                 !mapping.TargetMethods[i].DeclaringType.IsInterface &&
                 mapping.TargetMethods[i].IsVirtual &&
@@ -856,6 +864,6 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
     /// </returns>
     protected virtual IList<Type> GetProxiableInterfaces(IList<Type> interfaces)
     {
-        return ProxiableInterfaces.Of(interfaces);
+        return ProxiableInterfaces.Of(interfaces, BaseType);
     }
 }

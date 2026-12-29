@@ -237,6 +237,7 @@ public class ProxyFactoryObject
             try
             {
                 Interfaces = TypeResolutionUtils.ResolveInterfaceArray(value);
+                NamedInterfaces.UnionWith(Interfaces);
             }
             catch (Exception ex)
             {

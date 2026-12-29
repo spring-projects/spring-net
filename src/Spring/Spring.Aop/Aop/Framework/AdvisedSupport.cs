@@ -80,6 +80,8 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// </remarks>
     private readonly Dictionary<Type, IIntroductionAdvisor> interfaceMap = new Dictionary<Type, IIntroductionAdvisor>();
 
+    private readonly HashSet<Type> _namedInterfaces = new HashSet<Type>();
+
     /// <summary>
     /// The <see cref="Spring.Aop.ITargetSource"/> for this instance.
     /// </summary>
@@ -139,6 +141,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
             foreach (Type intf in interfaces)
             {
                 AddInterfaceInternal(intf);
+                _namedInterfaces.Add(intf);
             }
         }
     }
@@ -155,6 +158,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     public AdvisedSupport(object target)
         : this(GetInterfaces(target))
     {
+        _namedInterfaces.Clear();
         Target = target;
     }
 
@@ -170,6 +174,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     public AdvisedSupport(ITargetSource targetSource)
         : this(GetInterfaces(targetSource != null ? targetSource.TargetType : null))
     {
+        _namedInterfaces.Clear();
         TargetSource = targetSource;
     }
 
@@ -355,6 +360,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     protected void SetInterfacesInternal(IList<Type> value)
     {
         this.interfaceMap.Clear();
+        _namedInterfaces.Clear();
         if (value != null)
         {
             for (int i = 0; i < value.Count; i++)
@@ -364,6 +370,15 @@ public class AdvisedSupport : ProxyConfig, IAdvised
         }
 
         InterfacesChanged();
+    }
+
+    /// <summary>
+    /// The interfaces that the caller named, unlike the ones that were found on the target. A proxy that can't
+    /// implement one of them is an error; the others are left out of it.
+    /// </summary>
+    internal HashSet<Type> NamedInterfaces
+    {
+        get { return _namedInterfaces; }
     }
 
     /// <summary>
@@ -1130,6 +1145,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
         lock (this.SyncRoot)
         {
             AddInterfaceInternal(intf);
+            _namedInterfaces.Add(intf);
             InterfacesChanged();
         }
     }
@@ -1168,6 +1184,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
             if (intf != null && this.interfaceMap.ContainsKey(intf))
             {
                 this.interfaceMap.Remove(intf);
+                _namedInterfaces.Remove(intf);
                 InterfacesChanged();
                 return true;
             }
@@ -1568,6 +1585,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
 //            this.cachedProxyType = other.cachedProxyType;
 //            this.cachedProxyConstructor = other.cachedProxyConstructor;
         this.Interfaces = new List<Type>(other.Interfaces);
+        _namedInterfaces.UnionWith(other._namedInterfaces);
         foreach (Type intf in other.interfaceMap.Keys)
         {
             this.interfaceMap[intf] = other.interfaceMap[intf];
