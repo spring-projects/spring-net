@@ -34,6 +34,21 @@ namespace Spring.Objects.Factory;
 public sealed class MethodReplacerTests
 {
     [Test]
+    public void ReplacesAMethodWithAnInParameter()
+    {
+        RootObjectDefinition greeterDef = new(typeof(InParameterGreeter));
+        ReplacedMethodOverride replaced = new("Greet", "replacer");
+        replaced.AddTypeIdentifier("Int32");
+        greeterDef.MethodOverrides.Add(replaced);
+
+        DefaultListableObjectFactory factory = new();
+        factory.RegisterObjectDefinition("greeter", greeterDef);
+        factory.RegisterObjectDefinition("replacer", new RootObjectDefinition(typeof(FirstArgumentReplacer)));
+
+        Assert.That(((InParameterGreeter) factory["greeter"]).Greet(3), Is.EqualTo("replaced 3"));
+    }
+
+    [Test]
     public void SunnyDayReplaceMethod()
     {
         RootObjectDefinition replacerDef = new RootObjectDefinition(typeof(NewsFeedFactory));
@@ -669,6 +684,16 @@ public sealed class NewsFeed
         get { return name; }
         set { name = value; }
     }
+}
+
+public class InParameterGreeter
+{
+    public virtual string Greet(in int number) => "original";
+}
+
+public class FirstArgumentReplacer : IMethodReplacer
+{
+    public object Implement(object target, MethodInfo method, object[] arguments) => "replaced " + arguments[0];
 }
 
 public interface ITestObjectFactory

@@ -19,6 +19,7 @@ using Spring.Objects;
 using Spring.Aop.Interceptor;
 using System.Reflection;
 using Spring.Expressions;
+using Spring.Util;
 
 namespace Spring.Aop.Framework.DynamicProxy;
 
@@ -119,6 +120,90 @@ public class InheritanceAopProxyTests
         Assert.That(proxy is InheritanceTestObject, Is.True);
         InheritanceTestObject proxiedClass = proxy as InheritanceTestObject;
         Assert.That(proxiedClass.Name, Is.EqualTo("InheritanceTestObject"));
+    }
+
+    [Test]
+    public void AConstructorCallsTheObjectWithoutAdvice()
+    {
+        NopInterceptor advice = new NopInterceptor();
+        AdvisedSupport advised = new AdvisedSupport(new Desk());
+        advised.AddAdvice(advice);
+
+        Desk desk = (Desk) CreateProxy(advised);
+
+        Assert.That(advice.Count, Is.Zero);
+        Assert.That(desk.Label, Is.EqualTo("oak"));
+        Assert.That(desk.Owner, Is.EqualTo("none"));
+        Assert.That(desk.Kind, Is.EqualTo("desk"));
+        Assert.That(desk.Opened, Is.EqualTo(1));
+        Assert.That(desk.Cleared, Is.EqualTo(1));
+        desk.Open();
+        ((IDesk) desk).Clear();
+        Assert.That(advice.Count, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void AnObjectThatNoConstructorRanForIsNotCalledWithoutAdvice()
+    {
+        AdvisedSupport advised = new AdvisedSupport(new Desk());
+        advised.AddAdvice(new NopInterceptor());
+        Type proxyType = CreateProxy(advised).GetType();
+
+        // as a DataContractSerializer creates an object
+#if NET
+        Desk desk = (Desk) System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(proxyType);
+#else
+        Desk desk = (Desk) System.Runtime.Serialization.FormatterServices.GetUninitializedObject(proxyType);
+#endif
+
+        Assert.That(() => desk.Open(), Throws.InstanceOf<NullReferenceException>());
+    }
+
+    [Serializable]
+    public class Tally
+    {
+        public virtual int Next() => 1;
+    }
+
+    [Test]
+    public void ADeserializedProxyHasItsAdvice()
+    {
+        AdvisedSupport advised = new AdvisedSupport(new Tally());
+        advised.AddAdvice(new SerializableNopInterceptor());
+        Tally proxy = (Tally) CreateProxy(advised);
+
+        Tally copy = (Tally) SerializationTestUtils.SerializeAndDeserialize(proxy);
+
+        Assert.That(copy.Next(), Is.EqualTo(1));
+        Assert.That(((SerializableNopInterceptor) ((IAdvised) copy).Advisors[0].Advice).Count, Is.EqualTo(1));
+        Assert.That(copy.GetType().GetField("__constructing", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .IsDefined(typeof(NonSerializedAttribute), false), Is.True);
+    }
+
+    public interface IDesk
+    {
+        void Clear();
+    }
+
+    public class Desk : IDesk
+    {
+        public Desk()
+        {
+            Label = "oak";
+            Owner = "none";
+            Kind = Echo("desk");
+            Open();
+            ((IDesk) this).Clear();
+        }
+
+        public virtual string Label { get; init; }
+        public virtual string Owner { get; set; }
+        public string Kind { get; }
+        public int Opened { get; private set; }
+        public int Cleared { get; private set; }
+        public virtual void Open() => Opened++;
+        public virtual T Echo<T>(T value) => value;
+        public void Clear() => Cleared++;
     }
 
     [Test]

@@ -16,6 +16,7 @@
 
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using Spring.Proxy;
 
@@ -477,9 +478,19 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
         // if not jump to direct call
         il.Emit(OpCodes.Ble, jmpDirectCall);
 
-        // otherwise call Invoke and jump to method end
-        CallInvoke(il, method);
-        il.Emit(OpCodes.Br, jmpEndIf);
+        string obstacle = GetObstacleToInterception(method);
+        if (obstacle != null)
+        {
+            EmitThrowException(il, typeof(NotSupportedException),
+                $"An advice applies to '{method.DeclaringType.FullName}.{method.Name}', which {obstacle}. " +
+                "An interceptor works with objects: change the pointcut so that it doesn't match this method.");
+        }
+        else
+        {
+            // otherwise call Invoke and jump to method end
+            CallInvoke(il, method);
+            il.Emit(OpCodes.Br, jmpEndIf);
+        }
 
         // call method directly
         il.MarkLabel(jmpDirectCall);
@@ -499,6 +510,40 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
                 ProcessReturnValue(il, returnValue);
             }
         }
+    }
+
+    // why no interceptor, which gets and returns objects, can be around the method; null if one can
+    private static string GetObstacleToInterception(MethodInfo method)
+    {
+        if (method.ReturnType.IsByRef)
+        {
+            return "returns by reference";
+        }
+
+        if (IsByRefLike(method.ReturnType))
+        {
+            return "returns a by-ref-like type";
+        }
+
+        ParameterInfo parameter = Array.Find(method.GetParameters(), p => IsByRefLike(p.ParameterType));
+        return parameter == null ? null : $"has the parameter '{parameter.Name}' of a by-ref-like type";
+    }
+
+    private static bool IsByRefLike(Type type)
+    {
+#if NETFRAMEWORK
+        // .NET Framework has no by-ref-like types: it boxes them like other structs
+        return false;
+#else
+        if (type.IsByRef)
+        {
+            type = type.GetElementType();
+        }
+
+        // netstandard2.0 has no Type.IsByRefLike
+        return type.IsValueType && type.GetCustomAttributesData().Any(
+            a => a.AttributeType.FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute");
+#endif
     }
 
     /// <summary>
@@ -540,7 +585,9 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
         // process byRef arguments
         for (int i = 0; i < parameters.Length; i++)
         {
-            if (parameters[i].ParameterType.IsByRef)
+            // the method can't write an 'in' argument, which can be a readonly variable of the caller
+            if (parameters[i].ParameterType.IsByRef &&
+                Array.IndexOf(parameters[i].GetRequiredCustomModifiers(), typeof(InAttribute)) < 0)
             {
                 il.Emit(OpCodes.Ldarg_S, i + 1);
                 il.Emit(OpCodes.Ldloc, arguments);
@@ -637,7 +684,12 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     /// <param name="type">The type of the value.</param>
     protected static void EmitLoadValueIndirect(ILGenerator il, Type type)
     {
-        if (type.IsValueType)
+        if (type.IsGenericParameter)
+        {
+            // it can stand for a value type, and ldobj loads a reference too
+            il.Emit(OpCodes.Ldobj, type);
+        }
+        else if (type.IsValueType)
         {
             if (type == typeof(int)) il.Emit(OpCodes.Ldind_I4);
             else if (type == typeof(uint)) il.Emit(OpCodes.Ldind_U4);
@@ -664,7 +716,11 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     /// <param name="type">The type of the value.</param>
     protected static void EmitStoreValueIndirect(ILGenerator il, Type type)
     {
-        if (type.IsValueType)
+        if (type.IsGenericParameter)
+        {
+            il.Emit(OpCodes.Stobj, type);
+        }
+        else if (type.IsValueType)
         {
             if (type.IsEnum) EmitStoreValueIndirect(il, Enum.GetUnderlyingType(type));
             else if (type == typeof(int)) il.Emit(OpCodes.Stind_I4);

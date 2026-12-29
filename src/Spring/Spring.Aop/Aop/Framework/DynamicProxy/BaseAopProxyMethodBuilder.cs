@@ -50,6 +50,42 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     }
 
     /// <summary>
+    /// The field of the proxy that is set while the constructor of the class runs, if the proxy has one.
+    /// </summary>
+    internal FieldInfo ConstructingField { get; set; }
+
+    /// <summary>
+    /// Generates the proxy method.
+    /// </summary>
+    /// <remarks>
+    /// The proxy gets its advice after the constructor of the class has run. Until then, a call goes to the base
+    /// method.
+    /// </remarks>
+    /// <param name="il">The IL generator to use.</param>
+    /// <param name="method">The method to proxy.</param>
+    /// <param name="interfaceMethod">
+    /// The interface definition of the method, if applicable.
+    /// </param>
+    protected override void GenerateMethod(
+        ILGenerator il, MethodInfo method, MethodInfo interfaceMethod)
+    {
+        if (ConstructingField != null)
+        {
+            Label jmpConstructed = il.DefineLabel();
+
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldfld, ConstructingField);
+            il.Emit(OpCodes.Brfalse, jmpConstructed);
+            CallDirectBaseMethod(il, method);
+            il.Emit(OpCodes.Ret);
+
+            il.MarkLabel(jmpConstructed);
+        }
+
+        base.GenerateMethod(il, method, interfaceMethod);
+    }
+
+    /// <summary>
     /// Create static field that will cache target method when defined on the proxy.
     /// </summary>
     /// <param name="il">The IL generator to use.</param>
@@ -57,7 +93,8 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     protected override void GenerateOnProxyTargetMethodCacheField(
         ILGenerator il, MethodInfo method)
     {
-        if (method.IsVirtual && !method.IsFinal)
+        // the base method is for interceptors, which a method that returns by reference doesn't call
+        if (method.IsVirtual && !method.IsFinal && !method.ReturnType.IsByRef)
         {
             string methodId = GenerateMethodCacheFieldId(method);
 

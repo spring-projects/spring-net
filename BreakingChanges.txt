@@ -428,6 +428,27 @@ Changes (3.1 to 4.0)
    - A call of an [ObjectDef] method with a factory return type still gives the factory. One declared as object gives the
      product.
 
+45. Proxies work with methods that return ref or ref readonly, and with parameters and results of a
+   ref struct type, such as Span<T>. Creating the proxy or calling such a method failed, or an advice was
+   skipped without an error.
+   - No advice can run around such a method: the call goes straight to the object. If a pointcut matches, the call throws
+     a NotSupportedException, so the error shows at the call and not at the start. With a pointcut that decides only at
+     the call, every call throws.
+   - On .NET Framework, a span is an ordinary struct and advice runs. A ref readonly method that is generic, or called
+     through a generic type, throws a MissingMethodException from an AOP proxy or a proxy that calls through an
+     interface.
+
+46. Advice now runs around virtual and interface methods with an in parameter or an init setter, [Transaction] included.
+   A proxy that derives from the class skipped it without an error, and a proxy of an interface could not be created.
+   - Such a method now runs in a transaction, is cached, retried or logged as its attributes and pointcuts say. One that
+     returns a Task and gets [Transaction] now throws a TransactionUsageException (see 29).
+   - With ProxyTargetType, such a method ran on the proxy instead of the object. It now runs on the object.
+   - A replaced method (<replaced-method>) with an in parameter is now replaced. The original ran without an error.
+   - An InheritanceBasedAopConfigurer object whose constructor calls a virtual member can now be created. It failed with
+     a NullReferenceException. Calls before the constructor has finished run without advice, [Transaction] included.
+   - On .NET Framework, a generic method, or a method of a generic type, is an exception: a proxy that derives from the
+     class still runs it without advice, and a proxy of an interface throws a MissingMethodException at the call.
+
 Changes (3.0.x to 3.1)
 ========================
 

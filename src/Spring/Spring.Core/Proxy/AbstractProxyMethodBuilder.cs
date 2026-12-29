@@ -161,14 +161,42 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
             attributes |= MethodAttributes.SpecialName;
         }
 
+        // Modifiers, such as those of 'in', 'init' and 'ref readonly', are part of the signature of a virtual method:
+        // without them, the proxy method doesn't override or implement it.
+        MethodInfo declaration = intfMethod ?? method;
+        ParameterInfo[] parameters = declaration.GetParameters();
+        bool copyModifiers = CanCopyModifiers(method, intfMethod);
         methodBuilder = typeBuilder.DefineMethod(name, attributes,
             method.CallingConvention, method.ReturnType,
-            ReflectionUtils.GetParameterTypes(method.GetParameters()));
+            copyModifiers ? declaration.ReturnParameter.GetRequiredCustomModifiers() : null,
+            copyModifiers ? declaration.ReturnParameter.GetOptionalCustomModifiers() : null,
+            ReflectionUtils.GetParameterTypes(method.GetParameters()),
+            copyModifiers ? Array.ConvertAll(parameters, p => p.GetRequiredCustomModifiers()) : null,
+            copyModifiers ? Array.ConvertAll(parameters, p => p.GetOptionalCustomModifiers()) : null);
 
         DefineGenericParameters(methodBuilder, method);
         //DefineParameters(methodBuilder, method);
 
         return methodBuilder;
+    }
+
+    /// <summary>
+    /// Whether a method of the class that returns by reference gets an override even where every call of it fails.
+    /// </summary>
+    internal virtual bool OverridesUncallableRefReturns => true;
+
+    private bool CanCopyModifiers(MethodInfo method, MethodInfo intfMethod)
+    {
+#if NETFRAMEWORK
+        // The Reflection.Emit of .NET Framework leaves the modifiers out of a call to a generic method, or to a method
+        // of a generic type. An override of such a method would fail at every call, so there is none: the method stays
+        // as it is, without advice. An AOP proxy overrides one that returns by reference all the same: left alone, a
+        // proxy with ProxyTargetType would run it on itself instead of the object.
+        return intfMethod != null || (method.ReturnType.IsByRef && OverridesUncallableRefReturns)
+               || !(method.IsGenericMethod || method.DeclaringType.IsGenericType);
+#else
+        return true;
+#endif
     }
 
     /*
@@ -317,11 +345,19 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
     /// we need to treat it as a special case and return a reference
     /// to a proxy object instead.
     /// </p>
+    /// <p>
+    /// A method that returns by reference returns a variable of the target, which stays as it is.
+    /// </p>
     /// </remarks>
     /// <param name="il">The IL generator to use.</param>
     /// <param name="returnValue">The location of the return value.</param>
     protected virtual void ProcessReturnValue(ILGenerator il, LocalBuilder returnValue)
     {
+        if (returnValue.LocalType.IsByRef)
+        {
+            return;
+        }
+
         Label jmpMethodReturn = il.DefineLabel();
 
         // check if target method returned 'this', reference to target
