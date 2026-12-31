@@ -180,11 +180,11 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
                 proxyFactory.AddAdvice(this.persistenceExceptionTranslationAdvisor.Advice);
 
                 // where the frozen proxy derives from the class of its target, the one around it derives from the
-                // frozen one, so that the object can still be injected by that class
-                if (targetType.IsClass && targetType.IsInstanceOfType(instance))
-                {
-                    proxyFactory.ProxyTargetType = true;
-                }
+                // frozen one, so that the object can still be injected by that class. Else it is a proxy of
+                // interfaces, whatever this post processor says for the objects that it proxies itself. So it is for
+                // an inheritance proxy: that one has the state in itself, which a proxy of its class would not have
+                proxyFactory.ProxyTargetType = targetType.IsClass && targetType.IsInstanceOfType(instance)
+                                               && !AopUtils.IsInheritanceAopProxy(instance);
             }
 
             object proxy = proxyFactory.GetProxy();
