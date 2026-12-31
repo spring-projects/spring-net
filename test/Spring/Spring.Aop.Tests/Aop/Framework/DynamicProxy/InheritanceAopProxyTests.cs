@@ -17,6 +17,7 @@
 using NUnit.Framework;
 using Spring.Objects;
 using Spring.Aop.Interceptor;
+using Spring.Aop.Support;
 using System.Reflection;
 using Spring.Expressions;
 using Spring.Util;
@@ -206,6 +207,35 @@ public class InheritanceAopProxyTests
         public void Clear() => Cleared++;
     }
 
+#if NET
+    public interface IGreeter
+    {
+        // declared first: the proxy of this one gets a base method for interceptors, that of Name doesn't
+        string Greet() => "hello";
+
+        string Name();
+    }
+
+    public class Greeter : IGreeter
+    {
+        public string Name() => "name";
+    }
+
+    [Test]
+    public void AnAdvisedCallRunsItsOwnMethodAfterADefaultOneOfTheInterface()
+    {
+        NopInterceptor interceptor = new NopInterceptor();
+        AdvisedSupport advised = new AdvisedSupport(new Greeter());
+        advised.AddAdvisor(new NameMatchMethodPointcutAdvisor(interceptor) { MappedName = "Name" });
+
+        IGreeter greeter = (IGreeter) CreateProxy(advised);
+
+        Assert.That(greeter.Name(), Is.EqualTo("name"));
+        Assert.That(interceptor.Count, Is.EqualTo(1));
+        Assert.That(greeter.Greet(), Is.EqualTo("hello"));
+    }
+
+#endif
     [Test]
     public void InterceptVirtualMethod()
     {

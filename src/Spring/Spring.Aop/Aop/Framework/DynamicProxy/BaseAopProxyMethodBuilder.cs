@@ -96,6 +96,9 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     protected override void GenerateOnProxyTargetMethodCacheField(
         ILGenerator il, MethodInfo method)
     {
+        // one builder makes all methods of an interface, so no method may take the field of the one before it
+        onProxyTargetMethodCacheField = null;
+
         // The base method is for interceptors, which a method that returns by reference doesn't call. A private or an
         // internal method isn't overridden, so it is the one to call itself.
         if (method.IsVirtual && !method.IsFinal && (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly)
