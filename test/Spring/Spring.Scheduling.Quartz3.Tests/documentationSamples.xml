@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<objects xmlns="http://www.springframework.net">
+
+  <object id="exporter" type="Shop.Scheduling.Exporter, Spring.Scheduling.Quartz3.Tests" />
+
+  <object id="exportTrigger" type="Spring.Scheduling.Quartz.SimpleTriggerObject, Spring.Scheduling.Quartz3">
+    <property name="JobDetail">
+      <object id="uploadJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz3">
+        <property name="JobType" value="Shop.Scheduling.UploadJob, Spring.Scheduling.Quartz3.Tests" />
+        <property name="JobDataAsMap">
+          <dictionary>
+            <entry key="Exporter" value-ref="exporter" />
+          </dictionary>
+        </property>
+      </object>
+    </property>
+    <property name="RepeatInterval" value="200ms" />
+    <property name="RepeatCount" value="5" />
+  </object>
+
+  <!-- #region quartz3-scheduler -->
+  <object id="scheduler" type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz3">
+    <property name="Triggers" ref="exportTrigger" />
+  </object>
+  <!-- #endregion -->
+
+</objects>

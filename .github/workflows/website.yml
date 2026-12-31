@@ -10,6 +10,8 @@ on:
       - 'src/Spring/**'
       # The samples that the pages show.
       - 'test/Spring/Spring.Documentation.Tests/**'
+      - 'test/Spring/*/documentationSamples.xml'
+      - 'test/Spring/**/DocumentationSampleTests.cs'
       - 'examples/**'
       # The version of Douze, and the targets that build the site.
       - '.config/dotnet-tools.json'
@@ -25,6 +27,8 @@ on:
       - 'src/Spring/**'
       # The samples that the pages show.
       - 'test/Spring/Spring.Documentation.Tests/**'
+      - 'test/Spring/*/documentationSamples.xml'
+      - 'test/Spring/**/DocumentationSampleTests.cs'
       - 'examples/**'
       # The version of Douze, and the targets that build the site.
       - '.config/dotnet-tools.json'

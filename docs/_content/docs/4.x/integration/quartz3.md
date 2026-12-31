@@ -9,24 +9,11 @@ Jobs, triggers and the scheduler are defined as [on that page](scheduling.md), w
 
 **The assembly in XML** is `Spring.Scheduling.Quartz3`:
 
-```xml title="objects.xml"
-<object id="scheduler" type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz3">
-  <property name="Triggers" ref="exportTrigger" />
-</object>
-```
+<<< @/test/Spring/Spring.Scheduling.Quartz3.Tests/documentationSamples.xml#quartz3-scheduler[objects.xml]
 
 **A job class** returns a `Task`, and finds the `CancellationToken` in the context:
 
-```csharp title="UploadJob.cs"
-public class UploadJob : QuartzJobObject
-{
-    // Set from the job data before each run.
-    public Exporter Exporter { get; set; }
-
-    protected override async Task ExecuteInternal(IJobExecutionContext context)
-        => await Exporter.Upload(context.CancellationToken);
-}
-```
+<<< @/test/Spring/Spring.Scheduling.Quartz3.Tests/Scheduling/Quartz/DocumentationSampleTests.cs#quartz3-job[UploadJob.cs]
 
 **The log of Quartz.NET** needs a logger factory of its own. Without it, you don't see the exception of a job class:
 

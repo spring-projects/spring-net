@@ -49,7 +49,7 @@ Never edit `_site`, `_api` or `_content/xsd`: they are build output.
 
 ### Samples
 
-A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, where a test runs it. The page imports the region with a line of its own between blank lines, whose path starts from the root of the repository:
+A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, where a test runs it. What that project can't reference is in the test project of the package: the samples of Quartz 3 and of MSTest. The page imports the region with a line of its own between blank lines, whose path starts from the root of the repository:
 
 ```
 <<< @/test/Spring/Spring.Documentation.Tests/Start/QuickStartTests.cs#quick-start-program{3}[Program.cs]
