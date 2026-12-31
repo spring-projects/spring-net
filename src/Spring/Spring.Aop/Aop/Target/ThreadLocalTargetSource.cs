@@ -17,7 +17,6 @@
 using AopAlliance.Intercept;
 using Microsoft.Extensions.Logging;
 using Spring.Aop.Support;
-using Spring.Collections;
 using Spring.Util;
 
 namespace Spring.Aop.Target;
@@ -36,6 +35,10 @@ namespace Spring.Aop.Target;
 /// threads. However, state can be relied on during the operations of a
 /// single thread: for example, if one caller makes repeated calls on the
 /// AOP proxy.
+/// </p>
+/// <p>
+/// The target belongs to the thread, not to a call: while an async method waits, the next call on that thread gets the
+/// same object.
 /// </p>
 /// <p>
 /// This class act both as an introduction and as an interceptor, so it
@@ -60,10 +63,10 @@ public sealed class ThreadLocalTargetSource : AbstractPrototypeTargetSource,
     private LocalDataStoreSlot _targetInThread = Thread.AllocateDataSlot();
 
     /// <summary>
-    /// The set of managed targets, enabling us to keep track of the
-    /// targets we've created.
+    /// The targets that we've created, each instance once. It is also the lock for itself and for
+    /// <see cref="_targetInThread"/>.
     /// </summary>
-    private ISet _targetSet = new ListSet();
+    private readonly List<object> _targets = new();
 
     private int _invocations;
     private int _hits;
@@ -98,12 +101,13 @@ public sealed class ThreadLocalTargetSource : AbstractPrototypeTargetSource,
     /// <value>The number of thread bound objects created.</value>
     public int Objects
     {
-        get { return _targetSet.Count; }
-    }
-
-    private object ThreadBoundTarget
-    {
-        get { return Thread.GetData(_targetInThread); }
+        get
+        {
+            lock (_targets)
+            {
+                return _targets.Count;
+            }
+        }
     }
 
     /// <summary>
@@ -122,8 +126,9 @@ public sealed class ThreadLocalTargetSource : AbstractPrototypeTargetSource,
     /// <seealso cref="Spring.Aop.Target.AbstractPrototypeTargetSource.NewPrototypeInstance"/>
     public override Object GetTarget()
     {
-        ++_invocations;
-        object target = ThreadBoundTarget;
+        Interlocked.Increment(ref _invocations);
+        LocalDataStoreSlot slot = _targetInThread ?? throw new ObjectDisposedException(nameof(ThreadLocalTargetSource));
+        object target = Thread.GetData(slot);
         if (target == null)
         {
             if (logger.IsEnabled(LogLevel.Debug))
@@ -135,15 +140,36 @@ public sealed class ThreadLocalTargetSource : AbstractPrototypeTargetSource,
             }
 
             target = NewPrototypeInstance();
-            Thread.SetData(_targetInThread, target);
-            _targetSet.Add(target);
+            Keep(target);
+            Thread.SetData(slot, target);
         }
         else
         {
-            ++_hits;
+            Interlocked.Increment(ref _hits);
         }
 
-        return ThreadBoundTarget;
+        return target;
+    }
+
+    // Dispose takes the same lock, so a new target is either disposed by it, or here.
+    private void Keep(object target)
+    {
+        lock (_targets)
+        {
+            if (_targetInThread != null)
+            {
+                // by reference: targets that are equal to each other have to be disposed each
+                if (!_targets.Exists(kept => ReferenceEquals(kept, target)))
+                {
+                    _targets.Add(target);
+                }
+
+                return;
+            }
+        }
+
+        DisposeTarget(target);
+        throw new ObjectDisposedException(nameof(ThreadLocalTargetSource));
     }
 
     /// <summary>
@@ -164,30 +190,40 @@ public sealed class ThreadLocalTargetSource : AbstractPrototypeTargetSource,
     {
         logger.LogDebug("Destroying ThreadLocal bindings");
 
-        foreach (object target in _targetSet)
+        object[] targets;
+        lock (_targets)
         {
-            if (target is IDisposable)
+            targets = _targets.ToArray();
+            _targets.Clear();
+            _targetInThread = null;
+        }
+
+        foreach (object target in targets)
+        {
+            DisposeTarget(target);
+        }
+    }
+
+    private void DisposeTarget(object target)
+    {
+        if (target is IDisposable)
+        {
+            try
             {
-                try
+                ((IDisposable) target).Dispose();
+            }
+            catch (Exception ex)
+            {
+                if (logger.IsEnabled(LogLevel.Warning))
                 {
-                    ((IDisposable) target).Dispose();
-                }
-                catch (Exception ex)
-                {
-                    if (logger.IsEnabled(LogLevel.Warning))
-                    {
-                        logger.LogWarning(
-                            ex,
-                            "Thread-bound target of class '{TargetType}' " +
-                            "threw exception from it's IDisposable.Dispose() method.",
-                            target.GetType());
-                    }
+                    logger.LogWarning(
+                        ex,
+                        "Thread-bound target of class '{TargetType}' " +
+                        "threw exception from it's IDisposable.Dispose() method.",
+                        target.GetType());
                 }
             }
         }
-
-        _targetSet.Clear();
-        _targetInThread = null;
     }
 
     /// <summary>

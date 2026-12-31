@@ -62,7 +62,10 @@ public class CachedAopProxyFactory : DefaultAopProxyFactory
     /// </summary>
     public static void ClearCache()
     {
-        typeCache.Clear();
+        lock (typeCache)
+        {
+            typeCache.Clear();
+        }
     }
 
     /// <summary>
