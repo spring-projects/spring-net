@@ -17,6 +17,7 @@
 using Apache.NMS;
 using FakeItEasy;
 using NUnit.Framework;
+using Spring.Messaging.Nms.Connections;
 using Spring.Messaging.Nms.Listener;
 using Spring.Util;
 
@@ -159,6 +160,914 @@ public class SimpleMessageListenerContainerTests
         A.CallTo(() => session.CreateDurableConsumer(topic, name, null, false)).MustHaveHappened(shared ? 0 : 1, Times.Exactly);
         A.CallTo(() => session.CreateSharedConsumer(topic, name, null)).MustHaveHappened(shared && !durable ? 1 : 0, Times.Exactly);
         A.CallTo(() => session.CreateSharedDurableConsumer(topic, name, null)).MustHaveHappened(shared && durable ? 1 : 0, Times.Exactly);
+    }
+
+    [Test]
+    public void StopClosesTheSessionsOnASharedConnection([Values] bool caching)
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory(caching);
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+        Assert.That(provider.Sessions, Has.Count.EqualTo(1));
+
+        container.Stop();
+        container.Stop();
+        A.CallTo(() => provider.Sessions[0].Close()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => provider.Connection.Stop()).MustNotHaveHappened();
+
+        container.Start();
+        container.Start();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+        A.CallTo(() => provider.Sessions[1].Close()).MustNotHaveHappened();
+
+        container.Dispose();
+        A.CallTo(() => provider.Sessions[1].Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void AMessageThatArrivesWhileTheSessionClosesIsHandled()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        Listen(connectionFactory, listener);
+        IMessage message = A.Fake<IMessage>();
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() => provider.Consumers[0].SendMessage(message));
+
+        container.Stop();
+
+        A.CallTo(() => listener.OnMessage(message)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void AHandlerThatStopsTheContainerFinishesBeforeItsSessionCloses([Values] bool onAnotherThread)
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        using ManualResetEventSlim closed = new ManualResetEventSlim();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        bool closedTooEarly = false;
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            if (onAnotherThread)
+            {
+                Task.Run(container.Stop).GetAwaiter().GetResult();
+            }
+            else
+            {
+                container.Stop();
+            }
+
+            closedTooEarly = closed.IsSet;
+        });
+        Listen(connectionFactory, listener);
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(closed.Set);
+
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+
+        Assert.That(closed.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(closedTooEarly, Is.False);
+    }
+
+    [Test]
+    public void ThereIsNoConsumerBeforeTheFirstStart()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        container.AutoStartup = false;
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+        Assert.That(provider.Sessions, Is.Empty);
+
+        container.Start();
+        Assert.That(provider.Consumers, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void AFailedStartLeavesNoSessionBehind()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        container.AutoStartup = false;
+        container.ConcurrentConsumers = 2;
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+
+        provider.FailingConsumer = 2;
+        Assert.That(() => container.Start(), Throws.TypeOf<NMSException>());
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+        A.CallTo(() => provider.Sessions[0].Close()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => provider.Sessions[1].Close()).MustHaveHappenedOnceExactly();
+
+        container.Start();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(4));
+    }
+
+    // The consumer of a topic is its subscription. It goes only if it would receive in spite of the stop.
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    public void StopKeepsTheSubscriptionToATopicIfItCan(bool shared, bool closes)
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory sharedFactory = provider.NewSharedFactory();
+        container.PubSubDomain = true;
+        Listen(shared ? sharedFactory : provider.ConnectionFactory, A.Fake<IMessageListener>());
+
+        container.Stop();
+        A.CallTo(() => provider.Sessions[0].Close()).MustHaveHappened(closes ? 1 : 0, Times.Exactly);
+        container.Start();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(closes ? 2 : 1));
+    }
+
+    [Test]
+    public void StartKeepsTheSessionThatTheHandlerHasNotLeftYet([Values] bool inHandler)
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            if (inHandler)
+            {
+                container.Start();
+            }
+            else
+            {
+                using (ExecutionContext.SuppressFlow())
+                {
+                    Task starting = Task.Run(container.Start);
+                    Assert.That(starting.Wait(TimeSpan.FromSeconds(30)), Is.True, "Start() waits for the handler that waits for it");
+                }
+            }
+        });
+        Listen(connectionFactory, listener);
+
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+        container.Stop();
+
+        Assert.That(provider.Sessions, Has.Count.EqualTo(1));
+        A.CallTo(() => provider.Sessions[0].Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void AHandlerThatDisposesItsContainerStopsTheConnectionOnlyAfterItsSessionIsClosed()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim released = new ManualResetEventSlim();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        bool connectionRan = false;
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Dispose();
+            connectionRan = provider.Connection.IsStarted;
+        });
+        Listen(provider.ConnectionFactory, listener);
+        A.CallTo(() => provider.Connection.Close()).Invokes(released.Set);
+
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+
+        // ActiveMQ closes a session of a stopped connection without waiting for the message to be acknowledged.
+        Assert.That(released.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(connectionRan, Is.True);
+        A.CallTo(() => provider.Sessions[0].Close()).MustHaveHappened()
+            .Then(A.CallTo(() => provider.Connection.Stop()).MustHaveHappened())
+            .Then(A.CallTo(() => provider.Connection.Close()).MustHaveHappened());
+    }
+
+    [Test]
+    public void StartWaitsForASessionThatIsClosing()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        using ManualResetEventSlim closing = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() =>
+        {
+            closing.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+
+        Task stopping = Task.Run(container.Stop);
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Task starting = Task.Run(container.Start);
+        Assert.That(starting.Wait(TimeSpan.FromMilliseconds(500)), Is.False, "a second consumer beside the first one");
+        release.Set();
+
+        Assert.That(Task.WaitAll(new[] { stopping, starting }, TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void AnExceptionOfTheConnectionClosesTheSessions()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        using ManualResetEventSlim closed = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() =>
+        {
+            closed.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+            throw new NMSException("The connection is dead");
+        });
+
+        // Neither a close that takes long nor one that fails gets in the way of the recovery.
+        Task reported = Task.Run(() => container.OnException(new NMSException("Lost")));
+        Assert.That(reported.Wait(TimeSpan.FromSeconds(10)), Is.True);
+
+        Assert.That(closed.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2, TimeSpan.FromSeconds(10)), Is.True);
+        release.Set();
+    }
+
+    [Test]
+    public void TheRecoveryHasAThreadOfItsOwn()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim returned = new ManualResetEventSlim();
+        using ManualResetEventSlim recovered = new ManualResetEventSlim();
+        IExceptionListener exceptionListener = A.Fake<IExceptionListener>();
+        // ActiveMQ can report an exception on a thread that the recovery has to wait for.
+        A.CallTo(() => exceptionListener.OnException(A<Exception>._)).Invokes(() =>
+        {
+            if (returned.Wait(TimeSpan.FromSeconds(10)))
+            {
+                recovered.Set();
+            }
+        });
+        container.ExceptionListener = exceptionListener;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+
+        container.OnException(new NMSException("Lost"));
+        returned.Set();
+
+        Assert.That(recovered.Wait(TimeSpan.FromSeconds(30)), Is.True, "OnException waits for the recovery");
+        Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2, TimeSpan.FromSeconds(10)), Is.True);
+    }
+
+    [Test]
+    public void StartConnectsAnewAfterAStopDuringTheRecovery([Values] bool givenUp)
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim tried = new ManualResetEventSlim();
+        bool brokerIsDown = false;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (!brokerIsDown)
+            {
+                return provider.Connection;
+            }
+
+            tried.Set();
+            throw new NMSException("The broker is down");
+        });
+        container.RecoveryInterval = TimeSpan.FromMilliseconds(10);
+        if (givenUp)
+        {
+            container.MaxRecoveryTime = TimeSpan.Zero;
+        }
+
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+
+        brokerIsDown = true;
+        Task.Run(() => container.OnException(new NMSException("Lost")));
+        Assert.That(tried.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        if (givenUp)
+        {
+            Thread.Sleep(500);
+        }
+
+        container.Stop();
+        brokerIsDown = false;
+        Fake.ClearRecordedCalls(provider.ConnectionFactory);
+        container.Start();
+
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void StartConnectsAnewAfterTheConnectionHasFailedDuringAStop()
+    {
+        FakeProvider provider = new FakeProvider();
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        container.Stop();
+
+        container.OnException(new NMSException("Lost"));
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
+
+        container.Start();
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedTwiceExactly();
+        A.CallTo(() => provider.Connection.Close()).MustHaveHappenedOnceExactly();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+    }
+
+    // Closing a connection closes its sessions too, without waiting for one that is being closed already.
+    [Test]
+    public void TheRecoveryClosesAConnectionOfItsOwnAfterItsSessions()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim closing = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() =>
+        {
+            closing.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+
+        container.OnException(new NMSException("Lost"));
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Thread.Sleep(500);
+        // Nor do sessions belong on a connection that is about to be replaced.
+        container.Start();
+
+        A.CallTo(() => provider.Connection.Close()).MustNotHaveHappened();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(1));
+
+        release.Set();
+        Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2, TimeSpan.FromSeconds(10)), Is.True);
+        A.CallTo(() => provider.Connection.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void StartWaitsForTheHandlerBeforeItClosesTheConnectionThatFailed()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim stopped = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            stopped.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+        Listen(provider.ConnectionFactory, listener);
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(stopped.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        container.OnException(new NMSException("Lost"));
+        Task starting = Task.Run(container.Start);
+        Assert.That(starting.Wait(TimeSpan.FromMilliseconds(500)), Is.False, "didn't wait for the handler");
+        A.CallTo(() => provider.Connection.Close()).MustNotHaveHappened();
+
+        release.Set();
+        Assert.That(Task.WaitAll(new[] { handling, starting }, TimeSpan.FromSeconds(30)), Is.True);
+        A.CallTo(() => provider.Connection.Close()).MustHaveHappenedOnceExactly();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+    }
+
+    // Whatever stops or closes a connection can be waiting for the handler, and holds the connection meanwhile.
+    [Test]
+    public void AHandlersCallsDoNotWaitForTheConnection([Values] bool topic)
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim entered = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        using ManualResetEventSlim returned = new ManualResetEventSlim();
+        LockedListenerContainer locked = new LockedListenerContainer { PubSubDomain = topic };
+        container = locked;
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+            container.Stop();
+            if (!topic)
+            {
+                container.Start();
+            }
+
+            returned.Set();
+        });
+        Listen(provider.ConnectionFactory, listener);
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(entered.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        Monitor.Enter(locked.ConnectionMonitor);
+        try
+        {
+            release.Set();
+            Assert.That(returned.Wait(TimeSpan.FromSeconds(10)), Is.True, "the handler waits for the connection");
+        }
+        finally
+        {
+            Monitor.Exit(locked.ConnectionMonitor);
+        }
+
+        Assert.That(handling.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => provider.Connection.IsStarted != topic, TimeSpan.FromSeconds(10)), Is.True);
+        if (!topic)
+        {
+            Assert.That(SpinWait.SpinUntil(() => provider.Starts == 2, TimeSpan.FromSeconds(10)), Is.True, "no start");
+        }
+
+        Assert.That(provider.Sessions, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void AnotherStartCreatesNoConsumerOnAConnectionThatIsBeingReplaced()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim stopped = new ManualResetEventSlim();
+        using ManualResetEventSlim restart = new ManualResetEventSlim();
+        using ManualResetEventSlim restarted = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            stopped.Set();
+            restart.Wait(TimeSpan.FromSeconds(30));
+            container.Start();
+            restarted.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+        Listen(provider.ConnectionFactory, listener);
+        int sessionsAtClose = 0;
+        A.CallTo(() => provider.Connection.Close()).Invokes(() => sessionsAtClose = provider.Sessions.Count);
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(stopped.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        // The recovery finds the container stopped. The handler's Start() then waits for the handler, to close the
+        // connection that failed.
+        container.OnException(new NMSException("Lost"));
+        Thread.Sleep(500);
+        restart.Set();
+        Assert.That(restarted.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Thread.Sleep(500);
+        Assert.That(Task.Run(container.Start).Wait(TimeSpan.FromSeconds(30)), Is.True);
+        release.Set();
+
+        Assert.That(handling.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => sessionsAtClose > 0 && provider.Sessions.Count == 2, TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(sessionsAtClose, Is.EqualTo(1), "a session was created on the connection that failed");
+    }
+
+    [Test]
+    public void AHandlersStartThatCannotConnectIsTriedAgain([Values] bool topic)
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim stopped = new ManualResetEventSlim();
+        using ManualResetEventSlim restart = new ManualResetEventSlim();
+        bool brokerIsDown = false;
+        int attempts = 0;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (!brokerIsDown)
+            {
+                return provider.Connection;
+            }
+
+            Interlocked.Increment(ref attempts);
+            throw new NMSException("The broker is down");
+        });
+        container.PubSubDomain = topic;
+        container.RecoveryInterval = TimeSpan.FromMilliseconds(10);
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            stopped.Set();
+            restart.Wait(TimeSpan.FromSeconds(30));
+            container.Start();
+        });
+        Listen(provider.ConnectionFactory, listener);
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(stopped.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        // The connection of a topic is stopped by the handler's Stop(), so the new one has to be started again.
+        Assert.That(SpinWait.SpinUntil(() => provider.Connection.IsStarted != topic, TimeSpan.FromSeconds(10)), Is.True);
+
+        container.OnException(new NMSException("Lost"));
+        Thread.Sleep(500);
+        brokerIsDown = true;
+        restart.Set();
+        Assert.That(handling.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref attempts) > 1, TimeSpan.FromSeconds(10)), Is.True, "tried once");
+        brokerIsDown = false;
+
+        Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2 && provider.Connection.IsStarted, TimeSpan.FromSeconds(10)), Is.True);
+    }
+
+    [Test]
+    public void StartCreatesNothingAfterADisposeThatCameWhileItWaited()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim stopped = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            stopped.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+        Listen(provider.ConnectionFactory, listener);
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(stopped.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        container.OnException(new NMSException("Lost"));
+        Task starting = Task.Run(container.Start);
+        Thread.Sleep(500);
+        Task disposing = Task.Run(container.Dispose);
+        Thread.Sleep(500);
+        release.Set();
+
+        Assert.That(Task.WaitAll(new[] { handling, starting, disposing }, TimeSpan.FromSeconds(30)), Is.True);
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(1));
+        Assert.That(container.IsRunning, Is.False);
+    }
+
+    [Test]
+    public void AStartThatFailsLeavesTheRecoveryToConnect()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim stopped = new ManualResetEventSlim();
+        using ManualResetEventSlim restart = new ManualResetEventSlim();
+        using ManualResetEventSlim held = new ManualResetEventSlim();
+        using ManualResetEventSlim proceed = new ManualResetEventSlim();
+        using ManualResetEventSlim sleeping = new ManualResetEventSlim();
+        using ManualResetEventSlim wake = new ManualResetEventSlim();
+        bool brokerIsDown = false;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(
+            () => brokerIsDown ? throw new NMSException("The broker is down") : provider.Connection);
+        LockedListenerContainer locked = new LockedListenerContainer
+        {
+            Sleep = () =>
+            {
+                sleeping.Set();
+                wake.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
+        container = locked;
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            stopped.Set();
+            restart.Wait(TimeSpan.FromSeconds(30));
+            container.Start();
+        });
+        Listen(provider.ConnectionFactory, listener);
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(stopped.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        container.OnException(new NMSException("Lost"));
+        Thread.Sleep(500);
+
+        // A Start() from outside finds the container stopped, and is held where it waits for the handler.
+        Thread outside = null;
+        locked.BeforeConnectionFactoryRead = () =>
+        {
+            if (Thread.CurrentThread == outside)
+            {
+                outside = null;
+                held.Set();
+                proceed.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
+        Task starting = Task.Run(() =>
+        {
+            outside = Thread.CurrentThread;
+            container.Start();
+        });
+        Assert.That(held.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        // Meanwhile the handler's Start() can't connect, and the recovery waits to try again.
+        brokerIsDown = true;
+        restart.Set();
+        Assert.That(handling.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(sleeping.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        proceed.Set();
+        Assert.That(() => starting.Wait(TimeSpan.FromSeconds(30)), Throws.TypeOf<AggregateException>());
+        brokerIsDown = false;
+        wake.Set();
+
+        Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2 && provider.Connection.IsStarted, TimeSpan.FromSeconds(10)), Is.True);
+    }
+
+    [Test]
+    public void StartCreatesNothingAfterADisposeThatCameWhileItConnected()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim connecting = new ManualResetEventSlim();
+        using ManualResetEventSlim proceed = new ManualResetEventSlim();
+        LockedListenerContainer locked = new LockedListenerContainer { AutoStartup = false };
+        container = locked;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        locked.BeforeConnect = () =>
+        {
+            connecting.Set();
+            proceed.Wait(TimeSpan.FromSeconds(30));
+        };
+
+        Task starting = Task.Run(container.Start);
+        Assert.That(connecting.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Task disposing = Task.Run(container.Dispose);
+        Assert.That(SpinWait.SpinUntil(() => !container.Active, TimeSpan.FromSeconds(10)), Is.True);
+        proceed.Set();
+
+        Assert.That(Task.WaitAll(new[] { starting, disposing }, TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(provider.Sessions, Is.Empty);
+        Assert.That(container.IsRunning, Is.False);
+    }
+
+    // A shared connection isn't closed by Shutdown(), so the container can go on with it.
+    [Test]
+    public void StartAfterShutdownReceivesAgainOnASharedConnection()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            container.Start();
+        });
+        Listen(connectionFactory, listener);
+        container.Shutdown();
+
+        container.Start();
+        Assert.That(provider.Consumers, Has.Count.EqualTo(2));
+        provider.Consumers[1].SendMessage(A.Fake<IMessage>());
+
+        // The handler's own calls work again as well.
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).MustHaveHappenedOnceExactly();
+        Assert.That(container.IsRunning, Is.True);
+        A.CallTo(() => provider.Sessions[1].Close()).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void StartAfterShutdownThrowsWithAConnectionOfItsOwn()
+    {
+        FakeProvider provider = new FakeProvider();
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        container.Shutdown();
+        A.CallTo(() => provider.Connection.Close()).MustHaveHappenedOnceExactly();
+        // A closed connection creates no session.
+        A.CallTo(provider.Connection).WithReturnType<ISession>().Throws(new NMSException("Closed"));
+
+        Assert.That(() => container.Start(), Throws.TypeOf<NMSException>());
+    }
+
+    [Test]
+    public void StartDoesNothingWhileAShutdownWaitsForTheHandler()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        using ManualResetEventSlim closing = new ManualResetEventSlim();
+        using ManualResetEventSlim closed = new ManualResetEventSlim();
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() =>
+        {
+            closing.Set();
+            closed.Wait(TimeSpan.FromSeconds(30));
+        });
+        Task disposing = Task.Run(container.Shutdown);
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        Assert.That(Task.Run(container.Start).Wait(TimeSpan.FromSeconds(10)), Is.True, "waits for the shutdown");
+        closed.Set();
+
+        Assert.That(disposing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(container.IsRunning, Is.False);
+        Assert.That(provider.Sessions, Has.Count.EqualTo(1));
+    }
+
+    // The handler's Shutdown() leaves the release of the connection to whoever closes the last session.
+    [Test]
+    public void StartAfterAHandlersShutdownKeepsTheConnection()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim closing = new ManualResetEventSlim();
+        using ManualResetEventSlim closed = new ManualResetEventSlim();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() => container.Shutdown());
+        Listen(provider.ConnectionFactory, listener);
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() =>
+        {
+            closing.Set();
+            closed.Wait(TimeSpan.FromSeconds(30));
+        });
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        Task starting = Task.Run(container.Start);
+        Assert.That(starting.Wait(TimeSpan.FromMilliseconds(500)), Is.False, "didn't wait for the session");
+        closed.Set();
+
+        Assert.That(starting.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+        Assert.That(container.IsRunning, Is.True);
+        Thread.Sleep(500);
+        A.CallTo(() => provider.Connection.Close()).MustNotHaveHappened();
+    }
+
+    // Once a connection is stopped, closing a session doesn't wait for the handler at work on it.
+    [Test]
+    public void AHandlersStartClosesTheSessionsBeforeItStopsTheConnectionAgain()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim connected = new ManualResetEventSlim();
+        using ManualResetEventSlim proceed = new ManualResetEventSlim();
+        using ManualResetEventSlim closing = new ManualResetEventSlim();
+        using ManualResetEventSlim closed = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        LockedListenerContainer locked = new LockedListenerContainer();
+        container = locked;
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Stop();
+            container.Start();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+        Listen(provider.ConnectionFactory, listener);
+        A.CallTo(() => provider.Sessions[0].Close()).Invokes(() =>
+        {
+            closing.Set();
+            closed.Wait(TimeSpan.FromSeconds(30));
+        });
+        locked.AfterConnectionStart = () =>
+        {
+            connected.Set();
+            proceed.Wait(TimeSpan.FromSeconds(30));
+        };
+        Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
+        Assert.That(connected.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        // The Stop() comes while the handler's Start() is at the connection.
+        Task stopping = Task.Run(container.Stop);
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        proceed.Set();
+        Thread.Sleep(500);
+        A.CallTo(() => provider.Connection.Stop()).MustNotHaveHappened();
+
+        closed.Set();
+        release.Set();
+        Assert.That(Task.WaitAll(new[] { handling, stopping }, TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => !provider.Connection.IsStarted, TimeSpan.FromSeconds(10)), Is.True);
+    }
+
+    [Test]
+    public void NoConnectionIsCreatedForAContainerDisposedDuringTheRecovery()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim reached = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        LockedListenerContainer locked = new LockedListenerContainer
+        {
+            BeforeRefresh = () =>
+            {
+                reached.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
+        container = locked;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        container.OnException(new NMSException("Lost"));
+        Assert.That(reached.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        // The recovery finds the container running, and then has to wait for the connection.
+        Monitor.Enter(locked.ConnectionMonitor);
+        try
+        {
+            release.Set();
+            Thread.Sleep(500);
+            container.Dispose();
+        }
+        finally
+        {
+            Monitor.Exit(locked.ConnectionMonitor);
+        }
+
+        Thread.Sleep(500);
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
+    }
+
+    private void Listen(IConnectionFactory connectionFactory, IMessageListener listener)
+    {
+        container.ConnectionFactory = connectionFactory;
+        container.DestinationName = DESTINATION_NAME;
+        container.MessageListener = listener;
+        container.AfterPropertiesSet();
+    }
+
+    /// <summary>
+    /// A connection that knows if it is started, and records its sessions and consumers.
+    /// </summary>
+    private sealed class FakeProvider
+    {
+        private bool started;
+
+        public FakeProvider()
+        {
+            A.CallTo(() => Connection.Start()).Invokes(() =>
+            {
+                started = true;
+                Starts++;
+            });
+            A.CallTo(() => Connection.Stop()).Invokes(() => started = false);
+            A.CallTo(() => Connection.IsStarted).ReturnsLazily(() => started);
+            A.CallTo(Connection).WithReturnType<ISession>().ReturnsLazily(NewSession);
+            A.CallTo(Connection).WithReturnType<Task<ISession>>().ReturnsLazily(() => Task.FromResult(NewSession()));
+            A.CallTo(() => ConnectionFactory.CreateConnection()).Returns(Connection);
+        }
+
+        public IConnectionFactory ConnectionFactory { get; } = A.Fake<IConnectionFactory>();
+
+        public IConnection Connection { get; } = A.Fake<IConnection>();
+
+        public List<ISession> Sessions { get; } = new List<ISession>();
+
+        public List<SimpleMessageConsumer> Consumers { get; } = new List<SimpleMessageConsumer>();
+
+        /// <summary>How often the connection has been started.</summary>
+        public int Starts { get; private set; }
+
+        /// <summary>Which consumer can't be created; 0 for none.</summary>
+        public int FailingConsumer { get; set; }
+
+        public SingleConnectionFactory NewSharedFactory(bool caching = false) =>
+            caching ? new CachingConnectionFactory(ConnectionFactory) : new SingleConnectionFactory(ConnectionFactory);
+
+        private ISession NewSession()
+        {
+            ISession session = A.Fake<ISession>();
+            A.CallTo(session).WithReturnType<IMessageConsumer>().ReturnsLazily(NewConsumer);
+            A.CallTo(session).WithReturnType<Task<IMessageConsumer>>().ReturnsLazily(() => Task.FromResult(NewConsumer()));
+            Sessions.Add(session);
+            return session;
+        }
+
+        private IMessageConsumer NewConsumer()
+        {
+            if (FailingConsumer > 0 && --FailingConsumer == 0)
+            {
+                throw new NMSException("No consumer");
+            }
+
+            Consumers.Add(new SimpleMessageConsumer());
+            return Consumers[Consumers.Count - 1];
+        }
+    }
+
+    private sealed class LockedListenerContainer : SimpleMessageListenerContainer
+    {
+        public object ConnectionMonitor => sharedConnectionMonitor;
+
+        public Action BeforeRefresh { get; set; }
+
+        public Action AfterConnectionStart { get; set; }
+
+        public Action BeforeConnect { get; set; }
+
+        public Action BeforeConnectionFactoryRead { get; set; }
+
+        /// <summary>Replaces the wait between two attempts of a recovery.</summary>
+        public Action Sleep { get; set; }
+
+        public override IConnectionFactory ConnectionFactory
+        {
+            get
+            {
+                BeforeConnectionFactoryRead?.Invoke();
+                return base.ConnectionFactory;
+            }
+        }
+
+        protected override void EstablishSharedConnection()
+        {
+            BeforeConnect?.Invoke();
+            base.EstablishSharedConnection();
+        }
+
+        protected override void SleepInBetweenRecoveryAttempts()
+        {
+            if (Sleep != null)
+            {
+                Sleep();
+            }
+            else
+            {
+                base.SleepInBetweenRecoveryAttempts();
+            }
+        }
+
+        protected override void StartSharedConnection()
+        {
+            base.StartSharedConnection();
+            AfterConnectionStart?.Invoke();
+        }
+
+        protected override void RefreshConnectionUntilSuccessful()
+        {
+            BeforeRefresh?.Invoke();
+            base.RefreshConnectionUntilSuccessful();
+        }
     }
 
     internal class BadSessionAwareMessageListener : ISessionAwareMessageListener
