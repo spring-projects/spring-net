@@ -41,15 +41,17 @@ public interface IAsyncOrders
     Task Save(Task answer);
 }
 
+#region async-transaction-scope
 public class AsyncOrders(AdoTemplate ado) : IAsyncOrders
 {
-    [Transaction(AsyncFlowOption = System.Transactions.TransactionScopeAsyncFlowOption.Enabled)]
+    [Transaction]
     public async Task Save(Task answer)
     {
         ado.Insert("saved");
-        await answer;
+        await answer; // the transaction is still open, and rolls back if this fails
     }
 }
+#endregion
 
 public class ScopeTransactionTests
 {
@@ -144,13 +146,45 @@ public class ScopeTransactionTests
     }
 
     [Test]
-    public void AsyncFlowOptionDoesNotAllowAsyncMethods()
+    public async Task AnAsyncMethodHasItsTransactionUntilItsTaskHasEnded()
     {
         var ado = SampleTransactions.CreateTable("scope-async.db");
         var orders = SampleTransactions.Proxy<IAsyncOrders>(new AsyncOrders(ado), new TxScopeTransactionManager());
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Assert.That(() => { _ = orders.Save(Task.CompletedTask); }, Throws.TypeOf<TransactionUsageException>());
+        Task refused = orders.Save(answer.Task);
+        answer.SetException(new TimeoutException());
+
+        await Assert.ThatAsync(() => refused, Throws.TypeOf<TimeoutException>());
         Assert.That(ado.Entries(), Is.Empty);
+
+        await orders.Save(Task.Delay(1));
+        Assert.That(ado.Entries(), Is.EqualTo(new[] { "saved" }));
+    }
+
+    [Test]
+    public async Task ExecuteAsyncWaitsForTheWork()
+    {
+        var ado = SampleTransactions.CreateTable("scope-execute-async.db");
+        var transactionManager = new TxScopeTransactionManager();
+
+        #region transactions-in-code-async
+        var template = new TransactionTemplate(transactionManager);
+
+        await template.ExecuteAsync(async status =>
+        {
+            ado.Insert("tea");
+            await Task.Delay(1); // for example, a call to another system
+        });
+        #endregion
+
+        await Assert.ThatAsync(() => template.ExecuteAsync(async _ =>
+        {
+            ado.Insert("milk");
+            await Task.Yield();
+            throw new TimeoutException();
+        }), Throws.TypeOf<TimeoutException>());
+        Assert.That(ado.Entries(), Is.EqualTo(new[] { "tea" }));
     }
 
     [Test]

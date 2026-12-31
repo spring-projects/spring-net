@@ -29,7 +29,7 @@ Spring.Threading.ThreadStaticStorage.UseAsyncLocal = true;
 
 - On .NET Framework, call `LogicalThreadContext.SetStorage(new ThreadStaticStorage())` too. Not in a web application: `Spring.Web` sets a storage of its own.
 - The values also flow into tasks that you start and don't wait for. Test the setting with your application.
-- It doesn't make `[Transaction]` work on [async methods](../aspects/async.md).
+- It doesn't change which [async methods](../aspects/async.md#transactions) `[Transaction]` refuses.
 
 ## Share a few objects
 

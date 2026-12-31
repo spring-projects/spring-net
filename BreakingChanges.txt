@@ -271,14 +271,22 @@ Changes (3.1 to 4.0)
    - Spaces and empty entries in a list of exception names are left out: "A, B" now means A and B, and "A,,B" no longer
      matches every exception. A list without a name is rejected.
 
-29. A call to an async method that needs a transaction throws a TransactionUsageException, and the method doesn't run. The
+29. An async method that needs a transaction has it until its work has ended, or the call throws. Until now, the
    transaction committed when the method returned its task, before the work was done, and no later failure rolled it back.
-   - This applies to methods that return a Task, a ValueTask or an IAsyncEnumerable<T>, with [Transaction] on the method,
-     its class or its interface, <tx:advice> or TransactionProxyFactoryObject. A method that returns a completed task is
-     refused, too.
-   - Make the method synchronous, or remove the transaction and open a TransactionScope inside the method. The propagations
-     Never and NotSupported are still allowed.
-   - TransactionTemplate rolls back and throws the same exception when its callback returns such an object.
+   - With TxScopeTransactionManager, a method that returns a Task or a ValueTask, with or without a result, has its
+     transaction until that has ended. An exception or a cancellation rolls it back, by the rules of the attribute.
+   - Work after an await is now in that transaction. It keeps its locks for that long, and two connections that are open
+     at the same time need a distributed transaction. Await every call that joins the transaction: if one still runs at
+     the commit, everything is rolled back.
+   - In all other cases the call throws a TransactionUsageException, and the method doesn't run, even if it would return
+     a completed task: with another transaction manager (HibernateTxScopeTransactionManager included), with
+     AsyncFlowOption.Suppress, with a TransactionSynchronization other than Never on the manager, while transaction
+     synchronization is active, inside a transaction that another manager has bound to the thread (ADO.NET, Hibernate,
+     NMS or MSMQ), and for an IAsyncEnumerable<T> or a class derived from Task.
+   - This applies to [Transaction] on the method, its class or its interface, <tx:advice> and
+     TransactionProxyFactoryObject. The propagations Never and NotSupported are still allowed with every manager.
+   - TransactionTemplate.Execute rolls back and throws the same exception when its callback returns such an object. Use
+     ExecuteAsync, which is new, with a TxScopeTransactionManager, or make the callback synchronous.
    - An async void method is not recognized. Its transaction still commits too early.
 
 30. SimplePool passes an object that it drops to IPoolableObjectFactory.DestroyObject: when ValidateObject rejects it, or

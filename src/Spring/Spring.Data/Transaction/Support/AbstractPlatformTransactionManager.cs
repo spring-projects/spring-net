@@ -140,6 +140,12 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
     }
 
     /// <summary>
+    /// Whether a transaction of this manager can last as long as the work of an async method. That takes a transaction
+    /// that goes along with the method after an await, and that any thread can complete.
+    /// </summary>
+    internal virtual bool CanFollowAsyncMethod => false;
+
+    /// <summary>
     /// Sets and gets whether nested transactions are allowed. Default is false.
     /// </summary>
     /// <remarks>

@@ -43,7 +43,8 @@ public class TxScopeTransactionManager : AbstractPlatformTransactionManager, IIn
     /// Initializes a new instance of the <see cref="TxScopeTransactionManager"/> class.
     /// </summary>
     /// <remarks>This is indented only for unit testing purposes and should not be
-    /// called by production application code.</remarks>
+    /// called by production application code. All transactions share the adapter, so a manager created this way refuses
+    /// async methods.</remarks>
     /// <param name="txAdapter">The tx adapter.</param>
     public TxScopeTransactionManager(ITransactionScopeAdapter txAdapter)
     {
@@ -57,6 +58,10 @@ public class TxScopeTransactionManager : AbstractPlatformTransactionManager, IIn
     {
         // placeholder for more advanced configurations.
     }
+
+    // The transaction is that of System.Transactions, which flows with an async method. An injected adapter is shared by
+    // all transactions and holds one scope, so overlapping calls would end each other's.
+    internal override bool CanFollowAsyncMethod => txAdapter == null;
 
     protected override object DoGetTransaction()
     {

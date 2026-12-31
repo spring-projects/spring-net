@@ -109,6 +109,7 @@ public class TransactionTemplateTests
 
         Assert.That(() => template.Execute(_ => result), Throws.TypeOf<TransactionUsageException>()
             .With.Message.Contains("System.Transactions.TransactionScope")
+            .And.Message.Contains("ExecuteAsync")
             .And.Message.Contains("https://springframework.net/docs/4.x/aspects/async/"));
         Assert.That((manager.begun, manager.commits, manager.rollbacks), Is.EqualTo((1, 0, 1)));
 
