@@ -1632,7 +1632,6 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// <param name="introductions">the introductions for the chain</param>
     protected internal virtual void CopyConfigurationFrom(AdvisedSupport other, ITargetSource targetSource, IList<IAdvisor> advisors, IList<IIntroductionAdvisor> introductions)
     {
-        CopyFrom(other);
         this.AdvisorChainFactory = other.advisorChainFactory;
         this.m_targetSource = targetSource;
 //            this.cachedProxyType = other.cachedProxyType;
@@ -1664,6 +1663,9 @@ public class AdvisedSupport : ProxyConfig, IAdvised
 
         UpdateAdvisorsArray();
         AdviceChanged();
+
+        // the flags come last, because a frozen configuration refuses the changes that make up the copy
+        CopyFrom(other);
     }
 
     /// <summary>

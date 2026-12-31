@@ -539,6 +539,43 @@ public sealed class ProxyFactoryObjectTests
     }
 
     [Test]
+    public void AFrozenPrototypeGivesMoreThanOneProxy()
+    {
+        CountingBeforeAdvice advice = new();
+        ProxyFactoryObject fac = CreateFrozenPrototypeFactory(advice);
+
+        object first = fac.GetObject();
+        object second = fac.GetObject();
+
+        Assert.That(second, Is.Not.SameAs(first));
+        Assert.That(((ITimeStamped) second).TimeStamp, Is.EqualTo(new DateTime(2000, 1, 1)));
+        _ = ((ITestObject) second).Age;
+        Assert.That(advice.GetCalls("get_Age"), Is.EqualTo(1));
+        Assert.That(((IAdvised) second).IsFrozen, Is.True);
+    }
+
+    [Test]
+    public void TheFirstProxyOfAFrozenPrototypeIsFrozen()
+    {
+        ProxyFactoryObject fac = CreateFrozenPrototypeFactory(new CountingBeforeAdvice());
+
+        IAdvised first = (IAdvised) fac.GetObject();
+
+        Assert.That(first.IsFrozen, Is.True);
+        Assert.Throws<AopConfigException>(() => first.AddAdvisor(new PointcutForVoid()));
+    }
+
+    private static ProxyFactoryObject CreateFrozenPrototypeFactory(IMethodBeforeAdvice advice)
+    {
+        ProxyFactoryObject fac = new() { IsSingleton = false, IsFrozen = true, Target = new TestObject() };
+        fac.AddInterface(typeof(ITestObject));
+        fac.AddAdvisor(new DefaultPointcutAdvisor(advice));
+        TimestampIntroductionInterceptor mixin = new(new DateTime(2000, 1, 1));
+        fac.AddIntroduction(new DefaultIntroductionAdvisor(mixin, typeof(ITimeStamped)));
+        return fac;
+    }
+
+    [Test]
     public void TargetAtEndOfInterceptorList()
     {
         GoodCommand target = new GoodCommand();

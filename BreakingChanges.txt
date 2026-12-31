@@ -623,6 +623,10 @@ Changes (3.1 to 4.0)
      named for the proxy, now stays. If your target doesn't implement an interface that you named, a call of it fails.
    - ReplaceIntroduction throws an ArgumentException for a mixin that doesn't implement its interfaces.
 
+60. A ProxyFactoryObject with IsSingleton = false and IsFrozen = true gives more than one proxy. The second GetObject
+   threw an AopConfigException. The first proxy is frozen now, too: its advice can no longer be changed through
+   IAdvised.
+
 Changes (3.0.x to 3.1)
 ========================
 
