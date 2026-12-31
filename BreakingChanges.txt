@@ -695,6 +695,13 @@ Changes (3.1 to 4.0)
       whose creation replaces its own definition.
     - As before, a factory can be used after Dispose, and what it creates then stays until it is disposed again.
 
+68. A child factory or context keeps answering with the object of its parent after it has used the name itself.
+    - When a child had given an object that only its parent defines, and then looked for objects by their type, for example
+      with GetObjectNamesForType, the next child.GetObject for that name created a singleton of its own and kept it. It
+      gives the parent's again, also for "&name" and aliases that the parent knows, and follows a replacement of the
+      definition in the parent.
+    - The same happened after child.ConfigureObject or ApplyObjectPropertyValues with such a name.
+
 Changes (3.0.x to 3.1)
 ========================
 
