@@ -476,9 +476,9 @@ public class DefaultListableObjectFactory :
                         && definition.IsSingleton
                         && !definition.IsLazyInit)
                     {
-                        Type objectType = ResolveObjectType(definition, name);
-                        if (objectType != null
-                            && typeof(IFactoryObject).IsAssignableFrom(definition.ObjectType))
+                        // With a factory-object the definition names no type. With a static factory method it names the
+                        // class of the method, so the type of the object is predicted.
+                        if (!StringUtils.HasText(definition.FactoryObjectName) && IsFactoryObject(name, definition))
                         {
                             IFactoryObject factoryObject = (IFactoryObject) GetObject(
                                 ObjectFactoryUtils.BuildFactoryObjectName(name));

@@ -529,6 +529,20 @@ Changes (3.1 to 4.0)
    - Attributes, and maps that name the class's own method, work as before. A custom ITransactionAttributeSource is
      asked a second time, with the class, when it answers null for the proxy type.
 
+54. An object factory now gives the right answers about factory objects (IFactoryObject):
+   - GetType("&x") gives the type of the factory object also after it has been created. It gave the type of what the
+     factory object makes.
+   - For a singleton factory object whose product is not a singleton, IsPrototype("x") is true and IsPrototype("&x")
+     is false. It was the other way round. PrototypeTargetSource, ThreadLocalTargetSource and SimplePoolTargetSource
+     therefore accept "x", which they rejected as a singleton, and reject "&x".
+   - IsPrototype("x") can now create the factory object, to ask it.
+   - IsPrototype answers for a factory object that was registered as an instance, where it threw a
+     NullReferenceException, and throws NoSuchObjectDefinitionException for a name the factory does not know.
+   - The startup no longer stops when a static factory method of a class that is a factory object returns an ordinary
+     object.
+   - The startup no longer has a factory object with IsSingleton false, which a static factory method makes, create an
+     object.
+
 Changes (3.0.x to 3.1)
 ========================
 

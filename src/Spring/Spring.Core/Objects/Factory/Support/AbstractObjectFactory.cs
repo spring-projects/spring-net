@@ -1412,7 +1412,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         if (objectInstance != null)
         {
             IFactoryObject factoryObject = objectInstance as IFactoryObject;
-            if (factoryObject != null & !IsFactoryDereference(objectName))
+            if (factoryObject != null && !IsFactoryDereference(name))
             {
                 return GetTypeForFactoryObject(factoryObject);
             }
@@ -1878,6 +1878,15 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     public bool IsPrototype(string name)
     {
         string objectName = TransformedObjectName(name);
+
+        // an instance that exists, which may be one without a definition
+        object objectInstance = GetSingleton(objectName);
+        if (objectInstance != null)
+        {
+            // a factory object that exists is shared, what it makes may not be
+            return !IsFactoryDereference(name) && objectInstance is IFactoryObject { IsSingleton: false };
+        }
+
         IObjectFactory parentFactory = ParentObjectFactory;
         if (parentFactory != null && !ContainsObjectDefinition(objectName))
         {
@@ -1886,6 +1895,10 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         }
 
         RootObjectDefinition od = GetMergedObjectDefinition(objectName, false);
+        if (od == null)
+        {
+            throw new NoSuchObjectDefinitionException(objectName);
+        }
 
         // In case of FactoryObject, return singleton status of created object if not a dereference
         if (od.IsPrototype)
@@ -1896,7 +1909,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         else
         {
             // not a prototype, however factory object may still produce a prototype object
-            if (IsFactoryDereference(name) && IsObjectTypeMatch(objectName, od, typeof(IFactoryObject)))
+            if (!IsFactoryDereference(name) && typeof(IFactoryObject).IsAssignableFrom(PredictObjectType(objectName, od)))
             {
                 IFactoryObject factoryObject = GetFactoryObject(objectName);
                 return (!factoryObject.IsSingleton);
