@@ -1821,16 +1821,41 @@ public sealed class DefaultListableObjectFactoryTests
     [Test]
     public void TestRegistrationOfManyBeanDefinitionsIsFastEnough()
     {
-        AssertCostPerObjectDoesNotGrow(count =>
-        {
-            var bf = new DefaultListableObjectFactory();
-            bf.RegisterObjectDefinition("b", new RootObjectDefinition(typeof(B)));
+        const int batchSize = 1_000;
+        const int batches = 100;
 
-            for (int i = 0; i < count; i++)
+        static void Register(DefaultListableObjectFactory factory, int from, int count)
+        {
+            for (int i = from; i < from + count; i++)
             {
-                bf.RegisterObjectDefinition("a" + i, new RootObjectDefinition(typeof(A)));
+                factory.RegisterObjectDefinition("a" + i, new RootObjectDefinition(typeof(A)));
             }
-        });
+        }
+
+        // JIT compilation and type loading happen here, outside the measured batches
+        Register(new DefaultListableObjectFactory(), 0, 10 * batchSize);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+
+        // Comparing whole runs fails on a busy machine, where the long run is interrupted more often than the short
+        // one. One factory is filled instead, and the best batch of its first tenth is compared with that of its last
+        // tenth: a batch is short enough for some of ten to run undisturbed.
+        var bf = new DefaultListableObjectFactory();
+        var times = new TimeSpan[batches];
+        for (int batch = 0; batch < batches; batch++)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            Register(bf, batch * batchSize, batchSize);
+            times[batch] = stopwatch.Elapsed;
+        }
+
+        TimeSpan first = times.Take(batches / 10).Min();
+        TimeSpan last = times.Skip(batches - batches / 10).Min();
+
+        // about 1 when the cost per definition is constant, far above 10 when it grows with the number of definitions
+        Assert.That(last.TotalMilliseconds / first.TotalMilliseconds, Is.LessThan(10),
+            $"{batchSize} definitions took {first.TotalMilliseconds:F2} ms at the start and {last.TotalMilliseconds:F2} ms " +
+            $"after {(batches - batches / 10) * batchSize} others");
     }
 
     [Test]

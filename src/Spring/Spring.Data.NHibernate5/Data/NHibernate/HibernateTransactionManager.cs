@@ -60,8 +60,12 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
 
     private bool autodetectDbProvider = true;
 
-    // Whether AfterPropertiesSet found the DbProvider, so that AutodetectDbProvider can drop it again.
+    // Whether the DbProvider is the detected one, so that AutodetectDbProvider can drop it again.
     private bool dbProviderDetected;
+
+    // The constructor with a SessionFactory runs before DbProvider and AutodetectDbProvider can be set, so the warning
+    // about a missing provider waits for AfterPropertiesSet, or else for the first transaction.
+    private bool dbProviderWarningPending;
 
     private Object entityInterceptor;
 
@@ -88,7 +92,8 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
     public HibernateTransactionManager(ISessionFactory sessionFactory)
     {
         this.sessionFactory = sessionFactory;
-        AfterPropertiesSet();
+        Initialize();
+        dbProviderWarningPending = true;
     }
 
     /// <summary>
@@ -354,6 +359,11 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
     protected override void DoBegin(object transaction, ITransactionDefinition definition)
     {
         HibernateTransactionObject txObject = (HibernateTransactionObject) transaction;
+
+        if (dbProviderWarningPending)
+        {
+            WarnIfNoDbProvider();
+        }
 
         // Connections that can be suspended are unbound by now. Any other one makes it impossible to bind ours below.
         if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider))
@@ -924,6 +934,12 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
     /// </exception>
     public void AfterPropertiesSet()
     {
+        Initialize();
+        WarnIfNoDbProvider();
+    }
+
+    private void Initialize()
+    {
         if (SessionFactory == null)
         {
             throw new ArgumentException("sessionFactory is required");
@@ -947,13 +963,20 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
                 DbProvider = sfDbProvider;
                 dbProviderDetected = true;
             }
-            else
-            {
-                log.LogWarning("The Hibernate SessionFactory has no DbProvider that HibernateTransactionManager can use, " +
-                               "so AdoTemplate does not take part in its transactions. Set the DbProvider property of the " +
-                               "transaction manager to the DbProvider of the AdoTemplate, or AutodetectDbProvider to false " +
-                               "if no AdoTemplate is used with it");
-            }
+        }
+    }
+
+    private void WarnIfNoDbProvider()
+    {
+        dbProviderWarningPending = false;
+
+        if (this.autodetectDbProvider && DbProvider == null
+            && SessionFactoryUtils.GetConfiguredDbProvider(SessionFactory) == null)
+        {
+            log.LogWarning("The Hibernate SessionFactory has no DbProvider that HibernateTransactionManager can use, " +
+                           "so AdoTemplate does not take part in its transactions. Set the DbProvider property of the " +
+                           "transaction manager to the DbProvider of the AdoTemplate, or AutodetectDbProvider to false " +
+                           "if no AdoTemplate is used with it");
         }
     }
 }

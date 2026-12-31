@@ -15,7 +15,9 @@
  */
 
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Reflection;
+using System.Threading;
 
 namespace Spring.Objects.Factory.Support;
 
@@ -31,6 +33,11 @@ public class MethodOverrides : IEnumerable<MethodOverride>
     private HashSet<MethodOverride> _overrides;
 
     private HashSet<string> _overloadedMethodNames;
+
+    // The overrides found for generic methods. Finding one lists the methods of the class, and a replacer asks on
+    // every call. Kept here, an entry lives no longer than the definition does.
+    [NonSerialized]
+    private ConcurrentDictionary<MethodInfo, MethodOverride> _genericMethodOverrides;
 
     /// <summary>
     /// Creates a new instance of the
@@ -79,6 +86,8 @@ public class MethodOverrides : IEnumerable<MethodOverride>
                 {
                     _overrides.Add(@override);
                 }
+
+                _genericMethodOverrides = null;
             }
 
             if (other._overloadedMethodNames != null && other._overloadedMethodNames.Count > 0)
@@ -104,6 +113,7 @@ public class MethodOverrides : IEnumerable<MethodOverride>
     {
         _overrides = _overrides ?? new HashSet<MethodOverride>();
         _overrides.Add(theOverride);
+        _genericMethodOverrides = null;
     }
 
     /// <summary>
@@ -173,8 +183,16 @@ public class MethodOverrides : IEnumerable<MethodOverride>
             return GetOverride(method);
         }
 
-        MethodInfo[] methods = objectType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        return _overrides.FirstOrDefault(o => o.Matches(method) && !methods.Any(m => !m.IsGenericMethod && o.Matches(m)));
+        // 'method' says which class it was taken from, so it is enough of a key
+        ConcurrentDictionary<MethodInfo, MethodOverride> found = LazyInitializer.EnsureInitialized(ref _genericMethodOverrides);
+        if (!found.TryGetValue(method, out MethodOverride result))
+        {
+            MethodInfo[] methods = objectType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            result = found.GetOrAdd(method,
+                _overrides.FirstOrDefault(o => o.Matches(method) && !methods.Any(m => !m.IsGenericMethod && o.Matches(m))));
+        }
+
+        return result;
     }
 
     /// <inheritdoc />
