@@ -82,6 +82,10 @@ public class AdvisedSupport : ProxyConfig, IAdvised
 
     private readonly HashSet<Type> _namedInterfaces = new HashSet<Type>();
 
+    // The interfaces that are the target's, named by the caller or detected. The target answers one of them while
+    // no introduction names it.
+    private readonly HashSet<Type> _targetInterfaces = new HashSet<Type>();
+
     /// <summary>
     /// The <see cref="Spring.Aop.ITargetSource"/> for this instance.
     /// </summary>
@@ -193,7 +197,13 @@ public class AdvisedSupport : ProxyConfig, IAdvised
         interfaceMap = new Dictionary<Type, IIntroductionAdvisor>();
         foreach (var pair in map)
         {
-            interfaceMap[Type.GetType(pair.Key)] = pair.Value;
+            Type intf = Type.GetType(pair.Key);
+            interfaceMap[intf] = pair.Value;
+            // of the target's interfaces, the serialized form holds those that no introduction took
+            if (pair.Value == null)
+            {
+                _targetInterfaces.Add(intf);
+            }
         }
 
         m_targetSource = (ITargetSource) info.GetValue("targetSource", typeof(ITargetSource));
@@ -361,6 +371,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     {
         this.interfaceMap.Clear();
         _namedInterfaces.Clear();
+        _targetInterfaces.Clear();
         if (value != null)
         {
             for (int i = 0; i < value.Count; i++)
@@ -727,9 +738,10 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// </exception>
     public virtual void RemoveIntroduction(int index)
     {
-        DieIfFrozen("Cannot remove introduction: config is frozen");
         lock (this.SyncRoot)
         {
+            // inside the lock, because ProxyFactoryObject freezes while it holds it
+            DieIfFrozen("Cannot remove introduction: config is frozen");
             if (index < 0 || index >= _introductions.Count)
             {
                 throw new AopConfigException(
@@ -737,14 +749,9 @@ public class AdvisedSupport : ProxyConfig, IAdvised
                     " introductions.");
             }
 
-            IIntroductionAdvisor advisor = _introductions[index];
-            // remove all interfaces introduced by the advisor...
-            foreach (Type intf in advisor.Interfaces)
-            {
-                RemoveInterface(intf);
-            }
-
+            IIntroductionAdvisor removed = _introductions[index];
             this._introductions.RemoveAt(index);
+            AssignInterfaces(removed.Interfaces);
         }
     }
 
@@ -846,29 +853,20 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// </exception>
     public virtual void AddIntroduction(int index, IIntroductionAdvisor introductionAdvisor)
     {
-        DieIfFrozen("Cannot add introduction: config is frozen");
-        introductionAdvisor.ValidateInterfaces();
-
         lock (this.SyncRoot)
         {
+            DieIfFrozen("Cannot add introduction: config is frozen");
+            introductionAdvisor.ValidateInterfaces();
+
+            IEnumerable<Type> concerned = introductionAdvisor.Interfaces;
             if (index < this._introductions.Count)
             {
+                concerned = concerned.Concat(this._introductions[index].Interfaces);
                 this._introductions.RemoveAt(index);
             }
 
             this._introductions.Insert(index, introductionAdvisor);
-
-            int intfCount = this.interfaceMap.Count;
-            // If the advisor passed validation we can make the change
-            foreach (Type intf in introductionAdvisor.Interfaces)
-            {
-                this.interfaceMap[intf] = introductionAdvisor;
-            }
-
-            if (this.interfaceMap.Count != intfCount)
-            {
-                InterfacesChanged();
-            }
+            AssignInterfaces(concerned);
         }
     }
 
@@ -920,8 +918,17 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// <exception cref="AopConfigException">
     /// If the supplied <paramref name="index"/> is out of range.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// If the mixin of the <paramref name="introduction"/> doesn't implement its interfaces.
+    /// </exception>
+    /// <remarks>
+    /// The replacement takes the place of the old one. An interface that only the old one named goes back to the
+    /// target, if it is one of the target's interfaces, and leaves the proxy otherwise.
+    /// </remarks>
     public virtual void ReplaceIntroduction(int index, IIntroductionAdvisor introduction)
     {
+        introduction.ValidateInterfaces();
+
         lock (this.SyncRoot)
         {
             if (index < 0 || index >= _introductions.Count)
@@ -932,8 +939,49 @@ public class AdvisedSupport : ProxyConfig, IAdvised
                     " introductions.");
             }
 
+            IIntroductionAdvisor replaced = _introductions[index];
             _introductions[index] = introduction;
+            // unlike adding and removing, replacing never refused a frozen configuration
+            AssignInterfaces(introduction.Interfaces.Concat(replaced.Interfaces));
         }
+    }
+
+    // Every change of the introductions ends here, with the interfaces of those that came and went. The last
+    // introduction of the list that names an interface answers it, else the target where the interface is one of
+    // its own, else the interface leaves the proxy. Access is not synchronized.
+    private void AssignInterfaces(IEnumerable<Type> interfaces)
+    {
+        // while no entry is the target's, its interfaces are detected anew for the next proxy
+        if (this.autoDetectInterfaces && CountNonIntroductionInterfaces() == 0)
+        {
+            _targetInterfaces.IntersectWith(_namedInterfaces);
+        }
+
+        foreach (Type intf in interfaces)
+        {
+            IIntroductionAdvisor answering = null;
+            for (int i = this._introductions.Count - 1; i >= 0 && answering == null; i--)
+            {
+                if (this._introductions[i].Interfaces.Contains(intf))
+                {
+                    answering = this._introductions[i];
+                }
+            }
+
+            if (answering != null || _targetInterfaces.Contains(intf))
+            {
+                // no introduction is the target
+                this.interfaceMap[intf] = answering;
+            }
+            else
+            {
+                this.interfaceMap.Remove(intf);
+            }
+        }
+
+        // a proxy type holds which introduction answers each interface, so a new one is needed
+        // although the interfaces may be the same
+        InterfacesChanged();
     }
 
     /// <summary>
@@ -1162,6 +1210,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     protected virtual void AddInterfaceInternal(Type intf)
     {
         this.interfaceMap[intf] = null;
+        _targetInterfaces.Add(intf);
     }
 
     /// <summary>
@@ -1185,6 +1234,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
             {
                 this.interfaceMap.Remove(intf);
                 _namedInterfaces.Remove(intf);
+                _targetInterfaces.Remove(intf);
                 InterfacesChanged();
                 return true;
             }
@@ -1487,11 +1537,14 @@ public class AdvisedSupport : ProxyConfig, IAdvised
                )
             {
                 this.interfaceMap.Clear();
+                // what was detected before is detected anew, what the caller named stays
+                _targetInterfaces.IntersectWith(_namedInterfaces);
                 // add all target interfaces
                 Type[] targetInterfaces = ReflectionUtils.GetInterfaces(this.TargetType);
                 foreach (Type targetInterface in targetInterfaces)
                 {
                     this.interfaceMap[targetInterface] = null;
+                    _targetInterfaces.Add(targetInterface);
                 }
 
                 // add introduced interfaces
@@ -1586,6 +1639,8 @@ public class AdvisedSupport : ProxyConfig, IAdvised
 //            this.cachedProxyConstructor = other.cachedProxyConstructor;
         this.Interfaces = new List<Type>(other.Interfaces);
         _namedInterfaces.UnionWith(other._namedInterfaces);
+        // the setter above took every interface for one of the target's, those of introductions among them
+        _targetInterfaces.IntersectWith(other._targetInterfaces);
         foreach (Type intf in other.interfaceMap.Keys)
         {
             this.interfaceMap[intf] = other.interfaceMap[intf];

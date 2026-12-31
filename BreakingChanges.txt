@@ -613,6 +613,16 @@ Changes (3.1 to 4.0)
      answers an interface, or in whether they can be serialized. With the same introductions in another order, the
      second proxy called the wrong one.
 
+59. A proxy that a ProxyFactory or a ProxyFactoryObject makes after its introductions have changed follows the change.
+   Proxies that exist keep their type. The last introduction in the list that names an interface answers it; else the
+   target does, if the interface is one of its own; else the proxy doesn't have it.
+   - An introduction that is added or replaced answers its interfaces also where the factory had them before. A later
+     proxy could still call the old mixin or the target. A singleton ProxyFactoryObject gives a new proxy after any
+     change of its introductions.
+   - RemoveIntroduction took all interfaces of the introduction away. One that another introduction names, or that you
+     named for the proxy, now stays. If your target doesn't implement an interface that you named, a call of it fails.
+   - ReplaceIntroduction throws an ArgumentException for a mixin that doesn't implement its interfaces.
+
 Changes (3.0.x to 3.1)
 ========================
 

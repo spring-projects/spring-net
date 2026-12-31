@@ -448,6 +448,9 @@ public interface IAdvised
     /// <exception cref="AopConfigException">
     /// If the supplied <paramref name="index"/> is out of range.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// If the mixin of the <paramref name="introduction"/> doesn't implement its interfaces.
+    /// </exception>
     void ReplaceIntroduction(int index, IIntroductionAdvisor introduction);
 
     /// <summary>
