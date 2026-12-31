@@ -174,8 +174,18 @@ internal static partial class ExpressionGrammar
             Terms.Scan(ScanQuestion, "?").SkipAnd(expression).AndSkip(colon).And(expression)
                 .Then(static x => Operator(new TernaryNode(), QMARK, "?", x.Item1, x.Item2)));
 
-        expression.Parser = logical.And(tail.Optional())
-            .Then(static x => x.Item2.TryGetValue(out var parent) ? PrependChild(parent, x.Item1) : x.Item1);
+        // The rules recurse through this one only, so every level of nesting passes this check of the stack. Parlot 2.5.1
+        // checks on every 16th level only, and a level takes about 6 KB, so what a passing check guarantees can be used up:
+        // an exception thrown there, or a garbage collection, overflows the stack, which ends the process. This check, and
+        // the catch for it in Parse, are unnecessary once Spring.Core is built with a Parlot that has the fix of
+        // https://github.com/sebastienros/parlot/pull/618, which checks by the depth of the stack. With it they do no harm.
+        expression.Parser = If<BaseNode>(static () =>
+            {
+                System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+                return true;
+            },
+            logical.And(tail.Optional())
+                .Then(static x => x.Item2.TryGetValue(out var parent) ? PrependChild(parent, x.Item1) : x.Item1));
 
         Parser<BaseNode> wholeExpression = expression.AndSkip(SkipWhiteSpace(Eof()));
         // The error is the token that can't follow the primary expression, while a When that rejects a value fails at its
