@@ -82,6 +82,8 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
         ProxyTargetAttributes = advised.ProxyTargetAttributes;
     }
 
+    internal override IAdvised Advised => advised;
+
     /// <summary>
     /// Creates the proxy type.
     /// </summary>
@@ -118,8 +120,8 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
         var interfaceMap = advised.InterfaceMap;
         foreach (Type intf in Interfaces)
         {
-            object target = interfaceMap[intf];
-            if (target == null)
+            int introduction = IntroductionOf(advised, interfaceMap, intf);
+            if (introduction < 0)
             {
                 // implement interface (proxy only final methods)
                 ImplementInterface(typeBuilder,
@@ -129,11 +131,11 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
                     },
                     intf, TargetType, false);
             }
-            else if (target is IIntroductionAdvisor)
+            else
             {
                 // implement introduction
                 ImplementInterface(typeBuilder,
-                    new IntroductionProxyMethodBuilder(typeBuilder, this, targetMethods, advised.IndexOf((IIntroductionAdvisor) target)),
+                    new IntroductionProxyMethodBuilder(typeBuilder, this, targetMethods, introduction),
                     intf, TargetType);
             }
         }

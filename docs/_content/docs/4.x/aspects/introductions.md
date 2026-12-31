@@ -19,6 +19,8 @@ The product now has both interfaces:
 
 The mixin is a prototype, so that each product has a state of its own. As a singleton it would be shared, and archiving the coffee would archive the tea.
 
+Named like this, the mixin answers every interface that it implements, base interfaces included, even one that your class implements, too.
+
 If the mixin needs the product, let it implement `ITargetAware`. The proxy is then assigned to `TargetProxy`.
 
 ## For many objects
@@ -26,6 +28,8 @@ If the mixin needs the product, let it implement `ITargetAware`. The proxy is th
 With [automatic proxies](auto-proxy.md), use a [`DefaultIntroductionAdvisor`](api:Spring.Aop.Support.DefaultIntroductionAdvisor). `Matches` chooses the classes; without it, every object of the container gets the interface:
 
 <<< @/test/Spring/Spring.Documentation.Tests/Aspects/IntroductionTests.cs#introductions-many[ArchivableAdvisor.cs]
+
+The advisor names the interface that it introduces. The mixin also answers the interfaces that this one derives from, except those that your class implements: your class answers them.
 
 :::caution[All objects share the mixin]
 The advisor has one `Archivable` for all products. This way suits mixins without state.

@@ -30,7 +30,9 @@ namespace Spring.Aop.Framework.DynamicProxy;
 /// Caches against a key based on :
 /// - the base type
 /// - the target type
-/// - the interfaces to proxy
+/// - the interfaces to proxy, and which introduction, if any, answers each of them
+/// - whether the target's attributes are copied
+/// - whether the proxy can be serialized
 /// </p>
 /// </remarks>
 /// <author>Bruno Baia</author>
@@ -80,8 +82,7 @@ public class CachedAopProxyFactory : DefaultAopProxyFactory
     /// <returns>The generated or cached proxy class.</returns>
     protected override Type BuildProxyType(IProxyTypeBuilder typeBuilder)
     {
-        ProxyTypeCacheKey cacheKey = new ProxyTypeCacheKey(
-            typeBuilder.BaseType, typeBuilder.TargetType, typeBuilder.Interfaces, typeBuilder.ProxyTargetAttributes);
+        ProxyTypeCacheKey cacheKey = new ProxyTypeCacheKey(typeBuilder);
         Type proxyType = null;
         lock (typeCache)
         {
@@ -119,14 +120,26 @@ public class CachedAopProxyFactory : DefaultAopProxyFactory
         private Type targetType;
         private List<Type> interfaceTypes;
         private bool proxyTargetAttributes;
+        private int[] introductions = [];
+        private bool serializable;
 
-        public ProxyTypeCacheKey(Type baseType, Type targetType, IList<Type> interfaceTypes, bool proxyTargetAttributes)
+        public ProxyTypeCacheKey(IProxyTypeBuilder typeBuilder)
         {
-            this.baseType = baseType;
-            this.targetType = targetType;
-            this.interfaceTypes = new List<Type>(interfaceTypes);
-            this.interfaceTypes.Sort(interfaceComparer); // sort by GetHashcode()? to have a defined order
-            this.proxyTargetAttributes = proxyTargetAttributes;
+            baseType = typeBuilder.BaseType;
+            targetType = typeBuilder.TargetType;
+            interfaceTypes = new List<Type>(typeBuilder.Interfaces);
+            interfaceTypes.Sort(interfaceComparer); // sort by GetHashcode()? to have a defined order
+            proxyTargetAttributes = typeBuilder.ProxyTargetAttributes;
+
+            IAdvised advised = (typeBuilder as AbstractAopProxyTypeBuilder)?.Advised;
+            if (advised != null)
+            {
+                IDictionary<Type, object> interfaceMap = advised.InterfaceMap;
+                introductions = interfaceTypes
+                    .Select(intf => AbstractAopProxyTypeBuilder.IntroductionOf(advised, interfaceMap, intf))
+                    .ToArray();
+                serializable = advised.IsSerializable;
+            }
         }
 
         public override bool Equals(object obj)
@@ -152,20 +165,10 @@ public class CachedAopProxyFactory : DefaultAopProxyFactory
                 return false;
             }
 
-            for (int i = 0; i < interfaceTypes.Count; i++)
-            {
-                if (!Equals(interfaceTypes[i], proxyTypeCacheKey.interfaceTypes[i]))
-                {
-                    return false;
-                }
-            }
-
-            if (proxyTargetAttributes != proxyTypeCacheKey.proxyTargetAttributes)
-            {
-                return false;
-            }
-
-            return true;
+            return interfaceTypes.SequenceEqual(proxyTypeCacheKey.interfaceTypes)
+                   && introductions.SequenceEqual(proxyTypeCacheKey.introductions)
+                   && proxyTargetAttributes == proxyTypeCacheKey.proxyTargetAttributes
+                   && serializable == proxyTypeCacheKey.serializable;
         }
 
         public override int GetHashCode()
@@ -177,7 +180,13 @@ public class CachedAopProxyFactory : DefaultAopProxyFactory
                 result = 29 * result + interfaceTypes[i].GetHashCode();
             }
 
+            foreach (int introduction in introductions)
+            {
+                result = 29 * result + introduction;
+            }
+
             result = 29 * result + proxyTargetAttributes.GetHashCode();
+            result = 29 * result + serializable.GetHashCode();
             return result;
         }
 
@@ -193,7 +202,9 @@ public class CachedAopProxyFactory : DefaultAopProxyFactory
             }
 
             buffer.Append("]; ");
+            buffer.Append("introductions=[" + string.Join(";", introductions) + "]; ");
             buffer.Append("proxyTargetAttributes=" + proxyTargetAttributes + "; ");
+            buffer.Append("serializable=" + serializable + "; ");
             return buffer.ToString();
         }
     }

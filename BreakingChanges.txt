@@ -600,6 +600,19 @@ Changes (3.1 to 4.0)
    - Replacing a definition now also resets the definitions that name it as their parent by an alias or, in a factory
      that ignores case, in another case: their singletons are destroyed, and created again from the new parent.
 
+58. Introductions, pointers and the cache of proxy types in Spring.Aop:
+   - An introduction also answers the interfaces that an introduced interface derives from. With an advisor that names
+     only IDerived, a call through IBase threw a NotSupportedException, and InheritanceBasedAopConfigurer failed with a
+     KeyNotFoundException.
+   - The target keeps IBase if the TargetType of its target source implements it, or if you name IBase, or an interface
+     that derives from it, in AddInterface or ProxyInterfaces. A target that implements IBase only beyond that type no
+     longer gets the call.
+   - An advised call of a method that takes or returns a pointer throws a NotSupportedException. On modern .NET it was
+     an InvalidProgramException.
+   - CachedAopProxyFactory no longer shares a proxy type between configurations that differ in which introduction
+     answers an interface, or in whether they can be serialized. With the same introductions in another order, the
+     second proxy called the wrong one.
+
 Changes (3.0.x to 3.1)
 ========================
 

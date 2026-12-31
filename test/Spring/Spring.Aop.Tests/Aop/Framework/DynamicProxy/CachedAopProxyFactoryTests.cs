@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+using System.Reflection;
+using AopAlliance.Aop;
 using NUnit.Framework;
 using Spring.Objects;
 using Spring.Aop.Support;
@@ -131,6 +133,52 @@ public sealed class CachedAopProxyFactoryTests : DefaultAopProxyFactoryTests
         AssertAopProxyTypeCacheCount(1);
     }
 
+    // a proxy type holds which introduction answers each interface
+    [Test]
+    public void DoesNotShareATypeBetweenIntroductionsInAnotherOrder()
+    {
+        object first = CreateIntroducing(new FirstMixin(), new SecondMixin());
+        object second = CreateIntroducing(new SecondMixin(), new FirstMixin());
+
+        foreach (object proxy in new[] { first, second })
+        {
+            Assert.That(((IFirst) proxy).First(), Is.EqualTo("first"));
+            Assert.That(((ISecond) proxy).Second(), Is.EqualTo("second"));
+        }
+    }
+
+    // and whether it can be serialized
+    [Test]
+    public void DoesNotShareATypeBetweenASerializableConfigurationAndOneThatIsNot([Values] bool serializableFirst)
+    {
+        IAdvice[] advices = [new SerializableAdvice(), new OtherAdvice()];
+        if (!serializableFirst)
+        {
+            Array.Reverse(advices);
+        }
+
+        foreach (IAdvice advice in advices)
+        {
+            // without the attributes of the target, which would bring [Serializable] with them
+            ProxyFactory factory = new(new SerializableCommand()) { ProxyTargetAttributes = false };
+            factory.AddAdvice(advice);
+            object proxy = CreateAopProxy(factory).GetProxy();
+
+            Assert.That(proxy.GetType().IsDefined(typeof(SerializableAttribute), false), Is.EqualTo(advice is SerializableAdvice));
+        }
+    }
+
+    private object CreateIntroducing(params IAdvice[] mixins)
+    {
+        ProxyFactory factory = new(new GoodCommand());
+        foreach (IAdvice mixin in mixins)
+        {
+            factory.AddIntroduction(new DefaultIntroductionAdvisor(mixin));
+        }
+
+        return CreateAopProxy(factory).GetProxy();
+    }
+
     private void AssertAopProxyTypeCacheCount(int count)
     {
         Assert.That(CachedAopProxyFactory.CountCachedTypes, Is.EqualTo(count));
@@ -154,5 +202,48 @@ public sealed class CachedAopProxyFactoryTests : DefaultAopProxyFactoryTests
         public void Execute()
         {
         }
+    }
+
+    [Serializable]
+    public sealed class SerializableCommand : ICommand
+    {
+        public void Execute()
+        {
+        }
+    }
+
+    [Serializable]
+    public sealed class SerializableAdvice : IMethodBeforeAdvice
+    {
+        public void Before(MethodInfo method, object[] args, object target)
+        {
+        }
+    }
+
+    public sealed class OtherAdvice : IMethodBeforeAdvice
+    {
+        public void Before(MethodInfo method, object[] args, object target)
+        {
+        }
+    }
+
+    public interface IFirst
+    {
+        string First();
+    }
+
+    public interface ISecond
+    {
+        string Second();
+    }
+
+    public sealed class FirstMixin : IFirst, IAdvice
+    {
+        public string First() => "first";
+    }
+
+    public sealed class SecondMixin : ISecond, IAdvice
+    {
+        public string Second() => "second";
     }
 }
