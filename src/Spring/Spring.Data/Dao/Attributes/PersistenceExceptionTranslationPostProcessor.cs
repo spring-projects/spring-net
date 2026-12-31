@@ -151,19 +151,34 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
 
         if (AopUtils.CanApply(this.persistenceExceptionTranslationAdvisor, targetType, ReflectionUtils.GetInterfaces(targetType)))
         {
-            if (advised != null)
+            // a ProxyFactoryObject is IAdvised itself, so the proxy that it makes can have the advisor already
+            if (advised != null && advised.Advisors.Contains(this.persistenceExceptionTranslationAdvisor))
+            {
+                return instance;
+            }
+
+            if (advised != null && !advised.IsFrozen)
             {
                 advised.AddAdvisor(this.persistenceExceptionTranslationAdvisor);
                 return instance;
             }
+
+            // a frozen proxy can't be changed, so it gets a proxy of its own around it
+            ProxyFactory proxyFactory = new ProxyFactory(instance);
+            // copy our properties inherited from ProxyConfig
+            proxyFactory.CopyFrom(this);
+            if (advised == null)
+            {
+                proxyFactory.AddAdvisor(this.persistenceExceptionTranslationAdvisor);
+            }
             else
             {
-                ProxyFactory proxyFactory = new ProxyFactory(instance);
-                // copy our properties inherited from ProxyConfig
-                proxyFactory.CopyFrom(this);
-                proxyFactory.AddAdvisor(this.persistenceExceptionTranslationAdvisor);
-                return proxyFactory.GetProxy();
+                // the class of a proxy need not carry the attribute of its target, and the pointcut has matched
+                // the target already, for every method of it
+                proxyFactory.AddAdvice(this.persistenceExceptionTranslationAdvisor.Advice);
             }
+
+            return proxyFactory.GetProxy();
         }
         else
         {
