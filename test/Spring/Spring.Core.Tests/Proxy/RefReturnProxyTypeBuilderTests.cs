@@ -90,8 +90,8 @@ public class RefReturnProxyTypeBuilderTests
 
     public class NumberShelf : Shelf<int>;
 
-    // .NET Framework can't call a generic method, or a method of a generic type, that returns 'ref readonly'
-    // through an interface. A proxy that derives from the class leaves such a method as it is.
+    // .NET Framework can't make a call by name to a generic method, or a method of a generic type, that returns
+    // 'ref readonly'. A proxy of interfaces makes no other; one that derives from the class calls through a pointer.
 #if NETFRAMEWORK
     private const bool CallsModifiedGenerics = false;
 #else
@@ -112,10 +112,7 @@ public class RefReturnProxyTypeBuilderTests
     {
         InheritanceProxyTypeBuilder builder = new() { TargetType = targetType };
 
-        // .NET Framework can't call a generic method that returns 'ref readonly' by its name, as the proxy does for a
-        // public method that is not virtual
-        AssertReturnsReferences((ICell) Activator.CreateInstance(builder.BuildProxyType()),
-            callsPeek: targetType != typeof(FinalCell) || CallsModifiedGenerics);
+        AssertReturnsReferences((ICell) Activator.CreateInstance(builder.BuildProxyType()));
     }
 
     [Test]
@@ -173,7 +170,7 @@ public class RefReturnProxyTypeBuilderTests
         }
         else
         {
-            Assert.That(() => { proxy.Peek(numbers); }, Throws.TypeOf<MissingMethodException>());
+            AssertCannotCall("Peek", () => proxy.Peek(numbers));
         }
 
         if (callsItem)
@@ -182,7 +179,13 @@ public class RefReturnProxyTypeBuilderTests
         }
         else
         {
-            Assert.That(() => { proxy.Item(); }, Throws.TypeOf<MissingMethodException>());
+            AssertCannotCall("Item", () => proxy.Item());
         }
+    }
+
+    private static void AssertCannotCall(string method, Action call)
+    {
+        Assert.That(() => call(), Throws.TypeOf<NotSupportedException>()
+            .With.Message.Contains(method).And.Message.Contains(".NET Framework"));
     }
 }

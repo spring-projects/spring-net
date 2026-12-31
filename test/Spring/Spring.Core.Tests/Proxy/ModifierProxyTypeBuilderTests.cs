@@ -23,6 +23,51 @@ public class ModifierProxyTypeBuilderTests
         public virtual string Id { get; init; }
     }
 
+    public interface IRepository<T>
+    {
+        int Save(in T item);
+        int Count<TItem>(in TItem item);
+    }
+
+    public class Repository<T> : IRepository<T>
+    {
+        public virtual int Save(in T item) => 1;
+        public virtual int Count<TItem>(in TItem item) => 2;
+    }
+
+    [Test]
+    public void CompositionProxyOfAGenericTypeWithAnInParameter([Values] bool explicitImplementation)
+    {
+        CompositionProxyTypeBuilder builder = new() { TargetType = typeof(Repository<int>), ExplicitInterfaceImplementation = explicitImplementation };
+
+        IRepository<int> repository = (IRepository<int>) Activator.CreateInstance(builder.BuildProxyType());
+
+#if NETFRAMEWORK
+        Assert.That(() => repository.Save(3), Throws.TypeOf<NotSupportedException>()
+            .With.Message.Contains("Save").And.Message.Contains(".NET Framework"));
+        Assert.That(() => repository.Count("a"), Throws.TypeOf<NotSupportedException>()
+            .With.Message.Contains("Count").And.Message.Contains(".NET Framework"));
+#else
+        Assert.That(repository.Save(3), Is.EqualTo(1));
+        Assert.That(repository.Count("a"), Is.EqualTo(2));
+#endif
+    }
+
+    [Test]
+    public void AGenericTypeWithAnInParameterIsOverridden([Values] bool configurationClass)
+    {
+        Type type = configurationClass
+            ? new ConfigurationClassEnhancer(new DefaultListableObjectFactory()).Enhance(typeof(Repository<int>))
+            : new InheritanceProxyTypeBuilder { TargetType = typeof(Repository<int>) }.BuildProxyType();
+        Repository<int> repository = (Repository<int>) Activator.CreateInstance(type);
+
+        Assert.That(type.GetMethod("Save")!.DeclaringType, Is.EqualTo(type));
+        Assert.That(type.GetMethod("Count")!.DeclaringType, Is.EqualTo(type));
+        Assert.That(repository.Save(3), Is.EqualTo(1));
+        Assert.That(repository.Count("a"), Is.EqualTo(2));
+        Assert.That(repository.Count(3), Is.EqualTo(2));
+    }
+
     [Test]
     public void CompositionProxy([Values] bool explicitImplementation)
     {

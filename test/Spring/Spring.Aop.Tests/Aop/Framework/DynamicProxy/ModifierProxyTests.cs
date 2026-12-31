@@ -39,6 +39,7 @@ public class ModifierProxyTests
     {
         int Save(in T item);
         int Count<TItem>(in TItem item);
+        string Tag { get; init; }
     }
 
     public class Repository<T> : IRepository<T>
@@ -48,9 +49,35 @@ public class ModifierProxyTests
 
         public virtual int Save(in T item) => _saved;
         public virtual int Count<TItem>(in TItem item) => _counted;
+        public virtual string Tag { get; init; }
     }
 
     public class RepositoryMixin : Repository<int>, IAdvice;
+
+    public class NameRepositoryMixin : Repository<string>, IAdvice;
+
+    public class Kinds<T>
+    {
+        public virtual string Of<TItem>(in TItem item) => typeof(T).Name + typeof(TItem).Name;
+    }
+
+    public interface IStore<T>
+    {
+        string Save(in T item);
+    }
+
+    public interface IArchive<T>
+    {
+        string Save(in T item);
+    }
+
+    public class Records : IStore<int>, IArchive<int>
+    {
+        string IStore<int>.Save(in int item) => "stored";
+        string IArchive<int>.Save(in int item) => "archived";
+    }
+
+    public class RecordsMixin : Records, IAdvice;
 
     public interface IKeys
     {
@@ -129,30 +156,60 @@ public class ModifierProxyTests
     }
 
     [Test]
-    public void AGenericMethodOrTypeWithAnInParameter([Values] ProxyKind kind)
+    public void AGenericMethodOrTypeWithAModifier([Values] ProxyKind kind, [Values] bool advised)
     {
         NopInterceptor advice = new();
-        IRepository<int> repository = (IRepository<int>) CreateProxy(kind, new Repository<int>(), new RepositoryMixin(), advice);
+        NameMatchMethodPointcut otherMethods = new() { MappedName = "Other" };
+        object proxy = CreateProxy(kind, new Repository<int>(), new RepositoryMixin(), advice, advised ? null : otherMethods);
+        IRepository<int> repository = (IRepository<int>) proxy;
 
-#if NETFRAMEWORK
-        // The Reflection.Emit of .NET Framework can't make such a call. A proxy that derives from the class
-        // leaves the method as it is, without advice; the others fail.
-        if (kind is ProxyKind.Composition or ProxyKind.Introduction)
-        {
-            Assert.That(() => repository.Save(3), Throws.TypeOf<MissingMethodException>());
-            Assert.That(() => repository.Count("a"), Throws.TypeOf<MissingMethodException>());
-            return;
-        }
-
-        // with ProxyTargetType such a method runs on the proxy, for which no constructor has run
-        Assert.That(repository.Save(3), Is.EqualTo(kind == ProxyKind.Decorator ? 0 : 1));
-        Assert.That(repository.Count("a"), Is.EqualTo(kind == ProxyKind.Decorator ? 0 : 2));
-        Assert.That(advice.Count, Is.Zero);
-#else
         Assert.That(repository.Save(3), Is.EqualTo(1));
         Assert.That(repository.Count("a"), Is.EqualTo(2));
+        typeof(IRepository<int>).GetProperty(nameof(IRepository<int>.Tag))!.SetValue(repository, "a");
+        Assert.That(repository.Tag, Is.EqualTo("a"));
+        Assert.That(advice.Count, Is.EqualTo(advised ? 4 : 0));
+
+        if (proxy is Repository<int> derived)
+        {
+            Assert.That(derived.Save(3), Is.EqualTo(1));
+            Assert.That(derived.Count(4), Is.EqualTo(2));
+            Assert.That(advice.Count, Is.EqualTo(advised ? 6 : 0));
+        }
+    }
+
+    [Test]
+    public void AGenericTypeOfAReferenceType([Values] ProxyKind kind)
+    {
+        NopInterceptor advice = new();
+        IRepository<string> repository = (IRepository<string>) CreateProxy(kind, new Repository<string>(), new NameRepositoryMixin(), advice);
+
+        Assert.That(repository.Save("a"), Is.EqualTo(1));
+        Assert.That(repository.Count(3), Is.EqualTo(2));
+        Assert.That(repository.Count("b"), Is.EqualTo(2));
+        Assert.That(advice.Count, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void TheTypeArgumentsReachTheMethod(
+        [Values(ProxyKind.Decorator, ProxyKind.Inheritance)] ProxyKind kind, [Values] bool advised)
+    {
+        NameMatchMethodPointcut otherMethods = new() { MappedName = "Other" };
+        Kinds<string> kinds = (Kinds<string>) CreateProxy(
+            kind, new Kinds<string>(), null, new NopInterceptor(), advised ? null : otherMethods);
+
+        Assert.That(kinds.Of("a"), Is.EqualTo("StringString"));
+        Assert.That(kinds.Of(3), Is.EqualTo("StringInt32"));
+    }
+
+    [Test]
+    public void TwoInterfacesWithTheSameMethodKeepTheirOwn([Values] ProxyKind kind)
+    {
+        NopInterceptor advice = new();
+        object proxy = CreateProxy(kind, new Records(), new RecordsMixin(), advice);
+
+        Assert.That(((IStore<int>) proxy).Save(1), Is.EqualTo("stored"));
+        Assert.That(((IArchive<int>) proxy).Save(1), Is.EqualTo("archived"));
         Assert.That(advice.Count, Is.EqualTo(2));
-#endif
     }
 
     [Test]
@@ -169,11 +226,8 @@ public class ModifierProxyTests
         Assert.That(advice.Argument, Is.EqualTo(first));
         Assert.That(key, Is.EqualTo(second));
 
-        // .NET Framework can't call a generic method with an in parameter: see AGenericMethodOrTypeWithAnInParameter
-#if !NETFRAMEWORK
         Assert.That(keys.Count(in key), Is.EqualTo(2));
         Assert.That(advice.Argument, Is.EqualTo(second));
-#endif
     }
 
     [Test]

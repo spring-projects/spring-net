@@ -204,7 +204,7 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
 
         GenerateTargetMethodCacheField(il, method);
         GenerateOnProxyTargetMethodCacheField(il, method);
-        GenerateInterfaceMethodCacheField(il, interfaceMethod);
+        GenerateInterfaceMethodCacheField(il, method, interfaceMethod);
 
         BeginMethod(il, method);
 
@@ -260,10 +260,10 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
 
     // A method that the proxy can't call is invoked by reflection, on whatever the target is by then: by its
     // declaration in the interface, not by the method of the first target.
-    private void GenerateInterfaceMethodCacheField(ILGenerator il, MethodInfo interfaceMethod)
+    private void GenerateInterfaceMethodCacheField(ILGenerator il, MethodInfo method, MethodInfo interfaceMethod)
     {
         _interfaceMethodCacheField = null;
-        if (CanCallDirectly(interfaceMethod))
+        if (interfaceMethod == null || CanCallDirectly(method, interfaceMethod))
         {
             return;
         }
@@ -497,7 +497,7 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
         Label jmpDirectCall = il.DefineLabel();
         Label jmpEndIf = il.DefineLabel();
 
-        bool canCallDirectly = CanCallDirectly(interfaceMethod);
+        bool canCallDirectly = CanCallDirectly(method, interfaceMethod);
         string obstacle = GetObstacleToInterception(method);
 
         // A method that can't be called directly goes through the invocation without interceptors, too: it gets there
@@ -551,9 +551,10 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     }
 
     // whether the proxy can call the method itself where no interceptor applies
-    internal virtual bool CanCallDirectly(MethodInfo interfaceMethod)
+    internal virtual bool CanCallDirectly(MethodInfo method, MethodInfo interfaceMethod)
     {
-        return interfaceMethod == null || ProxiableInterfaces.CanCall(interfaceMethod);
+        return (interfaceMethod == null || ProxiableInterfaces.CanCall(interfaceMethod))
+               && MethodCalls.CanName(interfaceMethod ?? method);
     }
 
     // why no interceptor, which gets and returns objects, can be around the method; null if one can

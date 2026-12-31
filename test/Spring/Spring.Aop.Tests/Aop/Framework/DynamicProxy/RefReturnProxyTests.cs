@@ -183,12 +183,12 @@ public class RefReturnProxyTests
         }
         else
         {
-            AssertNoSuchMethod("Peek", () => proxy.Peek(numbers));
+            AssertCannotCall("Peek", () => proxy.Peek(numbers));
         }
 
         if (CallsGenericInterface(kind))
         {
-            AssertNoSuchMethod("Item", () => proxy.Item());
+            AssertCannotCall("Item", () => proxy.Item());
         }
         else
         {
@@ -212,23 +212,8 @@ public class RefReturnProxyTests
         AssertRefused("get_Sold", () => _ = proxy.Sold);
         AssertRefused("get_Price", () => _ = proxy.Price);
         AssertRefused("get_Number", () => _ = proxy[0]);
-        if (CallsModifiedGenericMethod(kind))
-        {
-            AssertRefused("Peek", () => proxy.Peek(new[] { 1 }));
-        }
-        else
-        {
-            AssertNoSuchMethod("Peek", () => proxy.Peek(new[] { 1 }));
-        }
-
-        if (CallsGenericInterface(kind))
-        {
-            AssertNoSuchMethod("Item", () => proxy.Item());
-        }
-        else
-        {
-            AssertRefused("Item", () => proxy.Item());
-        }
+        AssertRefused("Peek", () => proxy.Peek(new[] { 1 }));
+        AssertRefused("Item", () => proxy.Item());
 
         Assert.That(advice.Count, Is.Zero);
 
@@ -298,19 +283,21 @@ public class RefReturnProxyTests
     /// A generic method, or a method of a generic type, that returns 'ref readonly': the Reflection.Emit of .NET
     /// Framework can't make such a call, with or without advice.
     /// </summary>
-    private static void AssertNoSuchMethod(string method, Action call)
+    private static void AssertCannotCall(string method, Action call)
     {
-        Assert.That(() => call(), Throws.TypeOf<MissingMethodException>(), method);
+        Assert.That(() => call(), Throws.TypeOf<NotSupportedException>()
+            .With.Message.Contains(method).And.Message.Contains(".NET Framework"));
     }
 
     /// <summary>
     /// Whether the proxy can call a generic method that returns 'ref readonly'. On .NET Framework, only an inheritance
-    /// proxy of explicit implementations can.
+    /// proxy can.
     /// </summary>
     private static bool CallsModifiedGenericMethod(ProxyKind kind)
     {
 #if NETFRAMEWORK
-        return kind == ProxyKind.InheritanceOfExplicitImplementations;
+        return kind is ProxyKind.Inheritance or ProxyKind.InheritanceOfFinalMethods
+            or ProxyKind.InheritanceOfExplicitImplementations;
 #else
         return true;
 #endif

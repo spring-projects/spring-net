@@ -57,14 +57,7 @@ The proxy passes such a call straight to your object.
 
 - **If a pointcut matches the method, the call throws a `NotSupportedException`**, every call if the pointcut decides only at the call, as a control flow pointcut does. Creating the proxy works. Change the pointcut, or move the method to a class without aspects.
 - **A pooled target doesn't suit a method that returns by reference.** The object [goes back to the pool](pooling.md) when the method returns, while the caller still holds a reference into it.
-- **.NET Framework can't call some `ref readonly` methods.** A call of a generic one, or of one that the proxy calls through a generic type, throws a `MissingMethodException`.
-
-## Generic methods with `in` on .NET Framework
-
-.NET Framework can't generate a call to an `in` method or an `init` setter that is generic, or in a generic type. There:
-
-- A proxy that derives from your class treats it like a method that is not virtual: no aspect runs, and with `ProxyTargetType = true` it [runs on an empty object](#without-an-interface-make-methods-virtual).
-- A proxy that implements an interface throws a `MissingMethodException` at the call.
+- **.NET Framework can't call some `ref readonly` methods.** A call of a generic one, or of one that the proxy calls through a generic type, throws a `NotSupportedException`.
 
 ## Calls to self
 
