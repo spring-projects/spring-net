@@ -176,6 +176,13 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
                 // the class of a proxy need not carry the attribute of its target, and the pointcut has matched
                 // the target already, for every method of it
                 proxyFactory.AddAdvice(this.persistenceExceptionTranslationAdvisor.Advice);
+
+                // where the frozen proxy derives from the class of its target, the one around it derives from the
+                // frozen one, so that the object can still be injected by that class
+                if (targetType.IsClass && targetType.IsInstanceOfType(instance))
+                {
+                    proxyFactory.ProxyTargetType = true;
+                }
             }
 
             return proxyFactory.GetProxy();
