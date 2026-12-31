@@ -100,14 +100,31 @@ public class PersistenceExceptionTranslationPostProcessorTests
 
     // the post processor can't add its advisor to the frozen proxy that the factory object hands out
     [Test]
-    public void TranslatesForAFrozenProxy([Values] bool proxyTargetAttributes)
+    public void TranslatesForAFrozenProxy([Values] bool proxyTargetType, [Values] bool proxyTargetAttributes)
     {
         RootObjectDefinition proxied = new(typeof(FrozenRepositoryFactoryObject));
+        proxied.PropertyValues.Add("ProxyTargetType", proxyTargetType);
         proxied.PropertyValues.Add("ProxyTargetAttributes", proxyTargetAttributes);
 
         object repository = GetFromContext(proxied);
 
+        // the proxy around one that derives from the class does, too, so that it can be injected by the class
+        Assert.That(repository is ThrowingRepository, Is.EqualTo(proxyTargetType));
         Assert.That(((IStamped) repository).Stamp(), Is.EqualTo("stamped"));
+        Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
+    }
+
+    // only the target has state: the proxy around the frozen one must pass every call on to it
+    [Test]
+    public void TranslatesForAFrozenProxyOfAClass()
+    {
+        object repository = GetFromContext(new RootObjectDefinition(typeof(FrozenClassProxyFactoryObject)));
+
+        Assert.That(repository, Is.InstanceOf<NamedRepository>());
+        NamedRepository byClass = (NamedRepository) repository;
+        Assert.That(byClass.Name, Is.EqualTo("orders"));
+        Assert.That(((INamed) repository).Describe(), Is.EqualTo("orders"));
+        Assert.That(() => byClass.Save(), Throws.InstanceOf<DataAccessException>());
         Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
     }
 
@@ -156,8 +173,45 @@ public class PersistenceExceptionTranslationPostProcessorTests
         string IStamped.Stamp() => "stamped";
     }
 
+    public interface INamed
+    {
+        string Describe();
+    }
+
+    // no default constructor, and interface methods that aren't virtual beside virtual members of the class
+    [Repository]
+    public class NamedRepository : IRepositoryInterface, INamed
+    {
+        public NamedRepository(string name) => Name = name;
+
+        public virtual string Name { get; }
+
+        public string Describe() => Name;
+
+        public void Throws() => throw new PersistenceException();
+
+        public virtual void Save() => throw new PersistenceException();
+    }
+
+    public class FrozenClassProxyFactoryObject : IFactoryObject
+    {
+        public Type ObjectType => typeof(NamedRepository);
+
+        public bool IsSingleton => true;
+
+        public object GetObject()
+        {
+            ProxyFactory factory = new(new NamedRepository("orders"));
+            factory.ProxyTargetType = true;
+            factory.IsFrozen = true;
+            return factory.GetProxy();
+        }
+    }
+
     public class FrozenRepositoryFactoryObject : IFactoryObject
     {
+        public bool ProxyTargetType { get; set; }
+
         public bool ProxyTargetAttributes { get; set; }
 
         public Type ObjectType => typeof(IRepositoryInterface);
@@ -168,6 +222,7 @@ public class PersistenceExceptionTranslationPostProcessorTests
         {
             ProxyFactory factory = new(new ThrowingRepository());
             factory.AddIntroduction(new DefaultIntroductionAdvisor(new Stamp()));
+            factory.ProxyTargetType = ProxyTargetType;
             factory.ProxyTargetAttributes = ProxyTargetAttributes;
             factory.IsFrozen = true;
             return factory.GetProxy();
