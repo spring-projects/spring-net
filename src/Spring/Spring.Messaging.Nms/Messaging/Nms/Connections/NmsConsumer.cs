@@ -22,15 +22,24 @@ namespace Spring.Messaging.Nms.Connections;
 public class NmsConsumer : INMSConsumer
 {
     private readonly IMessageConsumer consumer;
+    private readonly Action<NmsConsumer> onDisposed;
 
-    public NmsConsumer(IMessageConsumer consumer)
+    public NmsConsumer(IMessageConsumer consumer) : this(consumer, null)
+    {
+    }
+
+    internal NmsConsumer(IMessageConsumer consumer, Action<NmsConsumer> onDisposed)
     {
         this.consumer = consumer;
+        this.onDisposed = onDisposed;
     }
+
+    internal bool HasListener { get; private set; }
 
     public void Dispose()
     {
         consumer.Dispose();
+        onDisposed?.Invoke(this);
     }
 
     public IMessage Receive()
@@ -116,13 +125,21 @@ public class NmsConsumer : INMSConsumer
 
     public event MessageListener Listener
     {
-        add => consumer.Listener += value;
+        add
+        {
+            HasListener = true;
+            consumer.Listener += value;
+        }
         remove => consumer.Listener -= value;
     }
 
     public event AsyncMessageListener AsyncListener
     {
-        add => consumer.AsyncListener += value;
+        add
+        {
+            HasListener = true;
+            consumer.AsyncListener += value;
+        }
         remove => consumer.AsyncListener -= value;
     }
 }

@@ -27,7 +27,7 @@ namespace Spring.Messaging.Nms.Connections;
 /// <summary>
 /// A ConnectionFactory adapter that returns the same Connection
 /// from all CreateConnection() calls, and ignores calls to
-/// Connection.Close().  According to the JMS Connection
+/// Connection.Close() and Connection.Dispose().  According to the JMS Connection
 /// model, this is perfectly thread-safe. The
 /// shared Connection can be automatically recovered in case of an Exception.
 /// </summary>
@@ -723,7 +723,7 @@ internal class CloseSupressingConnection : IConnection
 
     public void Dispose()
     {
-        target.Dispose();
+        // don't pass the call to the target: others share the connection. The factory closes it.
     }
 
     public bool IsStarted

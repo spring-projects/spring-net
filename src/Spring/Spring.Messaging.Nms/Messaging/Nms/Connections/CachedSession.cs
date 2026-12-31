@@ -28,6 +28,12 @@ namespace Spring.Messaging.Nms.Connections;
 /// if need to get at the wrapped Session object via the TargetSession property (for
 /// vendor specific methods).
 /// </summary>
+/// <remarks>
+/// Close() rolls back a transacted session if something may have happened since its last commit or rollback. Before
+/// that, it closes the consumers of a transacted session that have a Listener. What is sent or received through the
+/// target's own objects (<see cref="TargetSession"/>, <see cref="CachedMessageProducer.Target"/>,
+/// <see cref="CachedMessageConsumer.Target"/>) is not seen.
+/// </remarks>
 /// <author>Juergen Hoeller</author>
 /// <author>Mark Pollack</author>
 public class CachedSession : IDecoratorSession
@@ -45,7 +51,15 @@ public class CachedSession : IDecoratorSession
     private CachedMessageProducer cachedUnspecifiedDestinationMessageProducer;
     private readonly bool shouldCacheProducers;
     private readonly bool shouldCacheConsumers;
+    // Something may have happened in the transaction since the last commit or rollback.
     private bool transactionOpen = false;
+
+    // With caching off, this use has handed out a producer or consumer of the target itself. What those do is not seen.
+    private bool handedOutTarget;
+
+    // The cached consumers that got a listener. They can receive at any time, so a transacted session closes them
+    // before it goes back to the cache.
+    private readonly HashSet<IMessageConsumer> listeningConsumers = new HashSet<IMessageConsumer>();
     private readonly CachingConnectionFactory ccf;
 
     // This object has given the session back to the cache, or closed it: closing it again does nothing.
@@ -86,6 +100,7 @@ public class CachedSession : IDecoratorSession
         cachedConsumers = previous.cachedConsumers;
         cachedUnspecifiedDestinationMessageProducer = previous.cachedUnspecifiedDestinationMessageProducer;
         transactionOpen = previous.transactionOpen;
+        listeningConsumers = previous.listeningConsumers;
     }
 
     /// <summary>
@@ -119,10 +134,11 @@ public class CachedSession : IDecoratorSession
             }
 
             transactionOpen = true;
-            return cachedUnspecifiedDestinationMessageProducer.Copy();
+            return cachedUnspecifiedDestinationMessageProducer.Copy(this);
         }
         else
         {
+            handedOutTarget = true;
             return await target.CreateProducerAsync().Awaiter();
         }
     }
@@ -157,10 +173,11 @@ public class CachedSession : IDecoratorSession
             }
 
             transactionOpen = true;
-            return producer.Copy();
+            return producer.Copy(this);
         }
         else
         {
+            handedOutTarget = true;
             return await target.CreateProducerAsync(destination).Awaiter();
         }
     }
@@ -209,20 +226,55 @@ public class CachedSession : IDecoratorSession
 
     private async Task LogicalClose()
     {
+        // Physically close durable subscribers at time of Session close call, and before the rollback, so that it covers
+        // what they receive until then. A transacted session closes its consumers with a listener too: what they would
+        // receive later could only end in the next user's transaction.
+        // Over a copy: a message handler that the close waits for may dispose a consumer.
+        foreach (var entry in cachedConsumers.Where(c => c.Key.Subscription != null || (HasListener(c.Value) && target.Transacted)).ToList())
+        {
+            await entry.Value.CloseAsync().Awaiter();
+            cachedConsumers.Remove(entry.Key);
+            ForgetListener(entry.Value);
+        }
+
         // Preserve rollback-on-close semantics.
-        if (transactionOpen && target.Transacted)
+        if ((transactionOpen || handedOutTarget) && target.Transacted)
         {
             await target.RollbackAsync().Awaiter();
             // Only now, so that the next Close() tries again if the rollback fails.
             transactionOpen = false;
+            handedOutTarget = false;
         }
+    }
 
-        // Physically close durable subscribers at time of Session close call.
-        // Over a copy: a message handler that the close waits for may dispose a consumer.
-        foreach (var entry in cachedConsumers.Where(c => c.Key.Subscription != null).ToList())
+    // Sends and receives go through the cached producers and consumers, which tell the session with this.
+    internal void MarkTransactionOpen() => transactionOpen = true;
+
+    internal void AddListener(IMessageConsumer consumer)
+    {
+        lock (listeningConsumers)
         {
-            await entry.Value.CloseAsync().Awaiter();
-            cachedConsumers.Remove(entry.Key);
+            listeningConsumers.Add(consumer);
+        }
+    }
+
+    private bool HasListener(IMessageConsumer consumer)
+    {
+        lock (listeningConsumers)
+        {
+            return listeningConsumers.Contains(consumer);
+        }
+    }
+
+    // For a consumer that is closed: what its listener has received until now may not be committed.
+    private void ForgetListener(IMessageConsumer consumer)
+    {
+        lock (listeningConsumers)
+        {
+            if (listeningConsumers.Remove(consumer))
+            {
+                transactionOpen = true;
+            }
         }
     }
 
@@ -244,6 +296,7 @@ public class CachedSession : IDecoratorSession
             }
         }
 
+        ForgetListener(consumer);
         consumer.Dispose();
     }
 
@@ -492,6 +545,7 @@ public class CachedSession : IDecoratorSession
         }
         else
         {
+            handedOutTarget = true;
             if (shared && durable)
             {
                 return await target.CreateSharedDurableConsumerAsync((ITopic) destination, subscriptionName, selector).Awaiter();
@@ -784,14 +838,15 @@ public class CachedSession : IDecoratorSession
     /// </summary>
     public void Commit()
     {
-        transactionOpen = false;
         target.Commit();
+        // Only now: after a failure, Close() has to roll back.
+        transactionOpen = false;
     }
 
     public async Task CommitAsync()
     {
-        transactionOpen = false;
         await target.CommitAsync().Awaiter();
+        transactionOpen = false;
     }
 
     /// <summary>
@@ -817,14 +872,14 @@ public class CachedSession : IDecoratorSession
     /// </summary>
     public void Rollback()
     {
-        transactionOpen = false;
         target.Rollback();
+        transactionOpen = false;
     }
 
     public async Task RollbackAsync()
     {
-        transactionOpen = false;
         await target.RollbackAsync().Awaiter();
+        transactionOpen = false;
     }
 
     /// <summary>
