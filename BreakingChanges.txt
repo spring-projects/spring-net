@@ -58,8 +58,8 @@ Changes (3.1 to 4.0)
    System.Web.Http redirect.
 
 6. On .NET Framework, Spring.Core no longer depends on the System.Configuration.ConfigurationManager,
-   System.CodeDom and Microsoft.Win32.Registry packages, because the framework provides those
-   APIs. Spring.Messaging's .NET Framework build drops the unused Experimental.System.Messaging.Signed
+   System.CodeDom, Microsoft.Win32.Registry, Microsoft.CSharp, System.Reflection.Emit and
+   System.Reflection.Emit.Lightweight packages, because the framework provides those APIs. Spring.Messaging's .NET Framework build drops the unused Experimental.System.Messaging.Signed
    package; it always compiled against the framework's System.Messaging. The packages are still
    referenced for the netstandard2.0 target.
 
@@ -534,7 +534,6 @@ Changes (3.1 to 4.0)
      interface, beside other interfaces, makes no proxy.
    - A member of an introduced interface that isn't public now runs the introduction. If the member has a body in the
      interface, that body ran instead, without an error.
-   - No configuration that worked before behaves differently.
 
 53. Behind InheritanceBasedAopConfigurer, a transaction that a method map gives a virtual method by the method of an
    interface or of a base class now applies. The pointcut matched it, and the method ran without a transaction.
@@ -615,7 +614,8 @@ Changes (3.1 to 4.0)
 
 59. A proxy that a ProxyFactory or a ProxyFactoryObject makes after its introductions have changed follows the change.
    Proxies that exist keep their type. The last introduction in the list that names an interface answers it; else the
-   target does, if the interface is one of its own; else the proxy doesn't have it.
+   target does, if the interface is one of its own; else an introduction of an interface that derives from it does (see
+   58); else the proxy doesn't have it.
    - An introduction that is added or replaced answers its interfaces also where the factory had them before. A later
      proxy could still call the old mixin or the target. A singleton ProxyFactoryObject gives a new proxy after any
      change of its introductions.
