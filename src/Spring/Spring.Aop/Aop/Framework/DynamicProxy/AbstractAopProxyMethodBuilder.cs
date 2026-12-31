@@ -499,11 +499,6 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
 
         bool canCallDirectly = CanCallDirectly(interfaceMethod);
         string obstacle = GetObstacleToInterception(method);
-        if (obstacle == null && !canCallDirectly && UsesPointers(method))
-        {
-            // an object can't carry a pointer, and the invocation must not get one as if it were an object
-            obstacle = "uses a pointer";
-        }
 
         // A method that can't be called directly goes through the invocation without interceptors, too: it gets there
         // by reflection. One that no invocation can carry keeps the direct call, which the runtime refuses.
@@ -575,12 +570,15 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
         }
 
         ParameterInfo parameter = Array.Find(method.GetParameters(), p => IsByRefLike(p.ParameterType));
-        return parameter == null ? null : $"has the parameter '{parameter.Name}' of a by-ref-like type";
-    }
+        if (parameter != null)
+        {
+            return $"has the parameter '{parameter.Name}' of a by-ref-like type";
+        }
 
-    private static bool UsesPointers(MethodInfo method)
-    {
-        return method.ReturnType.IsPointer || Array.Exists(method.GetParameters(), p => IsPointer(p.ParameterType));
+        // an object can't carry a pointer either
+        return method.ReturnType.IsPointer || Array.Exists(method.GetParameters(), p => IsPointer(p.ParameterType))
+            ? "uses a pointer"
+            : null;
 
         static bool IsPointer(Type type) => (type.IsByRef ? type.GetElementType() : type).IsPointer;
     }

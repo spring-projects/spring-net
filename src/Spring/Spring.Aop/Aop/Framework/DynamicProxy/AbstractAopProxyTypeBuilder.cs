@@ -55,6 +55,38 @@ public abstract class AbstractAopProxyTypeBuilder :
     /// <param name="il">The IL generator to use.</param>
     public abstract void PushAdvisedProxy(ILGenerator il);
 
+    // the configuration that the type is built for; a cache of types must tell apart what the type takes from it
+    internal virtual IAdvised Advised => null;
+
+    /// <summary>
+    /// The index of the introduction that answers for the interface, or -1 if the target does.
+    /// </summary>
+    /// <remarks>
+    /// An introduced interface brings the interfaces that it derives from. The introduction answers for one of those,
+    /// unless the type of the target source implements it, or an interface that is the target's is or derives from it.
+    /// </remarks>
+    internal static int IntroductionOf(IAdvised advised, IDictionary<Type, object> interfaceMap, Type intf)
+    {
+        if (interfaceMap.TryGetValue(intf, out var mapped) && mapped is IIntroductionAdvisor introduction)
+        {
+            return advised.IndexOf(introduction);
+        }
+
+        // the target source's type can say less about the target than an interface that was named for it
+        if (intf.IsAssignableFrom(advised.TargetSource.TargetType)
+            || interfaceMap.Any(entry => entry.Value is null && intf.IsAssignableFrom(entry.Key)))
+        {
+            return -1;
+        }
+
+        // of several introductions that bring it, the last one, as for an interface that several name
+        return interfaceMap
+            .Where(entry => entry.Value is IIntroductionAdvisor && intf.IsAssignableFrom(entry.Key))
+            .Select(entry => advised.IndexOf((IIntroductionAdvisor) entry.Value))
+            .DefaultIfEmpty(-1)
+            .Max();
+    }
+
     /// <inheritdoc />
     protected override IList GetTypeAttributes(Type type)
     {

@@ -48,6 +48,8 @@ public class CompositionAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
         ProxyTargetAttributes = advised.ProxyTargetAttributes;
     }
 
+    internal override IAdvised Advised => advised;
+
     /// <summary>
     /// Creates the proxy type.
     /// </summary>
@@ -75,19 +77,19 @@ public class CompositionAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
         IDictionary<Type, object> interfaceMap = advised.InterfaceMap;
         foreach (Type intf in Interfaces)
         {
-            interfaceMap.TryGetValue(intf, out var target);
-            if (target is null)
+            int introduction = IntroductionOf(advised, interfaceMap, intf);
+            if (introduction < 0)
             {
                 // implement interface
                 ImplementInterface(typeBuilder,
                     new TargetAopProxyMethodBuilder(typeBuilder, this, false, targetMethods),
                     intf, TargetType);
             }
-            else if (target is IIntroductionAdvisor)
+            else
             {
                 // implement introduction
                 ImplementInterface(typeBuilder,
-                    new IntroductionProxyMethodBuilder(typeBuilder, this, targetMethods, advised.IndexOf((IIntroductionAdvisor) target)),
+                    new IntroductionProxyMethodBuilder(typeBuilder, this, targetMethods, introduction),
                     intf, TargetType);
             }
         }

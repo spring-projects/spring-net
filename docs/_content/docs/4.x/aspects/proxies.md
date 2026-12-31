@@ -51,6 +51,7 @@ No aspect can run around these methods, because an interceptor works with object
 
 - a method that returns `ref` or `ref readonly`. Writing to the returned reference changes your object.
 - on modern .NET, a method with a parameter of a `ref struct` type, such as `Span<T>` or `ReadOnlySpan<T>`, or one that returns such a type.
+- a method that takes or returns a pointer, such as `int*`.
 
 The proxy passes such a call straight to your object.
 
