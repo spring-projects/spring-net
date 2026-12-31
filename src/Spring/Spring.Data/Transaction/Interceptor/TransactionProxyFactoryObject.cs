@@ -302,6 +302,8 @@ public class TransactionProxyFactoryObject : ProxyConfig, IFactoryObject, IIniti
         }
 
         proxyFactory.CopyFrom(this);
+        // a frozen configuration takes no interfaces, so freezing comes last
+        proxyFactory.IsFrozen = false;
         proxyFactory.TargetSource = createTargetSource(_target);
         if (_proxyInterfaces != null)
         {
@@ -323,6 +325,7 @@ public class TransactionProxyFactoryObject : ProxyConfig, IFactoryObject, IIniti
         }
 
         _proxy = proxyFactory.GetProxy();
+        proxyFactory.IsFrozen = IsFrozen;
     }
 
     /// <summary>

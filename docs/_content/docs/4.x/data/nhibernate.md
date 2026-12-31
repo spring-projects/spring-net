@@ -59,7 +59,7 @@ sessionFactory.GetCurrentSession().Flush();
 
 ## Exceptions
 
-At the commit, exceptions of NHibernate become [database exceptions](exceptions.md) of Spring.NET. Inside your method, for example at `Flush()`, this happens only for a class with `[Repository]`, if a `PersistenceExceptionTranslationPostProcessor` is registered as above. Otherwise you get those of NHibernate.
+At the commit, exceptions of NHibernate become [database exceptions](exceptions.md) of Spring.NET. Inside your method, for example at `Flush()`, this happens only for a class with `[Repository]` that implements an interface, if a `PersistenceExceptionTranslationPostProcessor` is registered as above. Otherwise you get those of NHibernate.
 
 With `HibernateTxScopeTransactionManager`, an error at the commit is an `UnexpectedRollbackException`, whose message does not name the cause. Call `Flush()` at the end of the method to get the error itself.
 

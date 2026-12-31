@@ -167,6 +167,8 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
             ProxyFactory proxyFactory = new ProxyFactory(instance);
             // copy our properties inherited from ProxyConfig
             proxyFactory.CopyFrom(this);
+            // a frozen configuration takes no advice, so freezing comes last
+            proxyFactory.IsFrozen = false;
             if (advised == null)
             {
                 proxyFactory.AddAdvisor(this.persistenceExceptionTranslationAdvisor);
@@ -176,9 +178,18 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
                 // the class of a proxy need not carry the attribute of its target, and the pointcut has matched
                 // the target already, for every method of it
                 proxyFactory.AddAdvice(this.persistenceExceptionTranslationAdvisor.Advice);
+
+                // where the frozen proxy derives from the class of its target, the one around it derives from the
+                // frozen one, so that the object can still be injected by that class. Else it is a proxy of
+                // interfaces, whatever this post processor says for the objects that it proxies itself. So it is for
+                // an inheritance proxy: that one has the state in itself, which a proxy of its class would not have
+                proxyFactory.ProxyTargetType = targetType.IsClass && targetType.IsInstanceOfType(instance)
+                                               && !AopUtils.IsInheritanceAopProxy(instance);
             }
 
-            return proxyFactory.GetProxy();
+            object proxy = proxyFactory.GetProxy();
+            proxyFactory.IsFrozen = IsFrozen;
+            return proxy;
         }
         else
         {
