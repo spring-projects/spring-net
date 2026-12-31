@@ -101,16 +101,18 @@ public partial class Build
             // writes a TRX file under artifacts/TestResults/<project>, so a red CI log has something to open.
             // The interpolated string has to go to DotNet() as is: its handler quotes each {hole}, a pre-built string
             // would be passed as a single argument.
+            // A test run that does nothing for ten minutes hangs: it fails with the name of the test and a dump in the results
+            // directory, instead of using up the job.
             var results = TestResultsDirectory / project.Name;
             try
             {
                 if (EnvironmentInfo.IsWin)
                 {
-                    DotNet($"test --project {project.Path} --configuration {Configuration} --no-restore --no-progress --report-trx --results-directory {results} --max-parallel-test-modules {maxParallelModules}");
+                    DotNet($"test --project {project.Path} --configuration {Configuration} --no-restore --no-progress --report-trx --results-directory {results} --max-parallel-test-modules {maxParallelModules} --hangdump --hangdump-timeout 10m --hangdump-type Mini");
                 }
                 else
                 {
-                    DotNet($"test --project {project.Path} --configuration {Configuration} --no-restore --no-progress --report-trx --results-directory {results} --framework net10.0");
+                    DotNet($"test --project {project.Path} --configuration {Configuration} --no-restore --no-progress --report-trx --results-directory {results} --framework net10.0 --hangdump --hangdump-timeout 10m --hangdump-type Mini");
                 }
             }
             catch (ProcessException)
