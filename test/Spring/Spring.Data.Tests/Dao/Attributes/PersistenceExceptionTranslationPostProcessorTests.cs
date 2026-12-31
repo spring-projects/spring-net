@@ -18,6 +18,7 @@ using AopAlliance.Aop;
 using NUnit.Framework;
 using Spring.Aop;
 using Spring.Aop.Framework;
+using Spring.Aop.Framework.AutoProxy;
 using Spring.Aop.Support;
 using Spring.Context.Support;
 using Spring.Dao.Support;
@@ -142,10 +143,57 @@ public class PersistenceExceptionTranslationPostProcessorTests
         Assert.That(((IAdvised) repository).IsFrozen, Is.True);
     }
 
-    private static object GetFromContext(RootObjectDefinition proxied)
+    // the post processor copies its own flags to the proxy that it makes, which it must configure before freezing it
+    [Test]
+    public void TranslatesWithAFrozenPostProcessor([Values] bool behindAFrozenProxy)
+    {
+        RootObjectDefinition proxied = new(behindAFrozenProxy ? typeof(FrozenRepositoryFactoryObject) : typeof(ThrowingRepository));
+
+        object repository = GetFromContext(proxied, "IsFrozen");
+
+        Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
+        Assert.That(((IAdvised) repository).IsFrozen, Is.True);
+    }
+
+    // the post processor's ProxyTargetType is for the objects that it proxies, not for a proxy around a proxy
+    [Test]
+    public void AFrozenProxyOfInterfacesGetsAProxyOfInterfaces()
+    {
+        object repository = GetFromContext(new RootObjectDefinition(typeof(FrozenRepositoryFactoryObject)), "ProxyTargetType");
+
+        Assert.That(repository.Equals(repository), Is.True);
+        Assert.That(AopUtils.IsCompositionAopProxy(repository), Is.True);
+    }
+
+    // the inheritance proxy is the object itself and has its state, which a proxy of its class would not have
+    [Test]
+    public void AFrozenInheritanceProxyKeepsItsState()
+    {
+        RootObjectDefinition configurer = new(typeof(FreezingConfigurer));
+        configurer.PropertyValues.Add("ObjectNames", new[] { "proxied" });
+
+        object repository = GetFromContext(new RootObjectDefinition(typeof(TitledRepository)), configurer: configurer);
+
+        Assert.That(AopUtils.IsCompositionAopProxy(repository), Is.True);
+        Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
+    }
+
+    private static object GetFromContext(RootObjectDefinition proxied, string postProcessorFlag = null,
+        RootObjectDefinition configurer = null)
     {
         GenericApplicationContext context = new();
-        context.RegisterObjectDefinition("translator", new RootObjectDefinition(typeof(PersistenceExceptionTranslationPostProcessor)));
+        RootObjectDefinition translator = new(typeof(PersistenceExceptionTranslationPostProcessor));
+        if (postProcessorFlag != null)
+        {
+            translator.PropertyValues.Add(postProcessorFlag, true);
+        }
+
+        if (configurer != null)
+        {
+            context.RegisterObjectDefinition("configurer", configurer);
+        }
+
+        context.RegisterObjectDefinition("translator", translator);
         context.RegisterObjectDefinition("exceptionTranslator", new RootObjectDefinition(typeof(TranslatorOfEverything)));
         context.RegisterObjectDefinition("proxied", proxied);
         context.Refresh();
@@ -226,6 +274,24 @@ public class PersistenceExceptionTranslationPostProcessorTests
             factory.ProxyTargetAttributes = ProxyTargetAttributes;
             factory.IsFrozen = true;
             return factory.GetProxy();
+        }
+    }
+
+    [Repository]
+    public class TitledRepository : IRepositoryInterface
+    {
+        public string Title { get; set; } = "orders";
+
+        public void Throws() => throw new PersistenceException();
+    }
+
+    public class FreezingConfigurer : InheritanceBasedAopConfigurer
+    {
+        protected override ProxyFactory CreateProxyFactory(Type objectType, string objectName)
+        {
+            ProxyFactory factory = base.CreateProxyFactory(objectType, objectName);
+            factory.IsFrozen = true;
+            return factory;
         }
     }
 
