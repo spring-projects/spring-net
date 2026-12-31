@@ -311,9 +311,9 @@ Changes (3.1 to 4.0)
    - An exception of such an advice is in the task. The call threw it.
    - return, swallow and execute give a completed task, also when the method throws before it returns one. When a retry
      rule matches such an exception, the last one is in the task, too.
-   - The advice and later attempts can run on another thread, without the caller's context, and after a pooled target
-     has been given back. The caller can get another Task object than the one that the method returned: a method that
-     declares Task and returns a Task<T> may give one that can't be cast to Task<T>.
+   - The advice and later attempts can run on another thread, without the caller's context. The caller can get
+     another Task object than the one that the method returned: a method that declares Task and returns a Task<T> may
+     give one that can't be cast to Task<T>.
    - An IAsyncEnumerable<T> is not waited for.
 
 34. An AOP proxy checks that a result fits the method. When an interceptor returns an object of another type than the
@@ -637,6 +637,18 @@ Changes (3.1 to 4.0)
    - A session from the cache is a new wrapper object each time. Closing or disposing it again after Close does nothing;
      that closed or disposed the session in the cache, which another caller could have.
    - The ErrorHandler of a listener container is called again after Shutdown and Start.
+
+62. A proxy with a target source that isn't static, such as a pool, keeps the target of an async method until its work has
+   ended. It released the target when the method returned its Task, so another caller got an object that was still
+   working. This concerns methods that declare Task, Task<T>, ValueTask or ValueTask<T>, with and without advice. An
+   IAsyncEnumerable<T> is not waited for.
+   - Objects of a SimplePoolTargetSource are in use for longer, so MaxSize may have to be larger. When all are in use,
+     the next call blocks its thread: a method that awaits another call of the same pool, or two calls on a UI thread or
+     in a classic ASP.NET request, can wait forever.
+   - ReleaseTarget of a target source of your own is called later, and possibly on another thread.
+   - The caller can get another Task object than the one that the method returned, also without advice and also with a
+     HotSwappableTargetSource. A method that declares Task and returns a Task<T> may give one that can't be cast to
+     Task<T>.
 
 Changes (3.0.x to 3.1)
 ========================

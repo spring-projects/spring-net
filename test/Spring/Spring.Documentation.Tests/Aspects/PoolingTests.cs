@@ -134,18 +134,20 @@ namespace Shop.Tests
         }
 
         [Test]
-        public void AsyncMethodGivesItsObjectBackTooEarly()
+        public async Task AsyncMethodKeepsItsObjectUntilItEnds()
         {
             using var context = AspectContainer.Start<PrinterConfiguration>();
             var printers = context.GetObject<IPrinter>("Printers");
+            var pool = context.GetObject<SimplePoolTargetSource>();
             var paper = new TaskCompletionSource<bool>();
 
             var first = printers.PrintAsync(paper.Task);
             var second = printers.PrintAsync(paper.Task);
-            Assert.That(context.GetObject<SimplePoolTargetSource>().Free, Is.EqualTo(2), "while both still print");
+            Assert.That(pool.Free, Is.Zero, "while both still print");
             paper.SetResult(true);
 
-            Assert.That(first.Result, Is.EqualTo(second.Result), "the same printer");
+            Assert.That(await first, Is.Not.EqualTo(await second), "two printers");
+            Assert.That(pool.Free, Is.EqualTo(2));
         }
 
         [Test]

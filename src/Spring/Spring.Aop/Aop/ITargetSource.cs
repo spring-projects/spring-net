@@ -63,6 +63,11 @@ public interface ITargetSource
     /// <summary>
     /// Releases the target object.
     /// </summary>
+    /// <remarks>
+    /// A proxy calls this once for each target that it has got, when the work of the call has ended. After a method that
+    /// returns a task which isn't complete yet, that is later than the return of the method, and can be on another thread
+    /// than the one that called <see cref="GetTarget"/>.
+    /// </remarks>
     /// <param name="target">The target object to release.</param>
     void ReleaseTarget(object target);
 }

@@ -43,7 +43,7 @@ If the interceptor calls `Proceed()`, it gets a `NotSupportedException`.
 
 ## Exchange the object while the application runs
 
-A *target source* gives the proxy the object for each call. `HotSwappableTargetSource`, in `Spring.Aop.Target`, lets you replace it:
+A *target source* gives the proxy the object for each call, and gets it back when the work of the call has ended, also the [work of an async method](pooling.md#async-methods). `HotSwappableTargetSource`, in `Spring.Aop.Target`, lets you replace the object:
 
 <<< @/test/Spring/Spring.Documentation.Tests/Aspects/ProxyFactoryTests.cs#proxy-factory-swap[PriceConfiguration.cs]
 

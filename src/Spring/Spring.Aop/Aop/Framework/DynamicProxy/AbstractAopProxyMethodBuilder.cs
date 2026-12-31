@@ -862,6 +862,9 @@ internal struct References
     public static readonly MethodInfo GetReleaseTargetMethod =
         typeof(ITargetSource).GetMethod("ReleaseTarget", BindingFlags.Instance | BindingFlags.Public, null, new Type[] { typeof(Object) }, null);
 
+    public static readonly MethodInfo ReleaseTargetAfterMethod =
+        typeof(AdvisedProxy).GetMethod("ReleaseTargetAfter", BindingFlags.Instance | BindingFlags.Public);
+
     public static readonly MethodInfo GetTypeMethod =
         typeof(Object).GetMethod("GetType", Type.EmptyTypes);
 
