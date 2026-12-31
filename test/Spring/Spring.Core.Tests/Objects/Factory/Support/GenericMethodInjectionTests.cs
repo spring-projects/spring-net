@@ -236,6 +236,37 @@ public class GenericMethodInjectionTests
         Assert.That(shelf.Put(1), Is.EqualTo(exact ? "replaced" : "own"));
     }
 
+    [Test]
+    public void TheOverrideOfAGenericMethodIsSearchedForOnce()
+    {
+        CountingOverride counting = new("Get");
+        RootObjectDefinition definition = new(typeof(Vault));
+        definition.MethodOverrides.Add(counting);
+        MethodInfo get = typeof(Vault).GetMethod(nameof(Vault.Get))!;
+
+        Assert.That(new Finder(definition).Find(get.MakeGenericMethod(typeof(int))), Is.SameAs(counting));
+        int matched = counting.Matched;
+
+        // another instance of the object and other type arguments ask about the same method
+        Assert.That(new Finder(definition).Find(get.MakeGenericMethod(typeof(string))), Is.SameAs(counting));
+        Assert.That(counting.Matched, Is.EqualTo(matched));
+    }
+
+    [Test]
+    public void AnOverrideThatIsAddedAfterASearchIsFound()
+    {
+        RootObjectDefinition definition = new(typeof(Vault));
+        definition.MethodOverrides.Add(Replaced("Name"));
+        Finder finder = new(definition);
+        MethodInfo get = typeof(Vault).GetMethod(nameof(Vault.Get))!.MakeGenericMethod(typeof(int));
+        Assert.That(finder.Find(get), Is.Null);
+
+        ReplacedMethodOverride added = Replaced("Get", "T");
+        definition.MethodOverrides.Add(added);
+
+        Assert.That(finder.Find(get), Is.SameAs(added));
+    }
+
 #if NET
     [Test]
     public void ReplacesGenericMethodsThatAllowARefStruct()
@@ -249,6 +280,26 @@ public class GenericMethodInjectionTests
         Assert.That(frame.Pass(1), Is.EqualTo(2));
     }
 #endif
+
+    private sealed class CountingOverride(string methodName) : MethodOverride(methodName)
+    {
+        public int Matched;
+
+        public override bool Matches(MethodInfo method)
+        {
+            Matched++;
+            return method.Name == MethodName;
+        }
+    }
+
+    // gives the test what the replacers of an object ask
+    private sealed class Finder(IConfigurableObjectDefinition definition)
+        : AbstractMethodReplacer(definition, new DefaultListableObjectFactory())
+    {
+        public MethodOverride Find(MethodInfo method) => GetOverride(method);
+
+        public override object Implement(object target, MethodInfo method, object[] arguments) => null;
+    }
 
     private static ReplacedMethodOverride Replaced(string name, params string[] argumentTypes)
     {
