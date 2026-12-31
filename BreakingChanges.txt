@@ -661,6 +661,9 @@ Changes (3.1 to 4.0)
       lookup-method and replaced-method are ignored.
     - A definition registered in code that is no web definition and names a class is no page any more.
 
+65. ThreadLocalTargetSource throws an ObjectDisposedException for a call after Dispose. Targets that are equal to each
+    other are each counted in Objects and disposed; only the first of them was.
+
 Changes (3.0.x to 3.1)
 ========================
 
