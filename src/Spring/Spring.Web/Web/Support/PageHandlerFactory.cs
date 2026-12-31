@@ -89,6 +89,15 @@ public class PageHandlerFactory : AbstractHandlerFactory
             {
                 // all deps can/must be resolved now
                 handler = (IHttpHandler) appContext.GetObject(namedPageDefinition.Name, typeof(IHttpHandler), null);
+
+                // A page that a parent context defines is configured by that context. This one configures it too,
+                // as on a first request, which also serves this instance and not what a post-processor gives.
+                // A singleton is shared, so it is not configured again.
+                if (!appContext.ContainsLocalObject(namedPageDefinition.Name)
+                    && !appContext.IsSingleton(namedPageDefinition.Name))
+                {
+                    WebSupportModule.ConfigureHandler(context, handler, appContext, namedPageDefinition.Name, true);
+                }
             }
             else
             {

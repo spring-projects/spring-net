@@ -149,10 +149,12 @@ public class ChildWebObjectDefinition : ChildObjectDefinition, IWebObjectDefinit
     public override void OverrideFrom(IObjectDefinition other)
     {
         base.OverrideFrom(other);
-        if (other is IWebObjectDefinition)
+
+        // A definition that names a type, of a page or of a class, says whether this is a page. One that names none
+        // leaves that as it is.
+        if (StringUtils.HasText(other.ObjectTypeName))
         {
-            //                this._scope = ((IWebObjectDefinition) other).Scope;
-            this._pageName = ((IWebObjectDefinition) other).PageName;
+            _pageName = (other as IWebObjectDefinition)?.PageName;
         }
     }
 

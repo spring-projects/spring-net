@@ -650,6 +650,17 @@ Changes (3.1 to 4.0)
      HotSwappableTargetSource. A method that declares Task and returns a Task<T> may give one that can't be cast to
      Task<T>.
 
+63. Server.Transfer() and Server.Execute() to a page that the root defines, with its path in a folder that has a container
+    of its own, now configure it in that container too, as a first request does (see 43). Before, only the root did.
+    - Its properties are set twice, its init methods run twice, and the post-processors of the folder act on it. A
+      handler that is a singleton in the root is not configured again.
+
+64. A definition that names no type and whose parent is the definition of a page is a page: each request gets its own
+    instance. It was one instance for all requests, with the state of the page in it.
+    - As any page, it is not created when the container starts, so an error in it shows at the first request. Its scope,
+      lookup-method and replaced-method are ignored.
+    - A definition registered in code that is no web definition and names a class is no page any more.
+
 Changes (3.0.x to 3.1)
 ========================
 
