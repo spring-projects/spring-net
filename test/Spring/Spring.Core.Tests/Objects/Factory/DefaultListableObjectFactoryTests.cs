@@ -2012,58 +2012,93 @@ public sealed class DefaultListableObjectFactoryTests
     }
 
     [Test]
+    public void SingletonsKeepTheirOrderWhenOthersAreDestroyed()
+    {
+        var destroyed = new List<string>();
+        var factory = new DefaultListableObjectFactory();
+        string[] names = Enumerable.Range(0, 20).Select(i => "object" + i).ToArray();
+        foreach (string name in names)
+        {
+            factory.RegisterObjectDefinition(name, Recording(destroyed, name));
+            factory.GetObject(name);
+        }
+
+        // replacing a definition destroys the singleton; most of them go, so that what is kept moves up
+        foreach (string name in names.Take(15))
+        {
+            factory.RegisterObjectDefinition(name, Recording(destroyed, name));
+        }
+
+        factory.GetObject("object3");
+        factory.GetObject("object1");
+
+        List<string> expected = names.Skip(15).Concat(new[] { "object3", "object1" }).ToList();
+        Assert.That(factory.GetSingletonNames(), Is.EqualTo(expected));
+        Assert.That(factory.GetSingletonNames(typeof(SingletonCacheThreadingTests.Disposable)), Is.EqualTo(expected));
+
+        destroyed.Clear();
+        factory.Dispose();
+
+        expected.Reverse();
+        Assert.That(destroyed, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void SingletonThatIsAddedAgainKeepsItsPlace()
+    {
+        var factory = new AddingFactory();
+        factory.Add("first", new B());
+        factory.Add("second", new B());
+        var replacement = new B();
+
+        factory.Add("FIRST", replacement);
+
+        Assert.That(factory.GetSingletonNames(), Is.EqualTo(new[] { "FIRST", "second" }));
+        Assert.That(factory.GetSingletonCount(), Is.EqualTo(2));
+        Assert.That(factory.GetSingleton("First"), Is.SameAs(replacement));
+    }
+
+    private sealed class AddingFactory : DefaultListableObjectFactory
+    {
+        public AddingFactory() : base(false)
+        {
+        }
+
+        public void Add(string name, object singleton) => AddSingleton(name, singleton);
+    }
+
+    [Test]
+    public void RegisteredSingletonsKeepTheirOrderWhenOthersAreDestroyed()
+    {
+        var factory = new DefaultListableObjectFactory();
+        string[] names = Enumerable.Range(0, 20).Select(i => "object" + i).ToArray();
+        foreach (string name in names)
+        {
+            factory.RegisterSingleton(name, new B());
+        }
+
+        // a definition under the name of a registered singleton destroys it
+        foreach (string name in names.Take(15))
+        {
+            factory.RegisterObjectDefinition(name, new RootObjectDefinition(typeof(object)));
+        }
+
+        factory.RegisterSingleton("last", new B());
+
+        Assert.That(factory.GetObjectNamesForType(typeof(B)), Is.EqualTo(names.Skip(15).Concat(new[] { "last" })));
+    }
+
+    [Test]
     public void TestRegistrationOfManyBeanDefinitionsIsFastEnough()
     {
-        const int batchSize = 1_000;
-        const int batches = 100;
-
-        static void Register(DefaultListableObjectFactory factory, int from, int count)
-        {
-            for (int i = from; i < from + count; i++)
-            {
-                factory.RegisterObjectDefinition("a" + i, new RootObjectDefinition(typeof(A)));
-            }
-        }
-
-        // JIT compilation and type loading happen here, outside the measured batches
-        Register(new DefaultListableObjectFactory(), 0, 10 * batchSize);
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-
-        // Comparing whole runs fails on a busy machine, where the long run is interrupted more often than the short
-        // one. One factory is filled instead, and the best batch of its first tenth is compared with that of its last
-        // tenth: a batch is short enough for some of ten to run undisturbed.
-        var bf = new DefaultListableObjectFactory();
-        var times = new TimeSpan[batches];
-        for (int batch = 0; batch < batches; batch++)
-        {
-            var stopwatch = Stopwatch.StartNew();
-            Register(bf, batch * batchSize, batchSize);
-            times[batch] = stopwatch.Elapsed;
-        }
-
-        TimeSpan first = times.Take(batches / 10).Min();
-        TimeSpan last = times.Skip(batches - batches / 10).Min();
-
-        // about 1 when the cost per definition is constant, far above 10 when it grows with the number of definitions
-        Assert.That(last.TotalMilliseconds / first.TotalMilliseconds, Is.LessThan(10),
-            $"{batchSize} definitions took {first.TotalMilliseconds:F2} ms at the start and {last.TotalMilliseconds:F2} ms " +
-            $"after {(batches - batches / 10) * batchSize} others");
+        AssertRegistrationCostDoesNotGrow("definitions",
+            (factory, i) => factory.RegisterObjectDefinition("a" + i, new RootObjectDefinition(typeof(A))));
     }
 
     [Test]
     public void TestRegistrationOfManySingletonsIsFastEnough()
     {
-        AssertCostPerObjectDoesNotGrow(count =>
-        {
-            var bf = new DefaultListableObjectFactory();
-            bf.RegisterObjectDefinition("b", new RootObjectDefinition(typeof(B)));
-
-            for (int i = 0; i < count; i++)
-            {
-                bf.RegisterSingleton("a" + i, new A());
-            }
-        });
+        AssertRegistrationCostDoesNotGrow("singletons", (factory, i) => factory.RegisterSingleton("a" + i, new A()));
     }
 
     [Test]
@@ -2081,6 +2116,48 @@ public sealed class DefaultListableObjectFactoryTests
                 lbf.GetObject("test");
             }
         });
+    }
+
+    /// <summary>
+    /// Fills one factory and compares what a registration costs at the start and after many others.
+    /// </summary>
+    private static void AssertRegistrationCostDoesNotGrow(string what, Action<DefaultListableObjectFactory, int> register)
+    {
+        const int batchSize = 1_000;
+        const int batches = 100;
+
+        void Register(DefaultListableObjectFactory factory, int from, int count)
+        {
+            for (int i = from; i < from + count; i++)
+            {
+                register(factory, i);
+            }
+        }
+
+        // JIT compilation and type loading happen here, outside the measured batches
+        Register(new DefaultListableObjectFactory(), 0, 10 * batchSize);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+
+        // Comparing whole runs fails on a busy machine, where the long run is interrupted more often than the short
+        // one, and pays for collecting what it keeps. One factory is filled instead, and the best batch of its first
+        // tenth is compared with that of its last tenth: a batch is short enough for some of ten to run undisturbed.
+        var bf = new DefaultListableObjectFactory();
+        var times = new TimeSpan[batches];
+        for (int batch = 0; batch < batches; batch++)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            Register(bf, batch * batchSize, batchSize);
+            times[batch] = stopwatch.Elapsed;
+        }
+
+        TimeSpan first = times.Take(batches / 10).Min();
+        TimeSpan last = times.Skip(batches - batches / 10).Min();
+
+        // about 1 when the cost per registration is constant, far above 10 when it grows with the number of objects
+        Assert.That(last.TotalMilliseconds / first.TotalMilliseconds, Is.LessThan(10),
+            $"{batchSize} {what} took {first.TotalMilliseconds:F2} ms at the start and {last.TotalMilliseconds:F2} ms " +
+            $"after {(batches - batches / 10) * batchSize} others");
     }
 
     /// <summary>

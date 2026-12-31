@@ -91,9 +91,8 @@ public class DefaultListableObjectFactory :
     // map of singleton-only bean names, keyed by dependency type
     private volatile ConcurrentDictionary<Type, List<string>> singletonObjectNamesByType;
 
-    // names of manually registered singletons, in registration order, and the same names to look one up
-    private readonly List<string> manualSingletonNames = new List<string>();
-    private readonly HashSet<string> manualSingletonNameSet = new HashSet<string>();
+    // names of manually registered singletons, in registration order
+    private readonly OrderedNameMap manualSingletonNames = new OrderedNameMap(StringComparer.Ordinal);
 
     // what is walked of them, made when it is first asked for after a change
     private volatile string[] manualSingletonNamesCopy;
@@ -624,9 +623,9 @@ public class DefaultListableObjectFactory :
 
         lock (objectDefinitionMap)
         {
-            if (!objectDefinitionMap.ContainsKey(beanName) && manualSingletonNameSet.Add(beanName))
+            if (!objectDefinitionMap.ContainsKey(beanName) && !manualSingletonNames.Contains(beanName))
             {
-                manualSingletonNames.Add(beanName);
+                manualSingletonNames[beanName] = beanName;
                 manualSingletonNamesCopy = null;
             }
         }
@@ -649,9 +648,8 @@ public class DefaultListableObjectFactory :
     // call under the lock of objectDefinitionMap
     private void RemoveManualSingletonName(string name)
     {
-        if (manualSingletonNameSet.Remove(name))
+        if (manualSingletonNames.Remove(name))
         {
-            manualSingletonNames.Remove(name);
             manualSingletonNamesCopy = null;
         }
     }
@@ -663,7 +661,7 @@ public class DefaultListableObjectFactory :
         {
             lock (objectDefinitionMap)
             {
-                names = manualSingletonNamesCopy ??= manualSingletonNames.ToArray();
+                names = manualSingletonNamesCopy ??= manualSingletonNames.Keys;
             }
         }
 

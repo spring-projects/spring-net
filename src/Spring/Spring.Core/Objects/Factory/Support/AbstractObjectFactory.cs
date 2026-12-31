@@ -16,7 +16,6 @@
 
 using System.Collections;
 using System.Collections.Concurrent;
-using System.Collections.Specialized;
 using System.ComponentModel;
 using Spring.Collections;
 using Spring.Core;
@@ -146,7 +145,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         var comparer = (caseSensitive) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
         aliasMap = new ConcurrentDictionary<string, string>(comparer);
         mergedObjectDefinitions = new ConcurrentDictionary<string, RootObjectDefinition>(comparer);
-        singletonCache = new OrderedDictionary(comparer);
+        singletonCache = new OrderedNameMap(comparer);
         factoryObjectProductCache = new ConcurrentDictionary<string, object>(comparer);
         singletonSlots = new ConcurrentDictionary<string, SingletonSlot>(comparer);
         singletonsInCreation = new ConcurrentDictionary<string, int>(comparer);
@@ -1295,19 +1294,18 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </returns>
     public virtual IList<string> GetSingletonNames(Type type)
     {
-        DictionaryEntry[] singletons;
+        KeyValuePair<string, object>[] singletons;
         lock (singletonCache)
         {
-            // not CopyTo, which doesn't keep the order
-            singletons = singletonCache.Cast<DictionaryEntry>().ToArray();
+            singletons = singletonCache.ToArray();
         }
 
         List<string> matches = new List<string>();
-        foreach (DictionaryEntry singleton in singletons)
+        foreach (KeyValuePair<string, object> singleton in singletons)
         {
             if (type.IsAssignableFrom(singleton.Value.GetType()))
             {
-                matches.Add((string) singleton.Key);
+                matches.Add(singleton.Key);
             }
         }
 
@@ -1537,8 +1535,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         lock (singletonCache)
         {
-            IEnumerable<string> keys = singletonCache.Keys.Cast<string>();
-            return new List<string>(keys);
+            return new List<string>(singletonCache.Keys);
         }
     }
 
@@ -1830,7 +1827,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// Every use of this field and of <see cref="registeredSingletons"/> is in a <c>lock</c> on this field. That lock is
     /// taken last: no other lock is taken and no code of an object runs under it.
     /// </remarks>
-    private OrderedDictionary singletonCache;
+    private OrderedNameMap singletonCache;
 
     /// <summary>
     /// The lock under which singletons are destroyed, so that one thread at a time does it, in order.
