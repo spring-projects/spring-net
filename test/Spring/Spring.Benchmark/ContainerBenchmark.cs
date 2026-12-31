@@ -31,7 +31,7 @@ public class ContainerBenchmark
     [GlobalSetup]
     public void GlobalSetup()
     {
-        container = new XmlApplicationContext("ContainerBenchmark.xml");
+        container = new XmlApplicationContext(Path.Combine(AppContext.BaseDirectory, "ContainerBenchmark.xml"));
         container.Refresh();
     }
 
