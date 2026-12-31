@@ -424,7 +424,7 @@ public class CachedSession : IDecoratorSession
         }
     }
 
-    private async Task<IMessageConsumer> GetCachedConsumerAsync(IDestination destination, string selector, bool noLocal, string subscriptionName, bool durable, bool shared)
+    private async Task<IMessageConsumer> GetCachedConsumerAsync(IDestination destination, string selector, bool noLocal, string subscriptionName, bool shared, bool durable)
     {
         if ((durable || shared) && subscriptionName == null)
         {

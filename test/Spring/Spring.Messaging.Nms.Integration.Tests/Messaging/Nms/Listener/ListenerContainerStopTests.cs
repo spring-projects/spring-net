@@ -357,15 +357,25 @@ public class ListenerContainerStopTests
     }
 
     [Test]
-    public void ADurableSubscriptionKeepsWhatIsSentMeanwhile([Values(Factory.Plain, Factory.Single)] Factory factory)
+    public void ADurableSubscriptionKeepsWhatIsSentMeanwhile([Values] Factory factory)
     {
-        IConnectionFactory connectionFactory = NewFactory(factory, plain => plain.ClientId = _destination);
+        IConnectionFactory connectionFactory = NewFactory(factory);
+        SingleConnectionFactory shared = connectionFactory as SingleConnectionFactory;
+        if (shared != null)
+        {
+            shared.ClientId = _destination;
+        }
+
         Handler handler = new Handler();
         SimpleMessageListenerContainer container = Listen(connectionFactory, handler, configure: c =>
         {
             c.PubSubDomain = true;
             c.SubscriptionDurable = true;
             c.SubscriptionName = "stop";
+            if (shared == null)
+            {
+                c.ClientId = _destination;
+            }
         });
         SendToTopic("1");
         handler.Expect("1");
@@ -456,12 +466,8 @@ public class ListenerContainerStopTests
         handler.Expect("2");
     }
 
-    [TestCase(Factory.Plain, false)]
-    [TestCase(Factory.Plain, true)]
-    [TestCase(Factory.Single, false)]
-    [TestCase(Factory.Single, true)]
-    [TestCase(Factory.Caching, false)]
-    public void StartWaitsWhileStopWaitsForTheHandler(Factory factory, bool durable)
+    [Test]
+    public void StartWaitsWhileStopWaitsForTheHandler([Values] Factory factory, [Values] bool durable)
     {
         IConnectionFactory connectionFactory = NewFactory(factory);
         using ManualResetEventSlim entered = new ManualResetEventSlim();

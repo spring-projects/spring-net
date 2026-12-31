@@ -579,6 +579,13 @@ Changes (3.1 to 4.0)
      its own. OnException returns before it has ended, and what goes wrong in it is logged, no longer thrown, a
      RecoveryTimeExceededException included. Calls of your ExceptionListener can overlap.
 
+56. CachingConnectionFactory creates the kind of subscription that is asked for. With CacheConsumers, which is the
+   default, its sessions mixed up durable and shared subscriptions.
+   - A durable subscription works. With ActiveMQ it threw a NotImplementedException.
+   - CreateSharedConsumer, and a listener container with SubscriptionShared, created a durable subscription. They
+     create a shared one now, which ActiveMQ does not implement: there they throw a NotImplementedException.
+   - A durable subscription that was created this way may still be on the broker: remove it there.
+
 Changes (3.0.x to 3.1)
 ========================
 
