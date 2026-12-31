@@ -28,6 +28,9 @@ namespace Spring.Messaging.Nms.Connections;
 [TestFixture]
 public class SingleConnectionFactoryTests
 {
+    // What can hang runs on a thread pool thread, which doesn't keep the test run alive, and what hangs is not disposed.
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+
     [Test]
     public void UsingConnection()
     {
@@ -179,6 +182,133 @@ public class SingleConnectionFactoryTests
     }
 
     [Test]
+    public void InitConnectionReturns()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        SingleConnectionFactory scf = new SingleConnectionFactory(connectionFactory);
+
+        Assert.That(Task.Run(() => scf.InitConnectionAsync()).Wait(s_timeout), Is.True, "InitConnectionAsync() hangs");
+    }
+
+    [Test]
+    public void AConnectionCanBeAskedForWhileTheOldOneCloses([Values] bool init)
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection first = A.Fake<IConnection>();
+        IConnection second = A.Fake<IConnection>();
+        A.CallTo(() => connectionFactory.CreateConnection()).ReturnsNextFromSequence(first, second);
+        SingleConnectionFactory scf = new SingleConnectionFactory(connectionFactory);
+        scf.CreateConnection();
+        bool answered = false;
+        // As with ActiveMQ, Close() waits for a message handler, and that one asks for a connection.
+        A.CallTo(() => first.Close()).Invokes(() => answered = Task.Run(() => scf.CreateConnection()).Wait(s_timeout));
+
+        Task closing = Task.Run(() => init ? scf.InitConnectionAsync() : Task.Run(scf.ResetConnection));
+
+        Assert.That(closing.Wait(s_timeout + s_timeout), Is.True, "hangs");
+        Assert.That(answered, Is.True, "Close() and the handler wait for each other");
+        scf.CreateConnection();
+        A.CallTo(() => connectionFactory.CreateConnection()).MustHaveHappenedTwiceExactly();
+    }
+
+    [Test]
+    public void DisposeClosesTheConnectionThatAHandlerAskedForMeanwhile()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection first = A.Fake<IConnection>();
+        IConnection second = A.Fake<IConnection>();
+        A.CallTo(() => connectionFactory.CreateConnection()).ReturnsNextFromSequence(first, second);
+        SingleConnectionFactory scf = new SingleConnectionFactory(connectionFactory);
+        scf.CreateConnection();
+        bool answered = false;
+        A.CallTo(() => first.Close()).Invokes(() => answered = Task.Run(() => scf.CreateConnection()).Wait(s_timeout));
+
+        Assert.That(Task.Run(scf.Dispose).Wait(s_timeout + s_timeout), Is.True, "Dispose() hangs");
+
+        Assert.That(answered, Is.True, "Close() and the handler wait for each other");
+        A.CallTo(() => second.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void DisposeClosesAConnectionThatIsStillBeingCreated()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection first = A.Fake<IConnection>();
+        IConnection second = A.Fake<IConnection>();
+        using ManualResetEventSlim creating = new ManualResetEventSlim();
+        using ManualResetEventSlim create = new ManualResetEventSlim();
+        int connections = 0;
+        A.CallTo(() => connectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (++connections == 1)
+            {
+                return first;
+            }
+
+            creating.Set();
+            create.Wait(s_timeout);
+            return second;
+        });
+        SingleConnectionFactory scf = new SingleConnectionFactory(connectionFactory);
+        scf.CreateConnection();
+        Task asking = null;
+        // A message handler asks while the first one closes, and its connection takes a while.
+        A.CallTo(() => first.Close()).Invokes(() =>
+        {
+            asking = Task.Run(() => scf.CreateConnection());
+            creating.Wait(s_timeout);
+        });
+
+        Task disposing = Task.Run(scf.Dispose);
+        try
+        {
+            Assert.That(creating.Wait(s_timeout), Is.True);
+            disposing.Wait(TimeSpan.FromMilliseconds(500));
+        }
+        finally
+        {
+            create.Set();
+        }
+
+        Assert.That(disposing.Wait(s_timeout), Is.True, "Dispose() hangs");
+        Assert.That(asking.Wait(s_timeout), Is.True, "CreateConnection() hangs");
+        A.CallTo(() => second.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ALateErrorOfAClosedConnectionLeavesTheNewOne()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection first = A.Fake<IConnection>();
+        IConnection second = A.Fake<IConnection>();
+        A.CallTo(() => connectionFactory.CreateConnection()).ReturnsNextFromSequence(first, second);
+        SingleConnectionFactory scf = new SingleConnectionFactory(connectionFactory) { ReconnectOnException = true };
+        scf.CreateConnection();
+        first.ExceptionListener += Raise.FreeForm<ExceptionListener>.With(new NMSException("1"));
+        scf.CreateConnection();
+
+        first.ExceptionListener += Raise.FreeForm<ExceptionListener>.With(new NMSException("2"));
+
+        A.CallTo(() => first.Close()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => second.Close()).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void AnErrorOfTheConnectionCallsTheResetOfASubclass()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection connection = A.Fake<IConnection>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
+        CountingConnectionFactory scf = new CountingConnectionFactory(connectionFactory) { ReconnectOnException = true };
+        scf.CreateConnection();
+
+        connection.ExceptionListener += Raise.FreeForm<ExceptionListener>.With(new NMSException("1"));
+
+        Assert.That(scf.Resets, Is.EqualTo(1));
+        A.CallTo(() => connection.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
     public void CachingConnectionFactory()
     {
         IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
@@ -225,5 +355,20 @@ public class SingleConnectionFactoryTests
         A.CallTo(() => connection.Start()).MustHaveHappenedTwiceExactly();
         A.CallTo(() => connection.Stop()).MustHaveHappenedOnceExactly();
         A.CallTo(() => connection.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    private sealed class CountingConnectionFactory : SingleConnectionFactory
+    {
+        public CountingConnectionFactory(IConnectionFactory targetConnectionFactory) : base(targetConnectionFactory)
+        {
+        }
+
+        public int Resets { get; private set; }
+
+        public override void ResetConnection()
+        {
+            Resets++;
+            base.ResetConnection();
+        }
     }
 }

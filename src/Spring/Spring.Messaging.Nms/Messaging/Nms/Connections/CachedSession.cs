@@ -46,6 +46,9 @@ public class CachedSession : IDecoratorSession
     private bool transactionOpen = false;
     private readonly CachingConnectionFactory ccf;
 
+    // This object has given the session back to the cache, or closed it: closing it again does nothing.
+    private bool closed;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="CachedSession"/> class.
     /// </summary>
@@ -63,6 +66,21 @@ public class CachedSession : IDecoratorSession
         shouldCacheProducers = ccf.CacheProducers;
         shouldCacheConsumers = ccf.CacheConsumers;
         this.ccf = ccf;
+    }
+
+    // The next use of a session that has gone back to the cache.
+    private CachedSession(CachedSession previous)
+    {
+        target = previous.target;
+        sessionList = previous.sessionList;
+        sessionCacheSize = previous.sessionCacheSize;
+        shouldCacheProducers = previous.shouldCacheProducers;
+        shouldCacheConsumers = previous.shouldCacheConsumers;
+        ccf = previous.ccf;
+        cachedProducers = previous.cachedProducers;
+        cachedConsumers = previous.cachedConsumers;
+        cachedUnspecifiedDestinationMessageProducer = previous.cachedUnspecifiedDestinationMessageProducer;
+        transactionOpen = previous.transactionOpen;
     }
 
     /// <summary>
@@ -153,26 +171,34 @@ public class CachedSession : IDecoratorSession
 
     public async Task CloseAsync()
     {
-        if (ccf.IsActive)
+        await semaphoreSessionList.WaitAsync().Awaiter();
+        try
         {
-            //don't pass the call to the underlying target.
-            await semaphoreSessionList.WaitAsync().Awaiter();
-            try
+            if (closed || IsInSessionList())
             {
-                if (sessionList.Count < sessionCacheSize)
+                return;
+            }
+
+            if (ccf.IsActive && HasRoomInSessionList())
+            {
+                //don't pass the call to the underlying target.
+                await LogicalClose().Awaiter();
+                if (ReturnToSessionList())
                 {
-                    await LogicalClose().Awaiter();
                     // Remain open in the session list.
                     return;
                 }
             }
-            finally
-            {
-                semaphoreSessionList.Release();
-            }
+
+            closed = true;
+        }
+        finally
+        {
+            semaphoreSessionList.Release();
         }
 
-        // If we get here, we're supposed to shut down.
+        // If we get here, we're supposed to shut down. Not under the semaphore: closing waits for the message
+        // handlers, and those may close this session.
         await PhysicalClose().Awaiter();
     }
 
@@ -181,8 +207,9 @@ public class CachedSession : IDecoratorSession
         // Preserve rollback-on-close semantics.
         if (transactionOpen && target.Transacted)
         {
-            transactionOpen = false;
             await target.RollbackAsync().Awaiter();
+            // Only now, so that the next Close() tries again if the rollback fails.
+            transactionOpen = false;
         }
 
         // Physically close durable subscribers at time of Session close call.
@@ -201,13 +228,50 @@ public class CachedSession : IDecoratorSession
         {
             cachedConsumers.Remove(key);
         }
+    }
 
-        // Allow for multiple close calls...
-        if (!sessionList.Contains(this))
+    // A list is retired when its connection is reset.
+    private bool IsSessionListRetired => sessionList is SessionList { Retired: true };
+
+    private bool IsInSessionList()
+    {
+        lock (sessionList)
         {
+            return sessionList.Contains(this);
+        }
+    }
+
+    private bool HasRoomInSessionList()
+    {
+        lock (sessionList)
+        {
+            return !IsSessionListRetired && sessionList.Count < sessionCacheSize;
+        }
+    }
+
+    private bool ReturnToSessionList()
+    {
+        lock (sessionList)
+        {
+            // Other sessions can have filled the list while this one was cleaned up.
+            if (IsSessionListRetired || sessionList.Count >= sessionCacheSize)
+            {
+                return false;
+            }
+
             Log.LogDebug("Returning cached Session: {TargetSession}", target);
 
-            sessionList.Add(this); //add to end of linked list.
+            // The next caller gets an object of its own, so that closing this one again can't reach its use of the
+            // session. A subclass can't be copied, and goes back itself.
+            ISession returned = this;
+            if (GetType() == typeof(CachedSession))
+            {
+                returned = new CachedSession(this);
+                closed = true;
+            }
+
+            sessionList.Add(returned); //add to end of linked list.
+            return true;
         }
     }
 
@@ -828,11 +892,26 @@ public class CachedSession : IDecoratorSession
     }
 
     /// <summary>
-    /// Call dispose on the target.
+    /// Disposes the target session, which then doesn't go back to the cache: its producers and consumers may have
+    /// been disposed already. Does nothing after <see cref="Close"/> or an earlier call.
     /// </summary>
     public void Dispose()
     {
-        transactionOpen = true;
+        semaphoreSessionList.Wait();
+        try
+        {
+            if (closed || IsInSessionList())
+            {
+                return;
+            }
+
+            closed = true;
+        }
+        finally
+        {
+            semaphoreSessionList.Release();
+        }
+
         target.Dispose();
     }
 
@@ -875,6 +954,12 @@ public class CachedSession : IDecoratorSession
     {
         return "Cached NMS Session: " + target;
     }
+}
+
+// The cached sessions of one acknowledgement mode. Guarded by a lock on itself.
+internal sealed class SessionList : List<ISession>
+{
+    public bool Retired { get; set; }
 }
 
 internal class ConsumerCacheKey

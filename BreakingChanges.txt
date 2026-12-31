@@ -627,6 +627,17 @@ Changes (3.1 to 4.0)
    threw an AopConfigException. The first proxy is frozen now, too: its advice can no longer be changed through
    IAdvised.
 
+61. Resetting or closing the shared connection of an NMS SingleConnectionFactory or CachingConnectionFactory holds no
+   lock while the connection closes. A message handler that used the same factory could make both hang.
+   - A caller that asks for a connection meanwhile gets a new one instead of waiting. With a ClientId, the broker
+     refuses it with an InvalidClientIDException until the old connection is closed.
+   - ResetConnection and Dispose don't wait for a close that another thread has under way, and an override of
+     CloseConnection runs without the lock. Dispose of the factory calls ResetConnection twice.
+   - An error of a connection that has been replaced no longer resets the new one.
+   - A session from the cache is a new wrapper object each time. Closing or disposing it again after Close does nothing;
+     that closed or disposed the session in the cache, which another caller could have.
+   - The ErrorHandler of a listener container is called again after Shutdown and Start.
+
 Changes (3.0.x to 3.1)
 ========================
 
