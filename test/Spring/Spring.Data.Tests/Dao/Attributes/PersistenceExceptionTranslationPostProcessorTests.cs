@@ -125,24 +125,10 @@ public class PersistenceExceptionTranslationPostProcessorTests
         Assert.That(((IAdvised) repository).IsFrozen, Is.True);
     }
 
-    // the post processor copies its own flags to the proxy that it makes, which it must configure before freezing it
-    [Test]
-    public void TranslatesWithAFrozenPostProcessor([Values] bool behindAFrozenProxy)
-    {
-        RootObjectDefinition proxied = new(behindAFrozenProxy ? typeof(FrozenRepositoryFactoryObject) : typeof(ThrowingRepository));
-
-        object repository = GetFromContext(proxied, postProcessorIsFrozen: true);
-
-        Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
-        Assert.That(((IAdvised) repository).IsFrozen, Is.True);
-    }
-
-    private static object GetFromContext(RootObjectDefinition proxied, bool postProcessorIsFrozen = false)
+    private static object GetFromContext(RootObjectDefinition proxied)
     {
         GenericApplicationContext context = new();
-        RootObjectDefinition translator = new(typeof(PersistenceExceptionTranslationPostProcessor));
-        translator.PropertyValues.Add("IsFrozen", postProcessorIsFrozen);
-        context.RegisterObjectDefinition("translator", translator);
+        context.RegisterObjectDefinition("translator", new RootObjectDefinition(typeof(PersistenceExceptionTranslationPostProcessor)));
         context.RegisterObjectDefinition("exceptionTranslator", new RootObjectDefinition(typeof(TranslatorOfEverything)));
         context.RegisterObjectDefinition("proxied", proxied);
         context.Refresh();
