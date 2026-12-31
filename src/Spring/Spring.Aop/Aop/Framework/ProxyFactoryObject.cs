@@ -459,7 +459,10 @@ public class ProxyFactoryObject
         logger.LogDebug("Using ProxyConfig: {ProxyConfig}", copy);
 
         object generatedProxy = copy.CreateAopProxy().GetProxy();
-        base.IsFrozen = freezeProxy; // freeze after creating proxy to allow for interface autodetection
+        // freeze after creating proxy to allow for interface autodetection. The copy too: for the first proxy
+        // it was made of a configuration that wasn't frozen yet
+        copy.IsFrozen = freezeProxy;
+        base.IsFrozen = freezeProxy;
         return generatedProxy;
     }
 
