@@ -189,18 +189,49 @@ public class ExpressionGrammarTests
     [TestCase("a[", "]")]
     [TestCase("f(", ")")]
     [TestCase("-(", ")")]
+    [TestCase("#{1:", "}")]
+    [TestCase("a.?{", "}")]
+    [TestCase("a.!{", "}")]
+    [TestCase("{|x| ", "}")]
+    [TestCase("new a(", ")")]
+    [TestCase("true ? ", " : 1")]
+    [TestCase("1 ? 1 : ", "")]
     public void DeepNestingIsASyntaxError(string open, string close)
     {
         var input = string.Concat(Enumerable.Repeat(open, 500_000)) + "1" + string.Concat(Enumerable.Repeat(close, 500_000));
-        var e = Assert.Throws<SyntaxErrorException>(() => Expression.Parse(input));
-        Assert.That(e.Message, Does.Contain("nested too deeply"));
+        AssertNestedTooDeeply(input);
     }
 
     [Test]
     public void DeepNestingOfUnaryOperatorsIsASyntaxError()
     {
-        var e = Assert.Throws<SyntaxErrorException>(() => Expression.Parse(new string('-', 500_000) + "1"));
+        AssertNestedTooDeeply(new string('-', 500_000) + "1");
+    }
+
+    private static void AssertNestedTooDeeply(string input)
+    {
+        // On the thread of the test, whose stack may end before the parser reaches its limit on levels
+        var e = Assert.Throws<SyntaxErrorException>(() => Expression.Parse(input));
         Assert.That(e.Message, Does.Contain("nested too deeply"));
+
+        // and on a stack large enough to reach the limit
+        Exception exception = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                Expression.Parse(input);
+            }
+            catch (Exception ex)
+            {
+                exception = ex;
+            }
+        }, 64 * 1024 * 1024);
+        thread.Start();
+        thread.Join();
+
+        Assert.That(exception, Is.TypeOf<SyntaxErrorException>());
+        Assert.That(exception.Message, Does.Contain("nested too deeply"));
     }
 
     [Test]

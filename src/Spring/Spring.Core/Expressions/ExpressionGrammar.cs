@@ -27,10 +27,8 @@ internal static partial class ExpressionGrammar
 
     private const char EndOfText = '\uFFFF';
 
-    // The parser fails at the limit on nesting, or when the stack of the thread ends. A small stack can end at this depth
-    private const int SuspiciousDepth = 32;
-
-    private static partial bool TryParse(string input, Rule rule, out BaseNode value, out int failure);
+    // The failure says whether Parlot gave up at its limit on nesting, or at the end of the stack of the thread
+    private static partial bool TryParse(string input, Rule rule, out BaseNode value, out (int Offset, bool NestedTooDeeply) failure);
 
     /// <summary>Parses a whole expression.</summary>
     public static BaseNode ParseExpression(string input) => Parse(input, Rule.Expression);
@@ -51,7 +49,7 @@ internal static partial class ExpressionGrammar
         var length = ScanId(input.AsSpan(start));
         if (length == 0)
         {
-            throw CreateSyntaxError(input, start, "ID", mayBeTooDeep: false);
+            throw CreateSyntaxError(input, start, "ID");
         }
 
         return WithType(new PropertyOrFieldNode(), ID, input.Substring(start, length));
@@ -59,20 +57,34 @@ internal static partial class ExpressionGrammar
 
     private static BaseNode Parse(string input, Rule rule)
     {
-        if (TryParse(input, rule, out var node, out var failure))
+        BaseNode node;
+        (int Offset, bool NestedTooDeeply) failure;
+        try
         {
-            return node;
+            if (TryParse(input, rule, out node, out failure))
+            {
+                return node;
+            }
+        }
+        catch (InsufficientExecutionStackException)
+        {
+            // From the check on each level of the expression rule, see ExpressionGrammar.parlot.cs. It has no position
+            failure = (0, true);
         }
 
-        var offset = SkipSpaces(input.AsSpan(), failure);
-        ReadTokensBefore(input, offset, out var depth, out var afterOperand);
+        // Not thrown in the catch block, which runs on top of the deep stack
+        if (failure.NestedTooDeeply)
+        {
+            throw SyntaxError(input, failure.Offset, "expression nested too deeply");
+        }
 
-        // The parser doesn't return why it failed: at this depth it can be the limit on nesting
+        var offset = SkipSpaces(input.AsSpan(), failure.Offset);
+        ReadTokensBefore(input, offset, out var open, out var afterOperand);
         var expected = rule == Rule.Lambda && offset == SkipSpaces(input.AsSpan(), 0) ? "LAMBDA"
-            : rule == Rule.Expression && depth == 0 && afterOperand && offset < input.Length ? "EOF"
+            : rule == Rule.Expression && open == 0 && afterOperand && offset < input.Length ? "EOF"
             : null;
 
-        throw CreateSyntaxError(input, offset, expected, depth >= SuspiciousDepth);
+        throw CreateSyntaxError(input, offset, expected);
     }
 
     // Tokens
@@ -718,13 +730,12 @@ internal static partial class ExpressionGrammar
     }
 
     /// <summary>
-    /// Reads the tokens before <paramref name="offset"/> to tell how many brackets are open and prefix operators are
-    /// pending there, and whether the last one ends an operand.
+    /// Reads the tokens before <paramref name="offset"/> to tell how many brackets are open there, and whether the last
+    /// one ends an operand.
     /// </summary>
-    private static void ReadTokensBefore(string input, int offset, out int depth, out bool afterOperand)
+    private static void ReadTokensBefore(string input, int offset, out int open, out bool afterOperand)
     {
-        var open = 0;
-        var prefixes = 0;
+        open = 0;
         afterOperand = false;
 
         for (var position = SkipSpaces(input.AsSpan(), 0); position < offset; position = SkipSpaces(input.AsSpan(), position))
@@ -753,14 +764,10 @@ internal static partial class ExpressionGrammar
                     afterOperand = false;
                     break;
             }
-
-            prefixes = !afterOperand && type is PLUS or MINUS or BANG ? prefixes + 1 : 0;
         }
-
-        depth = open + prefixes;
     }
 
-    private static SyntaxErrorException CreateSyntaxError(string input, int offset, string expected, bool mayBeTooDeep)
+    private static SyntaxErrorException CreateSyntaxError(string input, int offset, string expected)
     {
         if (offset >= input.Length)
         {
@@ -775,11 +782,6 @@ internal static partial class ExpressionGrammar
         }
 
         var text = type == STRING_LITERAL ? StringText(input.Substring(offset, length)) : input.Substring(offset, length);
-        if (mayBeTooDeep)
-        {
-            return SyntaxError(input, offset, $"unexpected token or expression nested too deeply: \"{text}\"");
-        }
-
         return SyntaxError(input, offset, expected != null
             ? $"expecting \"{expected}\", found '{text}'"
             : $"unexpected token: [\"{text}\",<{type}>,line=1,col={ColumnOf(input, offset)}]");
