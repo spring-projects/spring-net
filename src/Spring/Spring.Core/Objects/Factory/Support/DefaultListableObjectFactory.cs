@@ -16,6 +16,7 @@
 
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Threading;
 using Microsoft.Extensions.Logging;
 using Spring.Collections.Generic;
 using Spring.Core;
@@ -61,32 +62,41 @@ public class DefaultListableObjectFactory :
     IConfigurableListableObjectFactory,
     IObjectDefinitionRegistry
 {
-    // The mapping of object depending object names, keyed by object name.
-    private Dictionary<string, List<string>> dependingObjectNamesCache;
+    // The names of the objects that depend on an object, keyed by its name, and the count below when they were looked up.
+    private volatile Tuple<int, Dictionary<string, List<string>>> dependingObjectNamesCache;
 
-    // The mapping of object definition objects, keyed by object name.
-    private readonly Dictionary<string, IObjectDefinition> objectDefinitionMap;
+    // how often who depends on whom can have changed: with a registration, or a definition changed in place
+    private int dependencyChanges;
 
-    // List of object definition names, in registration order.
-    private List<string> objectDefinitionNames = new List<string>(256);
+    // The mapping of object definition objects, keyed by object name. Also the lock of every registration here, under
+    // which no other lock is taken.
+    private readonly ConcurrentDictionary<string, IObjectDefinition> objectDefinitionMap;
+
+    // List of object definition names, in registration order. It only grows.
+    private readonly List<string> objectDefinitionNames = new List<string>(256);
+
+    // what callers get of the names: a copy that does not change, made when it is first asked for after a registration
+    private volatile List<string> objectDefinitionNamesCopy;
 
     // Resolver to use for checking if an object definition is an autowire candidate
     private IAutowireCandidateResolver autowireCandidateResolver = AutowireUtils.CreateAutowireCandidateResolver();
 
-    // Dictionary from dependency type to corresponding autowired value
-    private readonly IDictionary<Type, object> resolvableDependencies = new Dictionary<Type, object>();
+    // Dictionary from dependency type to corresponding autowired value. Replaced by a copy when one is added, because
+    // there are only a few and the first one that matches wins.
+    private volatile Dictionary<Type, object> resolvableDependencies = new Dictionary<Type, object>();
 
     // map of singleton and non-singleton bean names, keyed by dependency type
-    private readonly ConcurrentDictionary<Type, List<string>> allObjectNamesByType = new ConcurrentDictionary<Type, List<string>>();
+    private volatile ConcurrentDictionary<Type, List<string>> allObjectNamesByType;
 
     // map of singleton-only bean names, keyed by dependency type
-    private readonly ConcurrentDictionary<Type, List<string>> singletonObjectNamesByType = new ConcurrentDictionary<Type, List<string>>();
+    private volatile ConcurrentDictionary<Type, List<string>> singletonObjectNamesByType;
 
-    // list of names of manually registered singletons, in registration order
-    private volatile OrderedSet<string> manualSingletonNames = new OrderedSet<string>();
+    // names of manually registered singletons, in registration order, and the same names to look one up
+    private readonly List<string> manualSingletonNames = new List<string>();
+    private readonly HashSet<string> manualSingletonNameSet = new HashSet<string>();
 
-    // cached array of bean definition names in case of frozen configuration
-    private volatile string[] frozenObjectDefinitionNames;
+    // what is walked of them, made when it is first asked for after a change
+    private volatile string[] manualSingletonNamesCopy;
 
     // whether bean definition metadata may be cached for all beans
     private volatile bool configurationFrozen;
@@ -132,11 +142,11 @@ public class DefaultListableObjectFactory :
         AllowObjectDefinitionOverriding = true;
         if (caseSensitive)
         {
-            objectDefinitionMap = new Dictionary<string, IObjectDefinition>();
+            objectDefinitionMap = new ConcurrentDictionary<string, IObjectDefinition>(StringComparer.Ordinal);
         }
         else
         {
-            objectDefinitionMap = new Dictionary<string, IObjectDefinition>(StringComparer.OrdinalIgnoreCase);
+            objectDefinitionMap = new ConcurrentDictionary<string, IObjectDefinition>(StringComparer.OrdinalIgnoreCase);
         }
     }
 
@@ -227,37 +237,64 @@ public class DefaultListableObjectFactory :
     /// </exception>
     protected override IList<string> GetDependingObjectNames(string objectName)
     {
-        List<string> dependingObjectNames = new List<string>();
-        if (dependingObjectNamesCache == null)
+        int changes = Volatile.Read(ref dependencyChanges);
+        Tuple<int, Dictionary<string, List<string>>> cache = dependingObjectNamesCache;
+        if (cache == null || cache.Item1 != changes)
         {
-            dependingObjectNamesCache = new Dictionary<string, List<string>>();
-            var allObjectDefinitionNames = GetObjectDefinitionNames();
-            for (var i = 0; i < allObjectDefinitionNames.Count; i++)
-            {
-                string name = allObjectDefinitionNames[i];
-                if (ContainsObjectDefinition(name))
-                {
-                    RootObjectDefinition rod = GetMergedObjectDefinition(name, false);
-                    if (rod.DependsOn != null)
-                    {
-                        foreach (var dependsOnName in rod.DependsOn)
-                        {
-                            if (!dependingObjectNamesCache.TryGetValue(dependsOnName, out dependingObjectNames))
-                            {
-                                dependingObjectNames = new List<string>();
-                                dependingObjectNamesCache.Add(dependsOnName, dependingObjectNames);
-                            }
+            cache = Tuple.Create(changes, FindDependingObjectNames());
+            dependingObjectNamesCache = cache;
+        }
 
-                            dependingObjectNames.Add(name);
-                        }
-                    }
+        return cache.Item2.TryGetValue(objectName, out List<string> dependingObjectNames) ? dependingObjectNames : new string[] { };
+    }
+
+    private Dictionary<string, List<string>> FindDependingObjectNames()
+    {
+        var dependingObjectNames = new Dictionary<string, List<string>>();
+        IReadOnlyList<string> names = GetObjectDefinitionNames();
+        for (var i = 0; i < names.Count; i++)
+        {
+            string name = names[i];
+            if (!ContainsObjectDefinition(name))
+            {
+                continue;
+            }
+
+            RootObjectDefinition rod;
+            try
+            {
+                rod = GetMergedObjectDefinition(name, false);
+            }
+            catch (ObjectsException ex)
+            {
+                // a destruction must not fail because of the definition of another object, such as one without its parent
+                log.LogDebug(ex, "Cannot tell what object '{ObjectName}' depends on", name);
+                continue;
+            }
+
+            // there is none for a name that was registered with a null definition
+            foreach (string dependsOnName in rod?.DependsOn ?? (IEnumerable<string>) Array.Empty<string>())
+            {
+                if (!dependingObjectNames.TryGetValue(dependsOnName, out List<string> dependents))
+                {
+                    dependents = new List<string>();
+                    dependingObjectNames.Add(dependsOnName, dependents);
                 }
+
+                dependents.Add(name);
             }
         }
 
-        if (dependingObjectNamesCache.TryGetValue(objectName, out dependingObjectNames))
-            return dependingObjectNames;
-        return new string[] { };
+        return dependingObjectNames;
+    }
+
+    // Whether who depends on whom can differ after a definition has replaced another one. It doesn't when they have the
+    // same parent and DependsOn. The same instance can have been changed in place, so what it had before isn't known.
+    private static bool CanChangeDependencies(IObjectDefinition existing, IObjectDefinition replacement)
+    {
+        return ReferenceEquals(existing, replacement)
+               || existing.ParentName != replacement?.ParentName
+               || !(existing.DependsOn ?? Array.Empty<string>()).SequenceEqual(replacement?.DependsOn ?? Array.Empty<string>());
     }
 
     /// <summary>
@@ -305,7 +342,7 @@ public class DefaultListableObjectFactory :
     /// The number of objects defined in this registry.
     /// </value>
     /// <seealso cref="Spring.Objects.Factory.Support.IObjectDefinitionRegistry.ObjectDefinitionCount"/>
-    public int ObjectDefinitionCount => objectDefinitionMap.Count;
+    public int ObjectDefinitionCount => objectDefinitionNames.Count;
 
     /// <summary>
     /// Check if this registry contains a object definition with the given
@@ -355,7 +392,26 @@ public class DefaultListableObjectFactory :
             }
         }
 
-        if (objectDefinitionMap.TryGetValue(name, out var existingDefinition))
+        bool exists;
+        IObjectDefinition existingDefinition;
+        lock (objectDefinitionMap)
+        {
+            exists = objectDefinitionMap.TryGetValue(name, out existingDefinition);
+            if (!exists)
+            {
+                // first the map, so that whoever finds the name finds the definition, too
+                objectDefinitionMap[name] = objectDefinition;
+                objectDefinitionNames.Add(name);
+                objectDefinitionNamesCopy = null;
+                RemoveManualSingletonName(name);
+            }
+            else if (AllowObjectDefinitionOverriding)
+            {
+                objectDefinitionMap[name] = objectDefinition;
+            }
+        }
+
+        if (exists)
         {
             if (!AllowObjectDefinitionOverriding)
             {
@@ -364,43 +420,30 @@ public class DefaultListableObjectFactory :
             }
 
             log.LogDebug("Overriding object definition for object '{ObjectName}': replacing [{ExistingDefinition}] with [{ObjectDefinition}].", name, existingDefinition, objectDefinition);
-
-            objectDefinitionMap[name] = objectDefinition;
         }
-        else
-        {
-            if (HasObjectCreationStarted)
-            {
-                // Cannot modify startup-time collection elements anymore (for stable iteration)
-                lock (objectDefinitionMap)
-                {
-                    objectDefinitionMap[name] = objectDefinition;
-                    var updatedDefinitions = new List<string>(objectDefinitionNames.Count + 1);
-                    updatedDefinitions.AddRange(objectDefinitionNames);
-                    updatedDefinitions.Add(name);
-                    objectDefinitionNames = updatedDefinitions;
-                    if (manualSingletonNames.Contains(name))
-                    {
-                        OrderedSet<string> updatedSingletons = new OrderedSet<string>(manualSingletonNames);
-                        updatedSingletons.Remove(name);
-                        manualSingletonNames = updatedSingletons;
-                    }
-                }
-            }
-            else
-            {
-                // Still in startup registration phase
-                objectDefinitionMap[name] = objectDefinition;
-                objectDefinitionNames.Add(name);
-                manualSingletonNames.Remove(name);
-            }
 
-            frozenObjectDefinitionNames = null;
+        // Counted after the write, so that who reads the count reads this definition.
+        bool canChangeDependencies = existingDefinition == null || CanChangeDependencies(existingDefinition, objectDefinition);
+        if (canChangeDependencies)
+        {
+            Interlocked.Increment(ref dependencyChanges);
         }
 
         if (existingDefinition != null || ContainsSingleton(name))
         {
             ResetObjectDefinition(name);
+
+            // Once more: the reset destroys objects, and can have looked up the names while a child of this definition
+            // still had what was merged from the old one.
+            if (canChangeDependencies)
+            {
+                Interlocked.Increment(ref dependencyChanges);
+            }
+        }
+        else if (ConfigurationFrozen)
+        {
+            // what was found by type is remembered, and the new definition can match
+            ClearByTypeCache();
         }
     }
 
@@ -417,8 +460,8 @@ public class DefaultListableObjectFactory :
     /// <param name="objectName">The name of the object to reset</param>
     protected void ResetObjectDefinition(string objectName)
     {
-        // Remove the merged bean definition for the given bean, if already created.
-        ClearMergedObjectDefinition(objectName);
+        // Remove the merged bean definition for the given bean, and keep nothing that is being made from the old one.
+        DefinitionReplaced(objectName);
 
         // Remove corresponding bean from singleton cache, if any. Shouldn't usually
         // be necessary, rather just meant for overriding a context's default beans
@@ -435,14 +478,17 @@ public class DefaultListableObjectFactory :
             }
         }
 
-        // Reset all bean definitions that have the given bean as parent (recursively).
-        for (var i = 0; i < objectDefinitionNames.Count; i++)
+        // Reset all bean definitions that have the given bean as parent (recursively). A child can name it by an alias,
+        // and in another case where the case of names does not count.
+        StringComparison comparison = IsCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        IReadOnlyList<string> names = GetObjectDefinitionNames();
+        for (var i = 0; i < names.Count; i++)
         {
-            string bdName = objectDefinitionNames[i];
-            if (objectName != bdName)
+            string bdName = names[i];
+            if (!string.Equals(objectName, bdName, comparison))
             {
-                var bd = objectDefinitionMap[bdName];
-                if (objectName == bd.ParentName)
+                string parentName = objectDefinitionMap[bdName]?.ParentName;
+                if (parentName != null && string.Equals(objectName, TransformedObjectName(parentName), comparison))
                 {
                     ResetObjectDefinition(bdName);
                 }
@@ -464,10 +510,10 @@ public class DefaultListableObjectFactory :
 
         try
         {
-            int definitionCount = objectDefinitionNames.Count;
-            for (int i = 0; i < definitionCount; i++)
+            IReadOnlyList<string> names = GetObjectDefinitionNames();
+            for (int i = 0; i < names.Count; i++)
             {
-                string name = objectDefinitionNames[i];
+                string name = names[i];
                 if (!ContainsSingleton(name) && ContainsObjectDefinition(name))
                 {
                     RootObjectDefinition definition
@@ -538,9 +584,12 @@ public class DefaultListableObjectFactory :
         {
             AssertUtils.IsTrue((autowiredValue is IObjectFactory) || dependencyType.IsInstanceOfType(autowiredValue),
                 "Value [" + autowiredValue + "] does not implement specified type [" + dependencyType.Name + "]");
-            if (!resolvableDependencies.ContainsKey(dependencyType))
+            lock (objectDefinitionMap)
             {
-                resolvableDependencies.Add(dependencyType, autowiredValue);
+                if (!resolvableDependencies.ContainsKey(dependencyType))
+                {
+                    resolvableDependencies = new Dictionary<Type, object>(resolvableDependencies) { { dependencyType, autowiredValue } };
+                }
             }
         }
     }
@@ -548,6 +597,7 @@ public class DefaultListableObjectFactory :
     public override void ClearMetadataCache()
     {
         base.ClearMetadataCache();
+        Interlocked.Increment(ref dependencyChanges);
         ClearByTypeCache();
     }
 
@@ -556,14 +606,14 @@ public class DefaultListableObjectFactory :
     /// </summary>
     private void ClearByTypeCache()
     {
-        allObjectNamesByType.Clear();
-        singletonObjectNamesByType.Clear();
+        // Dropped instead of emptied, so that what another thread is working out from before the change is not kept
+        allObjectNamesByType = null;
+        singletonObjectNamesByType = null;
     }
 
     public void FreezeConfiguration()
     {
         configurationFrozen = true;
-        frozenObjectDefinitionNames = objectDefinitionNames.ToArray();
     }
 
     public bool ConfigurationFrozen => configurationFrozen;
@@ -572,25 +622,12 @@ public class DefaultListableObjectFactory :
     {
         base.RegisterSingleton(beanName, singletonObject);
 
-        if (HasObjectCreationStarted)
+        lock (objectDefinitionMap)
         {
-            // Cannot modify startup-time collection elements anymore (for stable iteration)
-            lock (objectDefinitionMap)
-            {
-                if (!objectDefinitionMap.ContainsKey(beanName))
-                {
-                    var updatedSingletons = new OrderedSet<string>(manualSingletonNames);
-                    updatedSingletons.Add(beanName);
-                    manualSingletonNames = updatedSingletons;
-                }
-            }
-        }
-        else
-        {
-            // Still in startup registration phase
-            if (!objectDefinitionMap.ContainsKey(beanName))
+            if (!objectDefinitionMap.ContainsKey(beanName) && manualSingletonNameSet.Add(beanName))
             {
                 manualSingletonNames.Add(beanName);
+                manualSingletonNamesCopy = null;
             }
         }
 
@@ -601,18 +638,36 @@ public class DefaultListableObjectFactory :
     {
         base.DestroySingleton(name);
 
-        // a copy, because other threads read the names or destroy an object at the same time
         lock (objectDefinitionMap)
         {
-            if (manualSingletonNames.Contains(name))
-            {
-                var updatedSingletons = new OrderedSet<string>(manualSingletonNames);
-                updatedSingletons.Remove(name);
-                manualSingletonNames = updatedSingletons;
-            }
+            RemoveManualSingletonName(name);
         }
 
         ClearByTypeCache();
+    }
+
+    // call under the lock of objectDefinitionMap
+    private void RemoveManualSingletonName(string name)
+    {
+        if (manualSingletonNameSet.Remove(name))
+        {
+            manualSingletonNames.Remove(name);
+            manualSingletonNamesCopy = null;
+        }
+    }
+
+    private string[] ManualSingletonNames()
+    {
+        string[] names = manualSingletonNamesCopy;
+        if (names == null)
+        {
+            lock (objectDefinitionMap)
+            {
+                names = manualSingletonNamesCopy ??= manualSingletonNames.ToArray();
+            }
+        }
+
+        return names;
     }
 
     /// <summary>
@@ -712,12 +767,21 @@ public class DefaultListableObjectFactory :
     /// </returns>
     public IReadOnlyList<string> GetObjectDefinitionNames(bool includeAncestors)
     {
-        if (!includeAncestors || !(ParentObjectFactory is IListableObjectFactory listableObjectFactory))
+        List<string> names = objectDefinitionNamesCopy;
+        if (names == null)
         {
-            return objectDefinitionNames;
+            lock (objectDefinitionMap)
+            {
+                names = objectDefinitionNamesCopy ??= new List<string>(objectDefinitionNames);
+            }
         }
 
-        var results = new List<string>(objectDefinitionNames);
+        if (!includeAncestors || !(ParentObjectFactory is IListableObjectFactory listableObjectFactory))
+        {
+            return names;
+        }
+
+        var results = new List<string>(names);
         foreach (var name in listableObjectFactory.GetObjectDefinitionNames(includeAncestors: true))
         {
             if (!results.Contains(name))
@@ -835,8 +899,9 @@ public class DefaultListableObjectFactory :
             return DoGetObjectNamesForType(type, includePrototypes, includeFactoryObjects);
         }
 
-        ConcurrentDictionary<Type, List<string>> cache =
-            (includePrototypes ? allObjectNamesByType : singletonObjectNamesByType);
+        ConcurrentDictionary<Type, List<string>> cache = includePrototypes
+            ? allObjectNamesByType ??= new ConcurrentDictionary<Type, List<string>>()
+            : singletonObjectNamesByType ??= new ConcurrentDictionary<Type, List<string>>();
 
         if (cache.TryGetValue(type, out var objectNames))
         {
@@ -1142,6 +1207,9 @@ public class DefaultListableObjectFactory :
     protected List<string> DoGetObjectNamesForType(Type type, bool includeNonSingletons, bool allowEagerInit)
     {
         List<string> result = new List<string>();
+        // The singletons first: a definition that takes the place of one adds its name before it removes that of the
+        // singleton, so a name is in one of the two lists at least.
+        string[] singletonNames = ManualSingletonNames();
         var objectNames = GetObjectDefinitionNames(true);
         for (var i = 0; i < objectNames.Count; i++)
         {
@@ -1199,8 +1267,14 @@ public class DefaultListableObjectFactory :
         }
 
         // check singletons too, to catch manually registered singletons...
-        foreach (string s in manualSingletonNames)
+        foreach (string s in singletonNames)
         {
+            // a definition took the place of the singleton in between, and was looked at above
+            if (ContainsObjectDefinition(s) && objectNames.Contains(s, IsCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             string objectName = s;
             // in the case of an IFactoryObject, match the object created by the IFactoryObject...
             if (IsFactoryObject(objectName))
@@ -1473,7 +1547,7 @@ public class DefaultListableObjectFactory :
             Type autoWiringType = entry.Key;
             if (autoWiringType.IsAssignableFrom(requiredType))
             {
-                object autowiringValue = resolvableDependencies[autoWiringType];
+                object autowiringValue = entry.Value;
                 if (requiredType.IsInstanceOfType(autowiringValue))
                 {
                     result.Add(ObjectUtils.IdentityToString(autowiringValue), autowiringValue);

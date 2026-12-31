@@ -586,6 +586,20 @@ Changes (3.1 to 4.0)
      create a shared one now, which ActiveMQ does not implement: there they throw a NotImplementedException.
    - A durable subscription that was created this way may still be on the broker: remove it there.
 
+57. DefaultListableObjectFactory can be asked for objects while other threads register definitions, aliases and singletons.
+   - GetObjectDefinitionNames returns a list that does not change. Before the first object was created, it was the
+     factory's own list: definitions registered later appeared in it, and registering one during a foreach threw an
+     InvalidOperationException. Code that keeps the list, or registers definitions in a loop over it, has to call the
+     method again to see the new ones.
+   - When an object definition is replaced, later GetObject calls no longer get what was made from the old one. A
+     singleton whose definition is replaced, or changes its scope, while it is being created is returned to that caller
+     but not cached, and is destroyed with its own definition when the factory is disposed.
+   - A definition with DependsOn that is registered after the factory has destroyed a singleton is destroyed together
+     with what it depends on. A definition with a missing parent, or a name registered with a null definition, no longer
+     makes Dispose or a replacement throw.
+   - Replacing a definition now also resets the definitions that name it as their parent by an alias or, in a factory
+     that ignores case, in another case: their singletons are destroyed, and created again from the new parent.
+
 Changes (3.0.x to 3.1)
 ========================
 

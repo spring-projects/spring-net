@@ -1819,6 +1819,199 @@ public sealed class DefaultListableObjectFactoryTests
     }
 
     [Test]
+    public void ADefinitionRegisteredAfterTheConfigurationIsFrozenIsFoundByType()
+    {
+        var factory = new DefaultListableObjectFactory();
+        factory.RegisterObjectDefinition("first", new RootObjectDefinition(typeof(B)));
+        factory.FreezeConfiguration();
+        Assert.That(factory.GetObjectNamesForType(typeof(B)), Is.EqualTo(new[] { "first" }));
+
+        factory.RegisterObjectDefinition("second", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(factory.GetObjectNamesForType(typeof(B)), Is.EqualTo(new[] { "first", "second" }));
+    }
+
+    [Test]
+    public void ADefinitionThatIsNullIsNotOverriddenWhereThatIsNotAllowed()
+    {
+        var factory = new DefaultListableObjectFactory { AllowObjectDefinitionOverriding = false };
+        factory.RegisterObjectDefinition("nothing", null);
+
+        Assert.That(() => factory.RegisterObjectDefinition("nothing", new RootObjectDefinition(typeof(B))), Throws.TypeOf<ObjectDefinitionStoreException>());
+    }
+
+    [Test]
+    public void ADependencyRegisteredAfterADestructionIsDestroyedWithWhatItDependsOn([Values] bool byOverride)
+    {
+        var destroyed = new List<string>();
+        var factory = new DefaultListableObjectFactory();
+        if (byOverride)
+        {
+            factory.RegisterObjectDefinition("dependent", new RootObjectDefinition(typeof(B)));
+        }
+
+        factory.RegisterObjectDefinition("used", Recording(destroyed, "used"));
+        LookUpDependencies(factory);
+        RootObjectDefinition dependent = Recording(destroyed, "dependent");
+        dependent.DependsOn = ["used"];
+        factory.RegisterObjectDefinition("dependent", dependent);
+        factory.GetObject("dependent");
+
+        factory.RegisterObjectDefinition("used", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(destroyed, Is.EqualTo(new[] { "dependent", "used" }));
+    }
+
+    [TestCase("other DependsOn")]
+    [TestCase("other parent")]
+    [TestCase("changed in place")]
+    public void ADependencyThatAReplacementBringsIsDestroyedWithWhatItDependsOn(string change)
+    {
+        var destroyed = new List<string>();
+        var factory = new DefaultListableObjectFactory();
+        factory.RegisterObjectDefinition("used", Recording(destroyed, "used"));
+        RootObjectDefinition parent = Recording(destroyed, "dependent");
+        parent.DependsOn = ["used"];
+        factory.RegisterObjectDefinition("parent", parent);
+        factory.RegisterObjectDefinition("other parent", Recording(destroyed, "dependent"));
+        AbstractObjectDefinition existing = change == "other parent" ? new ChildObjectDefinition("other parent") : Recording(destroyed, "dependent");
+        existing.DependsOn = ["other"];
+        factory.RegisterObjectDefinition("other", new RootObjectDefinition(typeof(B)));
+        factory.RegisterObjectDefinition("dependent", existing);
+        LookUpDependencies(factory);
+
+        AbstractObjectDefinition replacement = change switch
+        {
+            "other parent" => new ChildObjectDefinition("parent"),
+            "changed in place" => existing,
+            _ => Recording(destroyed, "dependent")
+        };
+        replacement.DependsOn = change == "other parent" ? ["other"] : ["used"];
+        factory.RegisterObjectDefinition("dependent", replacement);
+        factory.GetObject("dependent");
+        factory.RegisterObjectDefinition("used", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(destroyed, Is.EqualTo(new[] { "dependent", "used" }));
+    }
+
+    [Test]
+    public void ADependencyOfADefinitionWhoseParentCameLaterIsDestroyedWithWhatItDependsOn()
+    {
+        var destroyed = new List<string>();
+        var factory = new DefaultListableObjectFactory();
+        factory.RegisterObjectDefinition("dependent", new ChildObjectDefinition("parent") { DependsOn = ["used"] });
+        factory.RegisterObjectDefinition("used", Recording(destroyed, "used"));
+        // while the parent is missing
+        LookUpDependencies(factory);
+        factory.RegisterObjectDefinition("parent", Recording(destroyed, "dependent"));
+        factory.GetObject("dependent");
+
+        factory.RegisterObjectDefinition("used", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(destroyed, Is.EqualTo(new[] { "dependent", "used" }));
+    }
+
+    /// <summary>
+    /// The reset of the parent destroys it while the child still has the definition merged from the old one.
+    /// </summary>
+    [Test]
+    public void AChildThatGotADependencyFromItsNewParentIsDestroyedBeforeWhatItDependsOn()
+    {
+        var destroyed = new List<string>();
+        var factory = new DefaultListableObjectFactory();
+        factory.RegisterObjectDefinition("used", Recording(destroyed, "used"));
+        factory.RegisterObjectDefinition("parent", Recording(destroyed, "from parent"));
+        factory.RegisterObjectDefinition("child", new ChildObjectDefinition("parent"));
+        factory.GetObject("parent");
+        factory.GetObject("child");
+        RootObjectDefinition parent = Recording(destroyed, "from parent");
+        parent.DependsOn = ["used"];
+        factory.RegisterObjectDefinition("parent", parent);
+        factory.GetObject("child");
+        destroyed.Clear();
+
+        factory.RegisterObjectDefinition("used", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(destroyed, Is.EqualTo(new[] { "from parent", "used" }));
+    }
+
+    [Test]
+    public void ADependencyAddedInPlaceIsSeenAfterTheMetadataCacheIsCleared()
+    {
+        var destroyed = new List<string>();
+        var factory = new DefaultListableObjectFactory();
+        RootObjectDefinition dependent = Recording(destroyed, "dependent");
+        factory.RegisterObjectDefinition("dependent", dependent);
+        factory.RegisterObjectDefinition("used", Recording(destroyed, "used"));
+        LookUpDependencies(factory);
+
+        dependent.DependsOn = ["used"];
+        factory.ClearMetadataCache();
+        factory.GetObject("dependent");
+        factory.RegisterObjectDefinition("used", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(destroyed, Is.EqualTo(new[] { "dependent", "used" }));
+    }
+
+    [TestCase("alias", true)]
+    [TestCase("PARENT", false)]
+    public void AChildIsResetWhenItsParentIsReplacedHoweverItNamesIt(string parentName, bool caseSensitive)
+    {
+        var factory = new DefaultListableObjectFactory(caseSensitive);
+        factory.RegisterObjectDefinition("parent", new RootObjectDefinition(typeof(B)));
+        factory.RegisterAlias("parent", "alias");
+        factory.RegisterObjectDefinition("child", new ChildObjectDefinition(parentName));
+        factory.GetObject("child");
+
+        factory.RegisterObjectDefinition("parent", new RootObjectDefinition(typeof(object)));
+
+        Assert.That(factory.GetObject("child"), Is.TypeOf<object>());
+    }
+
+    // Destroys a singleton with a registration that can't change who depends on whom, so that the factory has looked
+    // that up and nothing has made it look again since.
+    private static void LookUpDependencies(DefaultListableObjectFactory factory)
+    {
+        factory.RegisterObjectDefinition("first", new RootObjectDefinition(typeof(B)));
+        factory.GetObject("first");
+        factory.RegisterObjectDefinition("first", new RootObjectDefinition(typeof(B)));
+    }
+
+    // an object that says when it is destroyed
+    private static RootObjectDefinition Recording(List<string> destroyed, string name)
+    {
+        var definition = new RootObjectDefinition(typeof(SingletonCacheThreadingTests.Disposable));
+        definition.ConstructorArgumentValues.AddGenericArgumentValue((Action) (() => destroyed.Add(name)));
+        return definition;
+    }
+
+    [Test]
+    public void ADefinitionThatIsNullDoesNotFailTheReplacementOfOtherObjects()
+    {
+        bool destroyed = false;
+        var factory = new DefaultListableObjectFactory();
+        factory.RegisterSingleton("used", new SingletonCacheThreadingTests.Disposable(() => destroyed = true));
+        factory.RegisterObjectDefinition("nothing", null);
+
+        factory.RegisterObjectDefinition("used", new RootObjectDefinition(typeof(B)));
+
+        Assert.That(destroyed, Is.True);
+    }
+
+    [Test]
+    public void ADefinitionWithoutItsParentDoesNotFailTheDisposalOfOtherObjects()
+    {
+        bool destroyed = false;
+        var factory = new DefaultListableObjectFactory();
+        factory.RegisterSingleton("used", new SingletonCacheThreadingTests.Disposable(() => destroyed = true));
+        factory.RegisterObjectDefinition("orphan", new ChildObjectDefinition("missing"));
+
+        factory.Dispose();
+
+        Assert.That(destroyed, Is.True);
+    }
+
+    [Test]
     public void TestRegistrationOfManyBeanDefinitionsIsFastEnough()
     {
         const int batchSize = 1_000;

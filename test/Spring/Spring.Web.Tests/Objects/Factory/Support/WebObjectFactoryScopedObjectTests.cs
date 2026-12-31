@@ -54,6 +54,11 @@ public sealed class WebObjectFactoryScopedObjectTests
         {
             RemoveEagerlyCachedSingleton(objectName, definition);
         }
+
+        public object CreateAndCacheSingletonInstanceForTest(string objectName, RootObjectDefinition definition)
+        {
+            return CreateAndCacheSingletonInstance(objectName, definition, null);
+        }
     }
 
     public sealed class DisposableProbe : IDisposable
@@ -268,6 +273,21 @@ public sealed class WebObjectFactoryScopedObjectTests
         RaiseEndRequest();
 
         Assert.That(probe.Disposed, Is.True);
+    }
+
+    [Test]
+    public void AnObjectWhoseScopeWasChangedWhileItWasAskedForIsNotSharedByAllRequests()
+    {
+        TestWebObjectFactory factory = new TestWebObjectFactory("/somedir/", false);
+        factory.RegisterObjectDefinition("changed", CreateDefinition(typeof(DisposableProbe), ObjectScope.Application));
+        // what a thread has that read the definition before another one took its place
+        RootObjectDefinition before = factory.GetMergedObjectDefinition("changed", false);
+        factory.RegisterObjectDefinition("changed", CreateDefinition(typeof(DisposableProbe), ObjectScope.Request));
+
+        object stale = factory.CreateAndCacheSingletonInstanceForTest("changed", before);
+
+        Assert.That(factory.ContainsSingleton("changed"), Is.False);
+        Assert.That(factory.GetObject("changed"), Is.Not.SameAs(stale));
     }
 
     [Test]
