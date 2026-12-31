@@ -1,10 +1,13 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Fallout.Common;
 using Fallout.Common.IO;
 using Fallout.Common.Tooling;
 using Fallout.Common.Tools.DotNet;
 using Fallout.Solutions;
+using Serilog;
 using static Fallout.Common.Tools.DotNet.DotNetTasks;
 
 public partial class Build
@@ -104,6 +107,7 @@ public partial class Build
             // A test run that does nothing for ten minutes hangs: it fails with the name of the test and a dump in the results
             // directory, instead of using up the job.
             var results = TestResultsDirectory / project.Name;
+            var started = DateTime.UtcNow;
             try
             {
                 if (EnvironmentInfo.IsWin)
@@ -119,12 +123,28 @@ public partial class Build
             {
                 // Keep going so one red project does not hide the state of the others; the target still fails below.
                 failedProjects.Add(project.Name);
+                ReportHungTests(results, started);
             }
         }
 
         if (failedProjects.Count > 0)
         {
             throw new System.Exception("Test projects failed: " + string.Join(", ", failedProjects));
+        }
+    }
+
+    // The output of a hung run does not name the tests that did not end, the log that HangDump writes beside the dump does.
+    static void ReportHungTests(string results, DateTime since)
+    {
+        if (!Directory.Exists(results))
+        {
+            return;
+        }
+
+        // An earlier local run may have left its logs there.
+        foreach (var hangLog in Directory.GetFiles(results, "*_hang.log").Where(x => File.GetLastWriteTimeUtc(x) >= since))
+        {
+            Log.Error("Tests that did not end, from {HangLog:l}:\n{Tests:l}", Path.GetFileName(hangLog), File.ReadAllText(hangLog));
         }
     }
 }
