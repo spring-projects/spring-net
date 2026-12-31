@@ -5,49 +5,11 @@ description: The sections of Spring.NET in app.config or web.config, their eleme
 
 Spring.NET reads six sections from the group `spring` of `app.config` or `web.config`, on .NET Framework and on modern .NET. Declare those that you use:
 
-<!-- snippet: xml-app-config-file title="App.config" {4-9} -->
-```xml title="App.config" {4-9}
-<configuration>
-
-  <configSections>
-    <sectionGroup name="spring">
-      <section name="typeAliases" type="Spring.Context.Support.TypeAliasesSectionHandler, Spring.Core" />
-      <section name="typeConverters" type="Spring.Context.Support.TypeConvertersSectionHandler, Spring.Core" />
-      <section name="parsers" type="Spring.Context.Support.NamespaceParsersSectionHandler, Spring.Core" />
-      <section name="context" type="Spring.Context.Support.ContextHandler, Spring.Core" />
-    </sectionGroup>
-  </configSections>
-
-  <spring>
-    <typeAliases>
-      <alias name="Weight" type="Shop.Configured.Sections.Weight, Shop" />
-    </typeAliases>
-    <typeConverters>
-      <converter for="Weight" type="Shop.Configured.Sections.WeightConverter, Shop" />
-    </typeConverters>
-    <parsers>
-      <parser type="Shop.CustomNamespaces.ShopNamespaceParser, Shop" />
-    </parsers>
-    <context name="shop">
-      <resource uri="file://~/Reference/custom-namespaces.xml" />
-      <context name="admin">
-        <resource uri="file://~/Reference/admin.xml" />
-      </context>
-    </context>
-  </spring>
-
-</configuration>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/xml-app-config.xml#xml-app-config-file{4-9}[App.config]
 
 A container of the section `context` is created by the first call that asks for it:
 
-<!-- snippet: xml-app-config-contexts title="Program.cs" -->
-```csharp title="Program.cs"
-var shop = ContextRegistry.GetContext("shop");
-var admin = ContextRegistry.GetContext("admin");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/AppConfigSectionsTests.cs#xml-app-config-contexts[Program.cs]
 
 An unknown name throws an `ApplicationContextException`. `GetContext()` without a name returns the outer container.
 

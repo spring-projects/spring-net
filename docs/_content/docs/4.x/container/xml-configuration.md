@@ -5,25 +5,7 @@ description: Describe objects in an XML file - names, types, several files, defa
 
 Write an `<object>` for each object, with a name and a type, and give the file to `XmlApplicationContext`:
 
-<!-- snippet: xml-configuration-file title="objects.xml" -->
-```xml title="objects.xml"
-<objects xmlns="http://www.springframework.net">
-
-  <import resource="xml-configuration-payments.xml" />
-
-  <object id="files" type="Shop.XmlConfiguration.OrderFiles, Shop">
-    <constructor-arg name="folder" value="orders" />
-  </object>
-
-  <object id="orderService" name="orders,sales"
-          type="Shop.XmlConfiguration.OrderService, Shop">
-    <constructor-arg name="files" ref="files" />
-    <property name="MaxLines" value="50" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/xml-configuration.xml#xml-configuration-file[objects.xml]
 
 | Part | Meaning |
 |---|---|
@@ -53,13 +35,7 @@ In an `<object>`, write `<constructor-arg>` before `<property>`. The other order
 
 ## Use several files
 
-<!-- snippet: xml-configuration-files title="Program.cs" -->
-```csharp title="Program.cs"
-using var context = new XmlApplicationContext(
-    "file://~/Container/xml-configuration.xml",
-    "file://~/Container/xml-configuration-test.xml");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/XmlConfigurationTests.cs#xml-configuration-files[Program.cs]
 
 An object in a later file replaces the one with the same name. This is a way to exchange an object in a test.
 

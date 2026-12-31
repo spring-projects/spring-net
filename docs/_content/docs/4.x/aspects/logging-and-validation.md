@@ -7,37 +7,7 @@ description: Two ready-made aspects, one that logs the calls of a method and one
 
 ## Log calls
 
-<!-- snippet: logging-and-validation-log title="CallLoggingConfiguration.cs" {15-18} -->
-```csharp title="CallLoggingConfiguration.cs" {15-18}
-using Microsoft.Extensions.Logging;
-using Spring.Aop.Framework.AutoProxy;
-using Spring.Aspects.Logging;
-using Spring.Context.Attributes;
-
-[Configuration]
-public class CallLoggingConfiguration
-{
-    [ObjectDef]
-    public virtual IOrders Orders() => new Orders();
-
-    [ObjectDef]
-    public virtual SimpleLoggingAdvice CallLog() => new(useDynamicLogger: true)
-    {
-        LogLevel = LogLevel.Debug,
-        LogMethodArguments = true,
-        LogReturnValue = true,
-        LogExecutionTime = true
-    };
-
-    [ObjectDef]
-    public virtual ObjectNameAutoProxyCreator AutoProxy() => new()
-    {
-        ObjectNames = new[] { "Orders" },
-        InterceptorNames = ["CallLog"]
-    };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CallLoggingTests.cs#logging-and-validation-log{15-18}[CallLoggingConfiguration.cs]
 
 A call of `Total(7, "EUR")` writes:
 
@@ -58,27 +28,9 @@ The log contains all arguments, passwords too, and with `LogReturnValue` the res
 
 Name a validator of the container on the parameter, in the class and not in the interface:
 
-<!-- snippet: logging-and-validation-attribute title="Orders.cs" -->
-```csharp title="Orders.cs"
-public void Place([Validated("OrderValidator")] Order order)
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CallLoggingTests.cs#logging-and-validation-attribute[Orders.cs]
 
-<!-- snippet: logging-and-validation-validator title="OrderConfiguration.cs" -->
-```csharp title="OrderConfiguration.cs"
-[ObjectDef]
-public virtual IValidator OrderValidator() => new ConditionValidator("Amount > 0", null)
-{
-    Actions = [new ErrorMessageAction("order.amount", "order")]
-};
-
-[ObjectDef]
-public virtual ParameterValidationAdvisor ArgumentValidation() => new();
-
-[ObjectDef]
-public virtual DefaultAdvisorAutoProxyCreator AutoProxy() => new();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CallLoggingTests.cs#logging-and-validation-validator[OrderConfiguration.cs]
 
 `ConditionValidator` is in the namespace `Spring.Validation`, `ErrorMessageAction` in `Spring.Validation.Actions`, and `ParameterValidationAdvisor` in `Spring.Aspects.Validation`.
 

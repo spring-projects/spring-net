@@ -5,42 +5,11 @@ description: How text in XML, settings and [Value] becomes a number, a date or a
 
 The container converts text to the type of the property or parameter with the [`TypeConverter`](https://learn.microsoft.com/dotnet/api/system.componentmodel.typeconverter) of that type. For a class of your own, write one:
 
-<!-- snippet: type-conversion-converter title="Money.cs" {1,10} -->
-```csharp title="Money.cs" {1,10}
-[TypeConverter(typeof(MoneyConverter))]
-public class Money(decimal amount, string currency)
-{
-    public decimal Amount => amount;
-
-    public string Currency => currency;
-}
-
-// Reads text such as "12.50 EUR".
-public class MoneyConverter : TypeConverter
-{
-    public override bool CanConvertFrom(ITypeDescriptorContext context, Type sourceType)
-        => sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
-
-    public override object ConvertFrom(ITypeDescriptorContext context, CultureInfo culture, object value)
-    {
-        var parts = ((string) value).Split(' ');
-        return new Money(decimal.Parse(parts[0], CultureInfo.InvariantCulture), parts[1]);
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/TypeConversionTests.cs#type-conversion-converter{1,10}[Money.cs]
 
 Text now becomes `Money` wherever the container needs one:
 
-<!-- snippet: type-conversion-xml title="objects.xml" {2} -->
-```xml title="objects.xml" {2}
-<object id="checkout" type="Shop.Conversion.Checkout, Shop">
-  <property name="Shipping" value="12.50 EUR" />
-  <property name="Timeout" value="30s" />
-  <property name="ClosedOn" value="Saturday,Sunday" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/type-conversion.xml#type-conversion-xml{2}[objects.xml]
 
 This happens to values in XML, to [`${…}`](settings.md) and in [expressions](expressions.md). The text of `[Value]` is an expression, unless it has a `${…}`, so a text there needs quotes of its own: `[Value("'30s'")]`. A `[Configuration]` class sets real values, so nothing is converted there.
 
@@ -50,11 +19,7 @@ When the text does not fit, the creation of the object fails with an `ObjectCrea
 
 You cannot put `[TypeConverter]` on it. Register the converter before the container starts:
 
-<!-- snippet: type-conversion-register title="Program.cs" -->
-```csharp title="Program.cs"
-TypeConverterRegistry.RegisterConverter(typeof(Weight), new WeightConverter());
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/TypeConversionTests.cs#type-conversion-register[Program.cs]
 
 The registration holds for the whole process, not for one container.
 

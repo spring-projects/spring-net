@@ -5,12 +5,7 @@ description: Calculate a value from text, in C# or in the configuration.
 
 `ExpressionEvaluator` reads or sets a value of an object with an expression that is text. Use it for rules that must change without a new build. For everything else, C# is faster and checked by the compiler.
 
-<!-- snippet: expressions-evaluate title="Program.cs" -->
-```csharp title="Program.cs"
-var total = Convert.ToDecimal(ExpressionEvaluator.GetValue(order, "Lines.!{Price * Count}.sum()"));
-ExpressionEvaluator.SetValue(order, "Lines[0].Count", 3);
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ExpressionsTests.cs#expressions-evaluate[Program.cs]
 
 The names in an expression are the properties and fields of the first argument, here an order with `Lines`. Private ones work too, and upper and lower case do not matter. `sum()` of an empty list is a `double`, so convert the result instead of casting it.
 
@@ -18,18 +13,7 @@ The names in an expression are the properties and fields of the first argument, 
 
 Parsing is slow compared with evaluating, so keep the parsed expression:
 
-<!-- snippet: expressions-rule title="DiscountRule.cs" {4,7} -->
-```csharp title="DiscountRule.cs" {4,7}
-public class DiscountRule(string condition)
-{
-    // Parsing is the slow part. Do it once.
-    private readonly IExpression _condition = Expression.Parse(condition);
-
-    public bool AppliesTo(Order order, decimal limit)
-        => (bool) _condition.GetValue(order, new Dictionary<string, object> { ["limit"] = limit });
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ExpressionsTests.cs#expressions-rule{4,7}[DiscountRule.cs]
 
 `new DiscountRule("Coupon != null and Lines.!{Price * Count}.sum() > #limit")` is a rule. `#limit` is a variable, which comes from the dictionary.
 
@@ -39,18 +23,7 @@ Several threads can use one parsed expression.
 
 In XML, write `expression` in place of `value`. `@(book)` is the object with the name `book`:
 
-<!-- snippet: expressions-xml title="objects.xml" {3,7} -->
-```xml title="objects.xml" {3,7}
-<object id="book" type="Shop.Expressions.Prices, Shop">
-  <property name="Net" value="10" />
-  <property name="Gross" expression="10m * 1.25m" />
-</object>
-
-<object id="sale" type="Shop.Expressions.Prices, Shop">
-  <property name="Net" expression="@(book).Net / 2" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/expressions.xml#expressions-xml{3,7}[objects.xml]
 
 Such an expression has no object to start from, so it can't read the other properties of its own object.
 
@@ -71,13 +44,7 @@ On an object that is found by scanning, `[Value("10m * 1.25m")]` does the same, 
 
 You can add functions of your own:
 
-<!-- snippet: expressions-extension title="Program.cs" -->
-```csharp title="Program.cs"
-var variables = new Dictionary<string, object>();
-Expression.RegisterExtensionMethod("Gross", (decimal net, decimal rate) => net * (1 + rate), variables);
-var gross = ExpressionEvaluator.GetValue(10m, "Gross(0.25m)", variables); // 12.50
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ExpressionsTests.cs#expressions-extension[Program.cs]
 
 ## When it fails
 

@@ -9,27 +9,13 @@ description: Keep the results of methods in the cache of ASP.NET on .NET Framewo
 
 :::tab[Code]
 
-<!-- snippet: web-caching-code title="CachingConfiguration.cs" -->
-```csharp title="CachingConfiguration.cs"
-[ObjectDef]
-public virtual ICache ProductCache() => new AspNetCache
-{
-    TimeToLive = TimeSpan.FromMinutes(5)
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebCachingTests.cs#web-caching-code[CachingConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: web-caching-xml title="objects.config" -->
-```xml title="objects.config"
-<object id="ProductCache" type="Spring.Caching.AspNetCache, Spring.Web">
-  <property name="TimeToLive" value="5m" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/web-caching.xml#web-caching-xml[objects.config]
 
 :::
 

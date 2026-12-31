@@ -5,29 +5,7 @@ description: Run each test in a transaction that is undone at its end, so that t
 
 Derive the test class from [`AbstractTransactionalDbProviderSpringContextTests`](api:Spring.Testing.NUnit.AbstractTransactionalDbProviderSpringContextTests). Each test then runs in a transaction that is rolled back at its end:
 
-<!-- snippet: testing-transactions-rollback title="CustomersTests.cs" {2} -->
-```csharp title="CustomersTests.cs" {2}
-[TestFixture]
-public class CustomersTests : AbstractTransactionalDbProviderSpringContextTests
-{
-    protected override string[] ConfigLocations => ["file://~/Testing/customers.xml"];
-
-    public ICustomers Customers { get; set; }
-
-    [Test, Repeat(2)]
-    public void AddsACustomer()
-    {
-        Customers.Add("Ada");
-
-        Assert.That(Customers.Count(), Is.EqualTo(1));
-    }
-
-    // Runs before the transaction begins: what it writes stays.
-    protected override void OnSetUpBeforeTransaction() =>
-        AdoTemplate.ExecuteNonQuery(CommandType.Text, "create table if not exists customer(name text)");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/RollbackTests.cs#testing-transactions-rollback{2}[CustomersTests.cs]
 
 The test runs twice and finds one customer each time.
 

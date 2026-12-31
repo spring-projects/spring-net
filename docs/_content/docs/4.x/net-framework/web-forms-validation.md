@@ -5,42 +5,9 @@ description: Check the input of a page with a validator from the container, and 
 
 Inject a [validator](../container/validation.md) into the page and call `Validate`. It returns whether the object is valid, and hands the messages to the controls of the page.
 
-<!-- snippet: web-forms-validation-page title="SignUp.aspx.cs" {5} -->
-```csharp title="SignUp.aspx.cs" {5}
-public IValidator SignUpValidator { get; set; }
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebFormsValidationTests.cs#web-forms-validation-page{5}[SignUp.aspx.cs]
 
-protected void Save(object sender, EventArgs e)
-{
-    if (Validate(Customer, SignUpValidator) && ValidationErrors.IsEmpty)
-    {
-        Response.Write("saved");
-    }
-}
-```
-<!-- endsnippet -->
-
-<!-- snippet: web-forms-validation-xml title="objects.config" {5,8} -->
-```xml title="objects.config" {5,8}
-<objects xmlns="http://www.springframework.net" xmlns:v="http://www.springframework.net/validation">
-
-  <v:group id="signUpValidator">
-    <v:required test="Name">
-      <v:message id="name.required" providers="NameErrors,Summary" />
-    </v:required>
-    <v:condition test="Age >= 18" when="Age != null">
-      <v:message id="age.low" providers="Summary">
-        <v:param value="Age" />
-      </v:message>
-    </v:condition>
-  </v:group>
-
-  <object type="SignUp.aspx">
-    <property name="SignUpValidator" ref="signUpValidator" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/validation.config#web-forms-validation-xml{5,8 xml}[objects.config]
 
 A provider is the `ID` of a control: `ValidationError` for one place, `ValidationSummary` for a list. The prefix `spring` must be [registered in `Web.config`](web-forms.md#register-the-controls) once.
 

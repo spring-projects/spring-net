@@ -33,7 +33,6 @@
         "Docs",
         "DocsApi",
         "DocsSchemas",
-        "DocsSnippets",
         "IntegrationTest",
         "Pack",
         "PackBinaries",

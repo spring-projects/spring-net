@@ -47,22 +47,7 @@ The skipped test is for the experiment below.
 
 ## The service
 
-<!-- snippet: transactions-guide-transfer title="AccountManager.cs" {1,8} -->
-```csharp title="AccountManager.cs" {1,8}
-[Transaction(TransactionPropagation.Required)]
-public void DoTransfer(float creditAmount, float debitAmount)
-{
-    accountCreditDao.CreateCredit(creditAmount);
-
-    if (creditAmount > maxTransferAmount || debitAmount > maxTransferAmount)
-    {
-        throw new ArithmeticException("see a teller big spender...");
-    }
-
-    accountDebitDao.DebitAccount(debitAmount);
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.TxQuickStart/src/Spring/Spring.TxQuickStart/TxQuickStart/Services/AccountManager.cs#transactions-guide-transfer{1,8}[AccountManager.cs]
 
 The limit is checked *after* the credit is written. The test `TransferAboveMaxAmount` transfers two million, catches the exception and finds no row in either table: the credit was rolled back.
 
@@ -70,27 +55,7 @@ In your code, `[Transaction]` is enough, because `Required` is the default. Use 
 
 ## The configuration
 
-<!-- snippet: transactions-guide-root+transactions-guide-manager title="system-test-local-config.xml" -->
-```xml title="system-test-local-config.xml"
-<objects xmlns="http://www.springframework.net"
-         xmlns:db="http://www.springframework.net/database"
-         xmlns:tx="http://www.springframework.net/tx">
-
-  <alias name="DebitDbProvider" alias="CreditDbProvider"/>
-
-  <!-- For a single database that has both the credit and the debit table -->
-  <object id="transactionManager"
-          type="Spring.Data.Core.AdoPlatformTransactionManager, Spring.Data">
-    <property name="DbProvider" ref="DebitDbProvider"/>
-  </object>
-
-  <!-- Transaction aspect -->
-
-  <tx:attribute-driven/>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.TxQuickStart/test/Spring/Spring.TxQuickStart.Tests/TxQuickStart/system-test-local-config.xml#transactions-guide-root+transactions-guide-manager[system-test-local-config.xml]
 
 `<tx:attribute-driven/>` makes the attribute work, with the object that is called `transactionManager`.
 

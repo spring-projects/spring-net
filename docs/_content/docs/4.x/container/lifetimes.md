@@ -15,22 +15,7 @@ An object is a singleton unless you say otherwise: the container creates it at t
 
 :::tab[Code]
 
-<!-- snippet: lifetimes-code title="BasketConfiguration.cs" {4,7,10} -->
-```csharp title="BasketConfiguration.cs" {4,7,10}
-[Configuration]
-public class BasketConfiguration
-{
-    [ObjectDef] // a singleton
-    public virtual PriceList PriceList() => new PriceList();
-
-    [ObjectDef, Scope(ObjectScope.Prototype)]
-    public virtual Basket Basket() => new Basket();
-
-    [ObjectDef, Lazy]
-    public virtual TaxTable TaxTable() => new TaxTable();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/LifetimesTests.cs#lifetimes-code{4,7,10}[BasketConfiguration.cs]
 
 `[Scope]` and `[Lazy]` are in the namespace `Spring.Context.Attributes`, `ObjectScope` in `Spring.Objects.Factory.Support`. Both attributes work the same on a class with `[Component]`.
 
@@ -38,13 +23,7 @@ public class BasketConfiguration
 
 :::tab[XML]
 
-<!-- snippet: lifetimes-xml title="objects.xml" {2,3} -->
-```xml title="objects.xml" {2,3}
-<object id="priceList" type="Shop.Baskets.PriceList, Shop" />
-<object id="basket" type="Shop.Baskets.Basket, Shop" singleton="false" />
-<object id="taxTable" type="Shop.Baskets.TaxTable, Shop" lazy-init="true" />
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/lifetimes.xml#lifetimes-xml{2,3}[objects.xml]
 
 :::
 
@@ -70,23 +49,11 @@ Pass a way to create it instead:
 
 Ask for a function:
 
-<!-- snippet: lifetimes-func-class title="Checkout.cs" {1} -->
-```csharp title="Checkout.cs" {1}
-public class Checkout(Func<Basket> newBasket)
-{
-    public Basket Start() => newBasket();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/LifetimesTests.cs#lifetimes-func-class{1}[Checkout.cs]
 
 Pass the method itself, without `()`:
 
-<!-- snippet: lifetimes-func title="BasketConfiguration.cs" -->
-```csharp title="BasketConfiguration.cs"
-[ObjectDef]
-public virtual Checkout Checkout() => new Checkout(Basket);
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/LifetimesTests.cs#lifetimes-func[BasketConfiguration.cs]
 
 :::
 
@@ -94,26 +61,11 @@ public virtual Checkout Checkout() => new Checkout(Basket);
 
 Declare an abstract method that returns the object:
 
-<!-- snippet: lifetimes-lookup-class title="XmlCheckout.cs" {3} -->
-```csharp title="XmlCheckout.cs" {3}
-public abstract class XmlCheckout
-{
-    protected abstract Basket NewBasket();
-
-    public Basket Start() => NewBasket();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/LifetimesTests.cs#lifetimes-lookup-class{3}[XmlCheckout.cs]
 
 The container implements it:
 
-<!-- snippet: lifetimes-lookup title="objects.xml" {2} -->
-```xml title="objects.xml" {2}
-<object id="checkout" type="Shop.Baskets.XmlCheckout, Shop">
-  <lookup-method name="NewBasket" object="basket" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/lifetimes.xml#lifetimes-lookup{2}[objects.xml]
 
 The method may also be `virtual`. It must be `public` or `protected`.
 

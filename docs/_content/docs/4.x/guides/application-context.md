@@ -28,18 +28,7 @@ Person = [Name=John, Age=35]
 
 The container looks for an object called `messageSource`:
 
-<!-- snippet: application-context-objects title="App.config" {1} -->
-```xml title="App.config" {1}
-<object name="messageSource" type="Spring.Context.Support.ResourceSetMessageSource, Spring.Core">
-  <property name="resourceManagers">
-    <list>
-      <value>Spring.IocQuickStart.AppContext.Images, Spring.IocQuickStart.AppContext</value>
-      <ref object="myResourceManager" />
-    </list>
-  </property>
-</object>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.AppContext/src/App.config#application-context-objects{1 xml}[App.config]
 
 It lists `Images.resx` by name, and `MyResource.resx` through another object. The name is enough.
 
@@ -47,26 +36,11 @@ It lists `Images.resx` by name, and `MyResource.resx` through another object. Th
 
 `HelloMessage` is `Hello {0} {1}` in `MyResource.resx`, and `Hola {0} {1}` in `MyResource.es.resx`:
 
-<!-- snippet: application-context-message title="Program.cs" -->
-```csharp title="Program.cs"
-string esMsg = ctx.GetMessage(Keys.HELLO_MESSAGE,
-                              spanishCultureInfo,
-                              "Mr.", "Anderson");
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.AppContext/src/AppContext/Program.cs#application-context-message[Program.cs]
 
 An argument can be a key, too. `FemaleGreeting` becomes `Mrs.` or `Senora`:
 
-<!-- snippet: application-context-nested+application-context-nested-call title="Program.cs" {2,6} -->
-```csharp title="Program.cs" {2,6}
-string[] codes = {Keys.FEMALE_GREETING};
-DefaultMessageSourceResolvable dmr = new DefaultMessageSourceResolvable(codes, null);
-
-esMsg = ctx.GetMessage(Keys.HELLO_MESSAGE,
-                       spanishCultureInfo,
-                       dmr, "Anderson");
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.AppContext/src/AppContext/Program.cs#application-context-nested+application-context-nested-call{2,6}[Program.cs]
 
 ## Read other resources
 

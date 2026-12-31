@@ -5,35 +5,13 @@ description: Pass objects and values to constructors and properties, in code and
 
 Let a class ask for what it needs in its constructor, and let the configuration pass it:
 
-<!-- snippet: injection-class title="ReceiptPrinter.cs" {1} -->
-```csharp title="ReceiptPrinter.cs" {1}
-public class ReceiptPrinter(IClock clock, int width)
-{
-    public string Footer { get; set; } = "";
-
-    public string Print(string text) => $"{clock.Now()} {text.PadRight(width)} {Footer}";
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/InjectionTests.cs#injection-class{1}[ReceiptPrinter.cs]
 
 ::::tabs[Inject dependencies]
 
 :::tab[Code]
 
-<!-- snippet: injection-code title="ReceiptConfiguration.cs" {9} -->
-```csharp title="ReceiptConfiguration.cs" {9}
-[Configuration]
-public class ReceiptConfiguration
-{
-    [ObjectDef]
-    public virtual IClock Clock() => new ShopClock();
-
-    [ObjectDef]
-    public virtual ReceiptPrinter Printer()
-        => new ReceiptPrinter(Clock(), width: 8) { Footer = "Thank you" };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/InjectionTests.cs#injection-code{9}[ReceiptConfiguration.cs]
 
 You call the constructor yourself, so the compiler checks it.
 
@@ -41,21 +19,7 @@ You call the constructor yourself, so the compiler checks it.
 
 :::tab[XML]
 
-<!-- snippet: injection-xml title="objects.xml" {6-8} -->
-```xml title="objects.xml" {6-8}
-<objects xmlns="http://www.springframework.net">
-
-  <object id="clock" type="Shop.Receipts.ShopClock, Shop" />
-
-  <object id="printer" type="Shop.Receipts.ReceiptPrinter, Shop">
-    <constructor-arg name="clock" ref="clock" />
-    <constructor-arg name="width" value="8" />
-    <property name="Footer" value="Thank you" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/injection.xml#injection-xml{6-8}[objects.xml]
 
 `ref` is the name of another object. `value` is text, which the container [converts](type-conversion.md) to the type of the parameter. For lists and nested objects, see [Set collections](collections-and-values.md).
 

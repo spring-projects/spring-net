@@ -7,20 +7,7 @@ The package `Spring.Messaging` sends messages with [`MessageQueueTemplate`](api:
 
 ## Send
 
-<!-- snippet: msmq-sender title="OrderSender.cs" {3,5} -->
-```csharp title="OrderSender.cs" {3,5}
-public class OrderSender(MessageQueueTemplate queue)
-{
-    public void Send(Order order) => queue.ConvertAndSend(order);
-
-    public void SendUrgent(Order order) => queue.ConvertAndSend(order, message =>
-    {
-        message.Label = "urgent";
-        return message;
-    });
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/MsmqSamples.cs#msmq-sender{3,5}[OrderSender.cs]
 
 The second method changes the message before it is sent. `Priority` has no effect in a transactional queue.
 
@@ -28,58 +15,13 @@ The second method changes the message before it is sent. `Priority` has no effec
 
 :::tab[Code]
 
-<!-- snippet: msmq-send-code title="OrderQueueConfiguration.cs" {7,14} -->
-```csharp title="OrderQueueConfiguration.cs" {7,14}
-[Configuration]
-public class OrderQueueConfiguration
-{
-    [ObjectDef]
-    public virtual MessageQueueFactoryObject OrderQueue() => new() { Path = @".\Private$\shop.orders" };
-
-    [ObjectDef, Scope(ObjectScope.Prototype)]
-    public virtual IMessageConverter OrderConverter()
-        => new XmlMessageConverter { TargetTypes = [typeof(Order)] };
-
-    [ObjectDef]
-    public virtual MessageQueueTemplate OrderTemplate() => new()
-    {
-        DefaultMessageQueueObjectName = "OrderQueue",
-        MessageConverterObjectName = "OrderConverter"
-    };
-
-    [ObjectDef]
-    public virtual OrderSender OrderSender() => new(OrderTemplate());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/MsmqSamples.cs#msmq-send-code{7,14}[OrderQueueConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: msmq-send-xml title="objects.xml" {5,13} -->
-```xml title="objects.xml" {5,13}
-<object id="OrderQueue" type="Spring.Messaging.Support.MessageQueueFactoryObject, Spring.Messaging">
-  <property name="Path" value=".\Private$\shop.orders" />
-</object>
-
-<object id="OrderConverter" singleton="false"
-        type="Spring.Messaging.Support.Converters.XmlMessageConverter, Spring.Messaging">
-  <property name="TargetTypes">
-    <list><value>Shop.Msmq.Order, Shop</value></list>
-  </property>
-</object>
-
-<object id="OrderTemplate" type="Spring.Messaging.Core.MessageQueueTemplate, Spring.Messaging">
-  <property name="DefaultMessageQueueObjectName" value="OrderQueue" />
-  <property name="MessageConverterObjectName" value="OrderConverter" />
-</object>
-
-<object id="orderSender" type="Shop.Msmq.OrderSender, Shop">
-  <constructor-arg ref="OrderTemplate" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/msmq.xml#msmq-send-xml{5,13}[objects.xml]
 
 :::
 
@@ -99,47 +41,11 @@ It takes the message out at once, also inside a transaction. If your code fails 
 
 The handler is a class of your own:
 
-<!-- snippet: msmq-handler title="OrderHandler.cs" -->
-```csharp title="OrderHandler.cs"
-public class OrderHandler
-{
-    public void Handle(Order order) => Console.WriteLine($"{order.Id}: {order.Product}");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/MsmqSamples.cs#msmq-handler[OrderHandler.cs]
 
 A listener container waits for messages on threads of its own, and calls the handler for each:
 
-<!-- snippet: msmq-receive-xml title="objects.xml" {2,10,17} -->
-```xml title="objects.xml" {2,10,17}
-<object id="orderListener"
-        type="Spring.Messaging.Listener.TransactionalMessageListenerContainer, Spring.Messaging">
-  <property name="MessageQueueObjectName" value="OrderQueue" />
-  <property name="PlatformTransactionManager">
-    <object type="Spring.Messaging.Core.MessageQueueTransactionManager, Spring.Messaging" />
-  </property>
-  <property name="MessageListener">
-    <object type="Spring.Messaging.Listener.MessageListenerAdapter, Spring.Messaging">
-      <property name="HandlerObject" ref="orderHandler" />
-      <property name="DefaultHandlerMethod" value="Handle" />
-      <property name="MessageConverterObjectName" value="OrderConverter" />
-    </object>
-  </property>
-  <property name="MessageTransactionExceptionHandler">
-    <object type="Spring.Messaging.Listener.SendToQueueExceptionHandler, Spring.Messaging">
-      <property name="MessageQueueObjectName" value="FailedOrderQueue" />
-      <property name="MaxRetry" value="3" />
-    </object>
-  </property>
-</object>
-
-<object id="orderHandler" type="Shop.Msmq.OrderHandler, Shop" />
-
-<object id="FailedOrderQueue" type="Spring.Messaging.Support.MessageQueueFactoryObject, Spring.Messaging">
-  <property name="Path" value=".\Private$\shop.failed-orders" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/msmq.xml#msmq-receive-xml{2,10,17}[objects.xml]
 
 - The type of the parameter chooses among methods of the same name, one for each class of message.
 - What the method returns is sent to the response queue of the message, or to `DefaultResponseQueueName`. With neither, the handling fails.

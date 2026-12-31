@@ -5,16 +5,7 @@ description: Give Spring.NET a logger factory, and choose how much it writes.
 
 Set `Spring.LogManager.LoggerFactory` before you create the first container. Until then, Spring.NET writes nothing:
 
-<!-- snippet: logging-setup title="Program.cs" {6} -->
-```csharp title="Program.cs" {6}
-using var loggers = LoggerFactory.Create(logging => logging
-    .AddConsole()
-    .AddFilter("Spring", LogLevel.Information));
-
-// Before the first container: the loggers it has made already stay as they are.
-Spring.LogManager.LoggerFactory = loggers;
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Upgrade/LoggingTests.cs#logging-setup{6}[Program.cs]
 
 `AddConsole` is in the package `Microsoft.Extensions.Logging.Console`. Any other provider for `Microsoft.Extensions.Logging` works, too, such as Serilog or NLog.
 

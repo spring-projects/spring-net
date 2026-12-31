@@ -26,36 +26,7 @@ Start it in this folder, because it looks for `movies.txt` in the current one. E
 
 `MovieLister` has a property for the object that delivers the films, and never creates one:
 
-<!-- snippet: movie-finder-property+movie-finder-search title="MovieLister.cs" {2,16} -->
-```csharp title="MovieLister.cs" {2,16}
-[Required]
-public IMovieFinder MovieFinder
-{
-    get
-    {
-        return _movieFinder;
-    }
-    set
-    {
-        _movieFinder = value;
-    }
-}
-
-public Movie [] MoviesDirectedBy (string director)
-{
-    IList allMovies = _movieFinder.FindAll ();
-    IList movies = new ArrayList ();
-    foreach (Movie m in allMovies)
-    {
-        if (director.Equals (m.Director))
-        {
-            movies.Add (m);
-        }
-    }
-    return (Movie []) ArrayList.Adapter (movies).ToArray (typeof (Movie));
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.MovieFinder/src/MovieFinder/MovieLister.cs#movie-finder-property+movie-finder-search{2,16}[MovieLister.cs]
 
 `IMovieFinder` has one method, `FindAll`. Two classes implement it: `ColonDelimitedMovieFinder` reads a text file, and `SimpleMovieFinder` has one film in its code.
 
@@ -63,37 +34,13 @@ public Movie [] MoviesDirectedBy (string director)
 
 ## The configuration connects the objects
 
-<!-- snippet: movie-finder-objects title="App.config" {3} -->
-```xml title="App.config" {3}
-<object id="MyMovieLister"
-        type="Spring.IocQuickStart.MovieFinder.MovieLister, Spring.IocQuickStart.MovieFinder">
-  <property name="MovieFinder" ref="AnotherMovieFinder"/>
-</object>
-
-<!-- Has its films in the code. -->
-<object id="MyMovieFinder"
-        type="Spring.IocQuickStart.MovieFinder.SimpleMovieFinder, Spring.IocQuickStart.MovieFinder"/>
-
-<!-- Reads its films from a text file. -->
-<object id="AnotherMovieFinder"
-        type="Spring.IocQuickStart.MovieFinder.ColonDelimitedMovieFinder, Spring.IocQuickStart.MovieFinder">
-  <constructor-arg index="0" value="movies.txt"/>
-</object>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.MovieFinder/src/App.config#movie-finder-objects{3 xml}[App.config]
 
 `ref` names another object, and `value` is text. The constructor of `ColonDelimitedMovieFinder` wants a `FileInfo`, so the container [converts the text](../container/type-conversion.md).
 
 ## The program asks for the first object
 
-<!-- snippet: movie-finder-context+movie-finder-program title="Program.cs" -->
-```csharp title="Program.cs"
-IApplicationContext ctx = ContextRegistry.GetContext();
-
-MovieLister lister = (MovieLister) ctx.GetObject("MyMovieLister");
-Movie[] movies = lister.MoviesDirectedBy("Roberto Benigni");
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.MovieFinder/src/MovieFinder/Program.cs#movie-finder-context+movie-finder-program[Program.cs]
 
 `ContextRegistry.GetContext()` starts the container with the section `<spring>` of `App.config`. The program asks for the lister only, and gets it with its finder.
 

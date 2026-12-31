@@ -5,39 +5,7 @@ description: Start the container from Web.config and let it fill the properties 
 
 Install the package `Spring.Web`, then register a section, a module and a handler in `Web.config`. The container starts with the application and fills the properties of your pages.
 
-<!-- snippet: web-forms-config title="Web.config" {5,11,22,25} -->
-```xml title="Web.config" {5,11,22,25}
-<configuration>
-
-  <configSections>
-    <sectionGroup name="spring">
-      <section name="context" type="Spring.Context.Support.WebContextHandler, Spring.Web" />
-    </sectionGroup>
-  </configSections>
-
-  <spring>
-    <context>
-      <resource uri="~/objects.config" />
-    </context>
-  </spring>
-
-  <system.web>
-    <compilation targetFramework="4.7.2" />
-    <httpRuntime targetFramework="4.7.2" />
-  </system.web>
-
-  <system.webServer>
-    <modules>
-      <add name="Spring" type="Spring.Context.Support.WebSupportModule, Spring.Web" />
-    </modules>
-    <handlers>
-      <add name="SpringPages" verb="*" path="*.aspx" type="Spring.Web.Support.PageHandlerFactory, Spring.Web" />
-    </handlers>
-  </system.webServer>
-
-</configuration>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/web.config#web-forms-config{5,11,22,25 xml}[Web.config]
 
 | Entry | What it does |
 |---|---|
@@ -57,64 +25,23 @@ If the application stops with "Could not load file or assembly", `Web.config` la
 
 Give the page a public property. It needs no base class:
 
-<!-- snippet: web-forms-page title="Orders.aspx.cs" {3} -->
-```csharp title="Orders.aspx.cs" {3}
-public partial class Orders : System.Web.UI.Page
-{
-    public IOrderRepository Repository { get; set; }
-
-    protected void Page_Load(object sender, EventArgs e)
-    {
-        OrderList.DataSource = Repository.OpenOrders();
-        OrderList.DataBind();
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebFormsTests.cs#web-forms-page{3}[Orders.aspx.cs]
 
 Describe the page by its file name:
 
-<!-- snippet: web-forms-objects title="objects.config" {5-7} -->
-```xml title="objects.config" {5-7}
-<objects xmlns="http://www.springframework.net">
-
-  <object id="orderRepository" type="Shop.WebForms.InMemoryOrderRepository, Shop" />
-
-  <object type="Orders.aspx">
-    <property name="Repository" ref="orderRepository" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/objects.config#web-forms-objects{5-7 xml}[objects.config]
 
 The property has its value in all events of the page, from `PreInit` on. ASP.NET creates pages, so constructor injection isn't possible. A page without a definition works as before.
 
 For a page in a folder, write the path from the root of the application:
 
-<!-- snippet: web-forms-folder title="objects.config" -->
-```xml title="objects.config"
-<object type="~/Admin/Report.aspx">
-  <property name="Repository" ref="orderRepository" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/folder.config#web-forms-folder{xml}[objects.config]
 
 ## Give a folder its own container
 
 The `Web.config` of a subfolder can have a `<context>` too. The sections stay declared in the root:
 
-<!-- snippet: web-forms-folder-config title="Admin/Web.config" -->
-```xml title="Admin/Web.config"
-<configuration>
-  <spring>
-    <context>
-      <resource uri="~/Admin/objects.config" />
-    </context>
-  </spring>
-</configuration>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/Admin/web.config#web-forms-folder-config{xml}[Admin/Web.config]
 
 This container fills the pages of the folder. It is a child of the container of the folder above, so its definitions can name the objects there. The other folders don't see what it defines.
 
@@ -126,15 +53,7 @@ As with every [child container](../container/index.md#give-it-a-parent), placeho
 
 Some of the next pages use controls such as `<spring:ValidationError>`. The prefix `spring` stands for the controls of `Spring.Web`. Register it once:
 
-<!-- snippet: web-forms-controls title="Web.config, in system.web" -->
-```xml title="Web.config, in system.web"
-<pages>
-  <controls>
-    <add tagPrefix="spring" namespace="Spring.Web.UI.Controls" assembly="Spring.Web" />
-  </controls>
-</pages>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/more.config#web-forms-controls{xml}[Web.config, in system.web]
 
 ## Configure the rest
 

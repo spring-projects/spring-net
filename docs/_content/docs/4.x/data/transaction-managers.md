@@ -23,29 +23,13 @@ Choose by what takes part in the transaction. For one database and `AdoTemplate`
 
 :::tab[Code]
 
-<!-- snippet: transaction-managers-scope title="ShopConfiguration.cs" -->
-```csharp title="ShopConfiguration.cs"
-[ObjectDef(Names = "transactionManager")]
-public virtual IPlatformTransactionManager TransactionManager() => new TxScopeTransactionManager
-{
-    // One connection for all commands of a transaction.
-    TransactionSynchronization = TransactionSynchronizationState.Always
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/ScopeTransactions.cs#transaction-managers-scope[ShopConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: transaction-managers-scope-xml title="objects.xml" -->
-```xml title="objects.xml"
-<!-- "Always": one connection for all commands of a transaction. -->
-<object id="transactionManager" type="Spring.Data.Core.TxScopeTransactionManager, Spring.Data">
-  <property name="TransactionSynchronization" value="Always" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/scope.xml#transaction-managers-scope-xml[objects.xml]
 
 :::
 

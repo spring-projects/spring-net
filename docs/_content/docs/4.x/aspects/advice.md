@@ -16,24 +16,7 @@ An advice is the code of an aspect. Write an `IMethodInterceptor`, unless one of
 
 ## Around the method
 
-<!-- snippet: advice-around title="ClosedShopInterceptor.cs" {9,12} -->
-```csharp title="ClosedShopInterceptor.cs" {9,12}
-using AopAlliance.Intercept;
-
-public class ClosedShopInterceptor(Func<bool> isOpen) : IMethodInterceptor
-{
-    public object Invoke(IMethodInvocation invocation)
-    {
-        if (!isOpen())
-        {
-            return 0m; // the method is not called
-        }
-
-        return invocation.Proceed();
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/AdviceTests.cs#advice-around{9,12}[ClosedShopInterceptor.cs]
 
 `Proceed()` runs the next advice, and at the end the method. `invocation.Arguments` holds the arguments; assign an element to change one.
 
@@ -41,33 +24,7 @@ The result must fit the method. For a `decimal`, a `string` gives the caller an 
 
 ## Before, after and on failure
 
-<!-- snippet: advice-others title="PaymentAdvice.cs" -->
-```csharp title="PaymentAdvice.cs"
-using System.Reflection;
-using Spring.Aop;
-
-public class AskedAdvice : IMethodBeforeAdvice
-{
-    public void Before(MethodInfo method, object[] args, object target)
-        => Console.WriteLine($"asked for {args[0]}");
-}
-
-public class PaidAdvice : IAfterReturningAdvice
-{
-    public void AfterReturning(object returnValue, MethodInfo method, object[] args, object target)
-        => Console.WriteLine($"paid {returnValue}");
-}
-
-public class FailedAdvice : IThrowsAdvice
-{
-    public void AfterThrowing(TimeoutException exception)
-        => Console.WriteLine("the bank is slow");
-
-    public void AfterThrowing(MethodInfo method, object[] args, object target, Exception exception)
-        => Console.WriteLine($"{method.Name} failed: {exception.GetType().Name}");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/AdviceTests.cs#advice-others[PaymentAdvice.cs]
 
 A payment that times out prints:
 
@@ -93,45 +50,11 @@ The smaller interfaces know methods that return a `Task`, `Task<T>`, `ValueTask`
 
 The caller's `Task` ends after the advice, and has the exception if the advice throws one. This advice prints the amount for `Pay` and for `PayAsync`:
 
-<!-- snippet: advice-async-result title="PaidAdvice.cs" {5} -->
-```csharp title="PaidAdvice.cs" {5}
-public class PaidAdvice : IAfterReturningAdvice
-{
-    public void AfterReturning(object returnValue, MethodInfo method, object[] args, object target)
-    {
-        var amount = returnValue is Task<decimal> paid ? paid.Result : returnValue; // Result doesn't wait here
-        Console.WriteLine($"paid {amount}");
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/AdviceTests.cs#advice-async-result{5}[PaidAdvice.cs]
 
 An `IMethodInterceptor` has to do this work itself. `Proceed()` returns when the method returns its `Task`, before the work is done. To do something afterwards, attach it to the task:
 
-<!-- snippet: advice-async title="DoneInterceptor.cs" {8} -->
-```csharp title="DoneInterceptor.cs" {8}
-public class DoneInterceptor : IMethodInterceptor
-{
-    public object Invoke(IMethodInvocation invocation)
-    {
-        var result = invocation.Proceed();
-        if (result is Task task)
-        {
-            task.ContinueWith(_ => Report(invocation), TaskContinuationOptions.ExecuteSynchronously);
-        }
-        else
-        {
-            Report(invocation);
-        }
-
-        return result; // the task itself: the caller awaits it as before
-    }
-
-    private static void Report(IMethodInvocation invocation)
-        => Console.WriteLine($"{invocation.Method.Name} is done");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/AdviceTests.cs#advice-async{8}[DoneInterceptor.cs]
 
 The callback runs when the task fails, too. Look at its parameter to tell the difference. A `ValueTask` is not a `Task`, so this interceptor treats it as done.
 

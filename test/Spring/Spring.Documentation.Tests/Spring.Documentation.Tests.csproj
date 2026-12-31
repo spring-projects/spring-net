@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The samples of the documentation (docs/_content), compiled and run. DocsSnippets in build-support/build copies their
-       regions into the pages, so what a page shows is what runs here. -->
+  <!-- The samples of the documentation (docs/_content), compiled and run. The pages import their regions, so
+       what a page shows is what runs here. -->
   <PropertyGroup>
     <TargetFrameworks>net10.0;$(TargetFullFrameworkVersion)</TargetFrameworks>
     <!-- The name of the application that the pages talk about: XML configuration names it, as in "Shop.OrderService, Shop". -->

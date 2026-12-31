@@ -9,61 +9,19 @@ Define a `SimpleMessageListenerContainer` for the queue. It calls a method of yo
 
 The handler is a class without any reference to NMS:
 
-<!-- snippet: receive-messages-handler title="OrderHandler.cs" -->
-```csharp title="OrderHandler.cs"
-public class OrderHandler
-{
-    public void HandleMessage(string order) => Console.WriteLine($"Received {order}");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#receive-messages-handler[OrderHandler.cs]
 
 ::::tabs[Configuration]
 
 :::tab[Code]
 
-<!-- snippet: receive-messages-configuration title="ReceiverConfiguration.cs" {10,12} -->
-```csharp title="ReceiverConfiguration.cs" {10,12}
-[Configuration]
-public class ReceiverConfiguration
-{
-    [ObjectDef]
-    public virtual OrderHandler OrderHandler() => new();
-
-    [ObjectDef]
-    public virtual SimpleMessageListenerContainer OrderListener() => new()
-    {
-        ConnectionFactory = new Apache.NMS.ActiveMQ.ConnectionFactory("activemq:failover:(tcp://localhost:61616)"),
-        DestinationName = "orders",
-        SessionTransacted = true,
-        MessageListener = new MessageListenerAdapter(OrderHandler())
-    };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#receive-messages-configuration{10,12}[ReceiverConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: receive-messages-xml title="objects.xml" {7,10} -->
-```xml title="objects.xml" {7,10}
-<objects xmlns="http://www.springframework.net"
-         xmlns:nms="http://www.springframework.net/nms">
-
-  <object id="orderHandler" type="Shop.Nms.OrderHandler, Shop" />
-
-  <object id="listenerConnections" type="Apache.NMS.ActiveMQ.ConnectionFactory, Apache.NMS.ActiveMQ">
-    <constructor-arg index="0" value="activemq:failover:(tcp://localhost:61616)" />
-  </object>
-
-  <nms:listener-container connection-factory="listenerConnections" acknowledge="transacted">
-    <nms:listener ref="orderHandler" method="HandleMessage" destination="orders" />
-  </nms:listener-container>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/nms-listener.xml#receive-messages-xml{7,10}[objects.xml]
 
 :::
 
@@ -109,22 +67,7 @@ What your method returns is sent to the queue that the sender named in `NMSReply
 
 With `PubSubDomain = true`, the destination is a topic. A subscriber misses what is sent while it isn't connected, unless its subscription is durable:
 
-<!-- snippet: receive-messages-durable title="TopicConfiguration.cs" -->
-```csharp title="TopicConfiguration.cs"
-[ObjectDef]
-public virtual SimpleMessageListenerContainer PriceListener() => new()
-{
-    ConnectionFactory = new Apache.NMS.ActiveMQ.ConnectionFactory("activemq:failover:(tcp://localhost:61616)"),
-    DestinationName = "prices",
-    PubSubDomain = true,
-    SubscriptionDurable = true,
-    SubscriptionName = "price-list",
-    ClientId = "shop-1", // one for each process
-    SessionTransacted = true,
-    MessageListener = new MessageListenerAdapter(OrderHandler())
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#receive-messages-durable[TopicConfiguration.cs]
 
 The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts.
 
@@ -132,19 +75,7 @@ In XML, set `destination-type="topic"` on the `<nms:listener-container>`. For a 
 
 ## Fetch one message yourself
 
-<!-- snippet: receive-messages-template -->
-```csharp
-// connections: the Apache.NMS.ActiveMQ.ConnectionFactory itself
-public static object Receive(IConnectionFactory connections)
-{
-    var template = new NmsTemplate(connections)
-    {
-        ReceiveTimeout = 1000 // milliseconds
-    };
-    return template.ReceiveAndConvert("orders"); // null if none has come by then
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#receive-messages-template
 
 :::caution[Set the timeout]
 Without `ReceiveTimeout`, the call waits forever.

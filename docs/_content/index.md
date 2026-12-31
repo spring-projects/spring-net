@@ -36,51 +36,15 @@ works:
 
 :::tab[Code]
 
-<!-- snippet: home-configuration+home-start -->
-```csharp
-[Configuration]
-public class ShopConfiguration
-{
-    [ObjectDef]
-    public virtual IOrderRepository OrderRepository()
-        => new InMemoryOrderRepository();
-
-    [ObjectDef]
-    public virtual OrderService OrderService()
-        => new OrderService(OrderRepository());
-}
-
-using var context = new CodeConfigApplicationContext();
-context.Register<ShopConfiguration>();
-context.Refresh();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/ShopConfiguration.cs#home-configuration+@/test/Spring/Spring.Documentation.Tests/Start/QuickStartTests.cs#home-start
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: quick-start-xml -->
-```xml
-<objects xmlns="http://www.springframework.net">
+<<< @/test/Spring/Spring.Documentation.Tests/objects.xml#quick-start-xml
 
-  <object id="orderRepository"
-          type="Shop.InMemoryOrderRepository, Shop" />
-
-  <object id="orderService"
-          type="Shop.OrderService, Shop">
-    <constructor-arg ref="orderRepository" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
-
-<!-- snippet: home-start-xml -->
-```csharp
-using var context = new XmlApplicationContext("file://~/objects.xml");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/QuickStartTests.cs#home-start-xml
 
 :::
 

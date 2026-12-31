@@ -5,37 +5,13 @@ description: Give a class a file, an embedded resource or a web address, without
 
 A class asks for an [`IResource`](api:Spring.Core.IO.IResource) and reads its `InputStream`. The configuration says where the content is:
 
-<!-- snippet: resources-class title="Terms.cs" {1,5} -->
-```csharp title="Terms.cs" {1,5}
-public class Terms(IResource file)
-{
-    public string Read()
-    {
-        using var reader = new StreamReader(file.InputStream);
-        return reader.ReadToEnd();
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ResourcesTests.cs#resources-class{1,5}[Terms.cs]
 
 ::::tabs[Configuration]
 
 :::tab[Code]
 
-<!-- snippet: resources-code title="TermsConfiguration.cs" {5-6,9} -->
-```csharp title="TermsConfiguration.cs" {5-6,9}
-[Configuration]
-public class TermsConfiguration
-{
-    // The container itself.
-    [Autowired]
-    public IResourceLoader Files { get; set; }
-
-    [ObjectDef]
-    public virtual Terms Terms() => new Terms(Files.GetResource("file://~/terms.txt"));
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ResourcesTests.cs#resources-code{5-6,9}[TermsConfiguration.cs]
 
 :::
 
@@ -43,13 +19,7 @@ public class TermsConfiguration
 
 The container turns the text into an `IResource`:
 
-<!-- snippet: resources-xml title="objects.xml" {2} -->
-```xml title="objects.xml" {2}
-<object id="terms" type="Shop.Resources.Terms, Shop">
-  <constructor-arg value="file://~/terms.txt" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/resources.xml#resources-xml{2}[objects.xml]
 
 :::
 
@@ -90,10 +60,6 @@ A download waits on the calling thread, and has no async method. Use `HttpClient
 
 Write a class that derives from [`AbstractResource`](api:Spring.Core.IO.AbstractResource), with a constructor that takes the full name. Register it before the container starts:
 
-<!-- snippet: resources-register title="Program.cs" -->
-```csharp title="Program.cs"
-ResourceHandlerRegistry.RegisterResourceHandler("text", typeof(TextResource));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ResourcesTests.cs#resources-register[Program.cs]
 
 Now `text://…` creates a `TextResource`.

@@ -5,40 +5,11 @@ description: Share a few expensive objects among many callers, one caller at a t
 
 A pool keeps a fixed number of objects and lends one to each call. Use it for objects that are slow to create and can't be used by two threads at once. Database connections don't need it: ADO.NET pools them.
 
-<!-- snippet: pooling-configuration title="PrinterConfiguration.cs" {9,16} -->
-```csharp title="PrinterConfiguration.cs" {9,16}
-using Spring.Aop.Framework;
-using Spring.Aop.Target;
-using Spring.Context.Attributes;
-using Spring.Objects.Factory.Support;
-
-[Configuration]
-public class PrinterConfiguration
-{
-    [ObjectDef, Scope(ObjectScope.Prototype)]
-    public virtual Printer OnePrinter() => new();
-
-    [ObjectDef]
-    public virtual SimplePoolTargetSource PrinterPool() => new()
-    {
-        TargetObjectName = "OnePrinter",
-        MaxSize = 2
-    };
-
-    [ObjectDef]
-    public virtual ProxyFactoryObject Printers() => new() { TargetSource = PrinterPool() };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PoolingTests.cs#pooling-configuration{9,16}[PrinterConfiguration.cs]
 
 The pooled object must be a prototype. All are created at the start.
 
-<!-- snippet: pooling-program -->
-```csharp
-var printers = context.GetObject<IPrinter>("Printers");
-printers.Print(); // takes a printer, prints, and gives it back
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PoolingTests.cs#pooling-program
 
 Ask by name, because the single printer has the same interface. Every *call* takes a printer, and the next one may get another: keep no state between them.
 

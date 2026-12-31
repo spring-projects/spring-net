@@ -5,25 +5,7 @@ description: Describe objects in a C# class with [Configuration], and the rules 
 
 Write a class with `[Configuration]`, and in it a method with `[ObjectDef]` for each object:
 
-<!-- snippet: code-configuration-class title="PaymentConfiguration.cs" {4,8,12} -->
-```csharp title="PaymentConfiguration.cs" {4,8,12}
-[Configuration]
-public class PaymentConfiguration
-{
-    [ObjectDef]
-    public virtual IPaymentGateway Gateway()
-        => new TestGateway();
-
-    [ObjectDef]
-    public virtual PaymentService Payments()
-        => new PaymentService(Gateway());
-
-    [ObjectDef]
-    public virtual RefundService Refunds()
-        => new RefundService(Gateway());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/CodeConfigurationTests.cs#code-configuration-class{4,8,12}[PaymentConfiguration.cs]
 
 The name of the method is the name of the object, such as `Payments`.
 
@@ -48,21 +30,7 @@ This is true for `[Lazy]` objects and several threads, too: while one thread cre
 
 `[Import]` adds another configuration class. To use an object of that class, declare a property with `[Autowired]`:
 
-<!-- snippet: code-configuration-import title="CheckoutConfiguration.cs" {2,6} -->
-```csharp title="CheckoutConfiguration.cs" {2,6}
-[Configuration]
-[Import(typeof(PaymentConfiguration))]
-public class CheckoutConfiguration
-{
-    // An object of the other class.
-    [Autowired]
-    public IPaymentGateway Gateway { get; set; }
-
-    [ObjectDef]
-    public virtual Checkout Checkout() => new Checkout(Gateway);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/CodeConfigurationTests.cs#code-configuration-import{2,6}[CheckoutConfiguration.cs]
 
 The container sets the property before it calls the methods, except in a class that also creates a [post-processor](extend.md), such as an [auto-proxy creator](../aspects/auto-proxy.md). There it stays `null`, without an error, so give those a class of their own. If several objects have this type, [the name of the property decides](autowiring.md).
 

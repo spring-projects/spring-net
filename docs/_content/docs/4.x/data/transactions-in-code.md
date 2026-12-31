@@ -5,26 +5,7 @@ description: Use TransactionTemplate when a transaction covers only a part of a 
 
 Pass the work to a `TransactionTemplate`. Use it when a transaction covers only a part of a method, or without a proxy. Otherwise, [`[Transaction]`](transactions.md) is shorter.
 
-<!-- snippet: transactions-in-code-template title="StockImport.cs" -->
-```csharp title="StockImport.cs"
-public class StockImport(AdoTemplate ado, IPlatformTransactionManager transactionManager)
-{
-    private readonly TransactionTemplate _transactions = new(transactionManager);
-
-    public int Import(IEnumerable<string> products) => (int) _transactions.Execute(status =>
-    {
-        var count = 0;
-        foreach (var product in products)
-        {
-            count += ado.ExecuteNonQuery(CommandType.Text,
-                "insert into product values (:name)", "name", DbType.String, 0, product);
-        }
-
-        return count;
-    });
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/TransactionsInCode.cs#transactions-in-code-template[StockImport.cs]
 
 It commits when the lambda returns. When it throws, it rolls back and passes the exception on. `Execute` returns what the lambda returns, as an `object`; return `null` if there is nothing.
 
@@ -34,23 +15,7 @@ The class gets the [transaction manager](transaction-managers.md) from the conta
 
 They mean the same as those of [`[Transaction]`](transaction-settings.md):
 
-<!-- snippet: transactions-in-code-settings -->
-```csharp
-var transactions = new TransactionTemplate(transactionManager)
-{
-    PropagationBehavior = TransactionPropagation.RequiresNew,
-    TransactionIsolationLevel = IsolationLevel.Serializable,
-    TransactionTimeout = 30
-};
-
-transactions.Execute(status =>
-{
-    Save("tea");
-    status.SetRollbackOnly(); // ends without a commit and without an exception
-    return null;
-});
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/TransactionsInCode.cs#transactions-in-code-settings
 
 Set them before the first use, because all threads share them.
 
@@ -62,21 +27,6 @@ A lambda that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` compil
 
 The manager itself also works, if begin and end can't be in one block:
 
-<!-- snippet: transactions-in-code-manager -->
-```csharp
-var status = transactionManager.GetTransaction(new DefaultTransactionDefinition());
-try
-{
-    Save("tea");
-}
-catch
-{
-    transactionManager.Rollback(status);
-    throw;
-}
-
-transactionManager.Commit(status);
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/TransactionsInCode.cs#transactions-in-code-manager
 
 End every transaction on the thread that began it. A forgotten one keeps its connection and its locks.

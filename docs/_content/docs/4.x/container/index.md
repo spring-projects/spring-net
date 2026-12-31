@@ -9,15 +9,7 @@ Create a context, which is the container, start it with your configuration, and 
 
 :::tab[Code]
 
-<!-- snippet: container-code title="Program.cs" {3} -->
-```csharp title="Program.cs" {3}
-using var context = new CodeConfigApplicationContext();
-context.Register<ShopConfiguration>();
-context.Refresh();
-
-var orders = context.GetObject<OrderService>();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ContainerStartTests.cs#container-code{3}[Program.cs]
 
 `Refresh()` starts the container, once: a second call fails. Add everything before it. The methods of a configuration class that comes later are ignored, without an error.
 
@@ -27,13 +19,7 @@ var orders = context.GetObject<OrderService>();
 
 :::tab[XML]
 
-<!-- snippet: container-xml title="Program.cs" -->
-```csharp title="Program.cs"
-using var context = new XmlApplicationContext("file://~/objects.xml");
-
-var orders = context.GetObject<OrderService>();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ContainerStartTests.cs#container-xml[Program.cs]
 
 The constructor reads the file and starts the container.
 
@@ -76,13 +62,7 @@ Don't use the container afterwards. It doesn't refuse, but creates new objects t
 
 Code that the container didn't create, such as a static method in an old application, can find it in a registry:
 
-<!-- snippet: container-registry title="Program.cs" -->
-```csharp title="Program.cs"
-ContextRegistry.RegisterContext(context); // once, after the start
-
-var orders = ContextRegistry.GetContext().GetObject<OrderService>();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ContainerStartTests.cs#container-registry[Program.cs]
 
 Disposing the container removes it from the registry.
 

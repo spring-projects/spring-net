@@ -5,29 +5,9 @@ description: Name what a page can lead to, decide in the configuration where tha
 
 Derive the page from [`Spring.Web.UI.Page`](api:Spring.Web.UI.Page) and report a result by name. The configuration says which page follows.
 
-<!-- snippet: web-forms-navigation-page title="Checkout.aspx.cs" {5} -->
-```csharp title="Checkout.aspx.cs" {5}
-public partial class Checkout : Spring.Web.UI.Page
-{
-    public string OrderId { get; set; } = "A 7";
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebFormsNavigationTests.cs#web-forms-navigation-page{5}[Checkout.aspx.cs]
 
-    protected void Pay(object sender, EventArgs e) => SetResult("paid");
-}
-```
-<!-- endsnippet -->
-
-<!-- snippet: web-forms-navigation-xml title="objects.config" {4} -->
-```xml title="objects.config" {4}
-<object type="Checkout.aspx">
-  <property name="Results">
-    <dictionary>
-      <entry key="paid" value="redirect:Receipt.aspx?order=${OrderId}" />
-      <entry key="empty" value="CartPage.aspx" />
-    </dictionary>
-  </property>
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/navigation.config#web-forms-navigation-xml{4 xml}[objects.config]
 
 `${OrderId}` is an [expression](../container/expressions.md) on the page. Its value is encoded for the address: `/shop/Receipt.aspx?order=A+7`.
 
@@ -46,13 +26,7 @@ public partial class Checkout : Spring.Web.UI.Page
 
 Put `<spring:Head runat="server" />` into the `<head runat="server">` of the page. The prefix `spring` must be [registered in `Web.config`](web-forms.md#register-the-controls) once. Then call, before the page is rendered:
 
-<!-- snippet: web-forms-navigation-scripts title="In Page_Load" -->
-```csharp title="In Page_Load"
-RegisterStyleFile("checkout", "checkout.css");
-RegisterHeadScriptFile("checkout", "checkout.js");
-RegisterHeadScriptBlock("order", "var order = 'A7';");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebFormsNavigationTests.cs#web-forms-navigation-scripts[In Page_Load]
 
 Files are taken from the folders `CSS` and `Scripts` of the application. The properties `CssRoot` and `ScriptsRoot` of the page change that. The first argument is a key: a control that registers the same script twice adds it once.
 

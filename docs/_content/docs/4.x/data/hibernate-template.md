@@ -5,24 +5,7 @@ description: Read and maintain data access classes that use HibernateTemplate.
 
 `HibernateTemplate` runs an operation in the session of the current transaction, or in one of its own, and turns exceptions of NHibernate into [database exceptions](exceptions.md). Existing applications use it. For new code, use [`GetCurrentSession()`](nhibernate.md), which keeps your classes free of it.
 
-<!-- snippet: hibernate-template-dao title="CustomerDao.cs" -->
-```csharp title="CustomerDao.cs"
-using NHibernate.Linq;
-using Spring.Data.NHibernate.Generic;
-
-namespace Shop.Hibernate;
-
-public class CustomerTemplateDao(HibernateTemplate template)
-{
-    public void Add(Customer customer) => template.Save(customer);
-
-    public IList<Customer> WithName(string name) =>
-        template.FindByNamedParam<Customer>("from Customer c where c.Name = :name", "name", name);
-
-    public int Count() => template.Execute(session => session.Query<Customer>().Count());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/HibernateTemplates.cs#hibernate-template-dao[CustomerDao.cs]
 
 Create it with the session factory, once:
 

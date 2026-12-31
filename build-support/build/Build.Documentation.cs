@@ -16,7 +16,7 @@ using static Fallout.Common.Tools.DotNet.DotNetTasks;
 using static Fallout.Common.Tools.Git.GitTasks;
 
 // Builds https://springframework.net into docs/_site with Douze. docs/douze.yml says how the pages become a site; what
-// comes from the code is prepared here: the samples, the XML schemas and the input of the API references.
+// comes from the code is prepared here: the XML schemas and the input of the API references.
 public partial class Build
 {
     // The release that the API reference of 3.x documents.
@@ -28,13 +28,11 @@ public partial class Build
 
     Target Docs => _ => _
         .Description("Builds the website into docs/_site")
-        .DependsOn(DocsSnippets, DocsSchemas, DocsApi)
+        .DependsOn(DocsSchemas, DocsApi)
         .Executes(() =>
         {
             ProcessTasks.StartProcess("dotnet", "douze build -s docs --plain --warnings-as-errors", workingDirectory: RootDirectory)
                 .AssertZeroExitCode();
-
-            FinishMarkdownCopies();
 
             Log.Information("The website is in {Directory}. 'dotnet douze serve -s docs' shows it while you write", DocsSiteDirectory);
         });
