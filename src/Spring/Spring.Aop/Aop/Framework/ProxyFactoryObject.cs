@@ -691,15 +691,11 @@ public class ProxyFactoryObject
             else
             {
                 // add a named introduction
-                object introduction;
-                if (IsSingleton || objectFactory.IsSingleton(name))
+                object introduction = objectFactory.GetObject(name);
+                AssertUtils.ArgumentNotNull(introduction, "introduction", "object factory returned a null object");
+                if (!IsSingleton && !objectFactory.IsSingleton(name))
                 {
-                    introduction = objectFactory.GetObject(name);
-                    AssertUtils.ArgumentNotNull(introduction, "introduction", "object factory returned a null object");
-                }
-                else
-                {
-                    introduction = new PrototypePlaceholder(name);
+                    introduction = new PrototypeIntroduction(name, NamedObjectToIntroduction(introduction));
                 }
 
                 AddIntroductionOnChainCreation(introduction, name);
@@ -851,14 +847,13 @@ public class ProxyFactoryObject
         List<IIntroductionAdvisor> freshIntroductions = new List<IIntroductionAdvisor>();
         foreach (IIntroductionAdvisor introduction in introductions)
         {
-            if (introduction is PrototypePlaceholder)
+            if (introduction is PrototypeIntroduction prototype)
             {
-                PrototypePlaceholder pa = (PrototypePlaceholder) introduction;
-                logger.LogDebug("Refreshing introduction '{IntroductionName}'", pa.ObjectName);
+                logger.LogDebug("Refreshing introduction '{IntroductionName}'", prototype.ObjectName);
 
                 AssertUtils.ArgumentNotNull(objectFactory, "ObjectFactory");
 
-                object introductionObject = objectFactory.GetObject(pa.ObjectName);
+                object introductionObject = objectFactory.GetObject(prototype.ObjectName);
                 IIntroductionAdvisor freshIntroduction = NamedObjectToIntroduction(introductionObject);
                 freshIntroductions.Add(freshIntroduction);
             }
@@ -970,7 +965,7 @@ public class ProxyFactoryObject
     }
 
     [Serializable]
-    private class PrototypePlaceholder : IIntroductionAdvisor
+    private class PrototypePlaceholder : IAdvisor
     {
         private readonly string objectName;
         private readonly string message;
@@ -983,7 +978,7 @@ public class ProxyFactoryObject
         public PrototypePlaceholder(string objectName)
         {
             this.objectName = objectName;
-            message = "Placeholder for prototype Advisor/Advice/Introduction with bean name '" + objectName + "'";
+            message = "Placeholder for prototype Advisor/Advice with bean name '" + objectName + "'";
         }
 
         public bool IsPerInstance
@@ -995,20 +990,33 @@ public class ProxyFactoryObject
         {
             get { throw new NotSupportedException("Cannot invoke methods: " + message); }
         }
+    }
 
-        public ITypeFilter TypeFilter
+    /// <summary>
+    /// A prototype introduction in this configuration. Each proxy gets a new one; the one here only says what the
+    /// configuration needs to know of it, its mixin type and interfaces, and no proxy gets it.
+    /// </summary>
+    [Serializable]
+    private class PrototypeIntroduction : IIntroductionAdvisor
+    {
+        private readonly IIntroductionAdvisor _template;
+
+        public PrototypeIntroduction(string objectName, IIntroductionAdvisor template)
         {
-            get { throw new NotSupportedException("Cannot invoke methods: " + message); }
+            ObjectName = objectName;
+            _template = template;
         }
 
-        public Type[] Interfaces
-        {
-            get { throw new NotSupportedException("Cannot invoke methods: " + message); }
-        }
+        public string ObjectName { get; }
 
-        public void ValidateInterfaces()
-        {
-            throw new NotSupportedException("Cannot invoke methods: " + message);
-        }
+        public bool IsPerInstance => _template.IsPerInstance;
+
+        public IAdvice Advice => _template.Advice;
+
+        public ITypeFilter TypeFilter => _template.TypeFilter;
+
+        public Type[] Interfaces => _template.Interfaces;
+
+        public void ValidateInterfaces() => _template.ValidateInterfaces();
     }
 }
