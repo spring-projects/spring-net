@@ -32,7 +32,9 @@ Every package contains the XML files of its assemblies, which editors and the we
 
 `AuditPackages`, part of `Ci`, restores each packed package in a new project for each framework, as an application would, and fails when that brings a package with a known vulnerability. `build/Build.PackageAudit.cs` says what an audit of the solution misses.
 
-- The error names the project, such as `Spring.Data.NHibernate5.net8.0`. `dotnet nuget why artifacts/audit/<name>/<name>.csproj <package>` shows which dependency brings the package.
+It also restores the projects of SpringAir, so that an advisory for one of their packages fails it too. No other step does: `CompileExamples` leaves that solution out.
+
+- The error names the project, such as `Spring.Data.NHibernate5.net8.0`. `dotnet nuget why <csproj> <package>` shows which dependency brings the package. The project of a packed package is `artifacts/audit/<name>/<name>.csproj`.
 - A new advisory fails it without a change of ours, as it fails the restore of the solution.
 - `Publish` doesn't run it. CI has audited the commit by the time it is tagged.
 
