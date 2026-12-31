@@ -20,7 +20,9 @@ namespace Spring.Messaging.Nms.Connections;
 
 /// <summary>
 /// MessageProducer decorator that adapts calls to a shared MessageProducer
-/// instance underneath, managing QoS settings locally within the decorator.
+/// instance underneath. It keeps its settings to itself and gives them to the
+/// shared producer when it sends. Closing or disposing it does nothing: the
+/// shared producer stays open until the session really closes.
 /// </summary>
 /// <author>Juergen Hoeller</author>
 /// <author>Mark Pollack (.NET)</author>
@@ -28,9 +30,7 @@ public class CachedMessageProducer : IMessageProducer
 {
     private readonly IMessageProducer target;
 
-    private object originalDisableMessageID = null;
-
-    private object originalDisableMessageTimestamp = null;
+    private readonly TimeSpan originalTimeToLive;
 
     private MsgDeliveryMode msgDeliveryMode;
 
@@ -40,17 +40,43 @@ public class CachedMessageProducer : IMessageProducer
 
     private TimeSpan requestTimeout;
 
+    // Null if the target has no delivery delay of its own, as with ActiveMQ.
+    private TimeSpan? deliveryDelay;
+
+    private ProducerTransformerDelegate producerTransformer;
+
+    private bool disableMessageID;
+
+    private bool disableMessageTimestamp;
+
     /// <summary>
-    /// Initializes a new instance of the <see cref="CachedMessageProducer"/> class.
+    /// Initializes a new instance of the <see cref="CachedMessageProducer"/> class,
+    /// with the settings that the target has now.
     /// </summary>
     /// <param name="target">The target.</param>
     public CachedMessageProducer(IMessageProducer target)
     {
         this.target = target;
-        this.msgDeliveryMode = target.DeliveryMode;
-        this.priority = target.Priority;
-        this.timeToLive = target.TimeToLive;
+        msgDeliveryMode = target.DeliveryMode;
+        priority = target.Priority;
+        timeToLive = originalTimeToLive = target.TimeToLive;
+        requestTimeout = target.RequestTimeout;
+        producerTransformer = target.ProducerTransformer;
+        disableMessageID = target.DisableMessageID;
+        disableMessageTimestamp = target.DisableMessageTimestamp;
+        try
+        {
+            deliveryDelay = target.DeliveryDelay;
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            // The provider has none: DeliveryDelay stays with the target.
+        }
     }
+
+    // The session keeps a producer that it never hands out, so a copy of it has the settings that the shared producer
+    // was created with.
+    internal CachedMessageProducer Copy() => (CachedMessageProducer) MemberwiseClone();
 
     /// <summary>
     /// Gets the target MessageProducer, the producer we are 'wrapping'
@@ -67,7 +93,15 @@ public class CachedMessageProducer : IMessageProducer
     /// <param name="message">The message.</param>
     public void Send(IMessage message)
     {
-        target.Send(message);
+        PrepareTarget();
+        if (HasOwnTimeToLive)
+        {
+            target.Send(message, msgDeliveryMode, priority, timeToLive);
+        }
+        else
+        {
+            target.Send(message);
+        }
     }
 
     /// <summary>
@@ -79,6 +113,7 @@ public class CachedMessageProducer : IMessageProducer
     /// <param name="timeToLive">The time to live.</param>
     public void Send(IMessage message, MsgDeliveryMode deliveryMode, MsgPriority priority, TimeSpan timeToLive)
     {
+        PrepareTarget();
         target.Send(message, deliveryMode, priority, timeToLive);
     }
 
@@ -89,7 +124,15 @@ public class CachedMessageProducer : IMessageProducer
     /// <param name="message">The message.</param>
     public void Send(IDestination destination, IMessage message)
     {
-        target.Send(destination, message);
+        PrepareTarget();
+        if (HasOwnTimeToLive)
+        {
+            target.Send(destination, message, msgDeliveryMode, priority, timeToLive);
+        }
+        else
+        {
+            target.Send(destination, message);
+        }
     }
 
     /// <summary>
@@ -102,33 +145,98 @@ public class CachedMessageProducer : IMessageProducer
     /// <param name="timeToLive">The time to live.</param>
     public void Send(IDestination destination, IMessage message, MsgDeliveryMode deliveryMode, MsgPriority priority, TimeSpan timeToLive)
     {
+        PrepareTarget();
         target.Send(destination, message, deliveryMode, priority, timeToLive);
     }
 
     public TimeSpan DeliveryDelay
     {
-        get { return target.DeliveryDelay; }
-        set { target.DeliveryDelay = value; }
+        get { return deliveryDelay ?? target.DeliveryDelay; }
+        set
+        {
+            // The provider checks the value here and not at each send: AMQP refuses one that the broker can't do.
+            target.DeliveryDelay = value;
+            if (deliveryDelay != null)
+            {
+                deliveryDelay = value;
+            }
+        }
     }
 
     public Task SendAsync(IMessage message)
     {
-        return target.SendAsync(message);
+        PrepareTarget();
+        return HasOwnTimeToLive
+            ? target.SendAsync(message, msgDeliveryMode, priority, timeToLive)
+            : target.SendAsync(message);
     }
 
     public Task SendAsync(IMessage message, MsgDeliveryMode deliveryMode, MsgPriority priority, TimeSpan timeToLive)
     {
+        PrepareTarget();
         return target.SendAsync(message, deliveryMode, priority, timeToLive);
     }
 
     public Task SendAsync(IDestination destination, IMessage message)
     {
-        return target.SendAsync(destination, message);
+        PrepareTarget();
+        return HasOwnTimeToLive
+            ? target.SendAsync(destination, message, msgDeliveryMode, priority, timeToLive)
+            : target.SendAsync(destination, message);
     }
 
     public Task SendAsync(IDestination destination, IMessage message, MsgDeliveryMode deliveryMode, MsgPriority priority, TimeSpan timeToLive)
     {
+        PrepareTarget();
         return target.SendAsync(destination, message, deliveryMode, priority, timeToLive);
+    }
+
+    // ActiveMQ takes the time to live of a producer only when it is passed with the message, which then replaces the one
+    // of the message. So it is passed only if it was changed.
+    private bool HasOwnTimeToLive => timeToLive != originalTimeToLive;
+
+    // Before a send: the target is shared, and may have the settings of another producer.
+    private void PrepareTarget()
+    {
+        if (target.DeliveryMode != msgDeliveryMode)
+        {
+            target.DeliveryMode = msgDeliveryMode;
+        }
+
+        if (target.Priority != priority)
+        {
+            target.Priority = priority;
+        }
+
+        if (target.TimeToLive != timeToLive)
+        {
+            target.TimeToLive = timeToLive;
+        }
+
+        if (target.RequestTimeout != requestTimeout)
+        {
+            target.RequestTimeout = requestTimeout;
+        }
+
+        if (target.ProducerTransformer != producerTransformer)
+        {
+            target.ProducerTransformer = producerTransformer;
+        }
+
+        if (target.DisableMessageID != disableMessageID)
+        {
+            target.DisableMessageID = disableMessageID;
+        }
+
+        if (target.DisableMessageTimestamp != disableMessageTimestamp)
+        {
+            target.DisableMessageTimestamp = disableMessageTimestamp;
+        }
+
+        if (deliveryDelay != null && target.DeliveryDelay != deliveryDelay.Value)
+        {
+            target.DeliveryDelay = deliveryDelay.Value;
+        }
     }
 
     /// <summary>
@@ -254,8 +362,8 @@ public class CachedMessageProducer : IMessageProducer
     /// <value></value>
     public ProducerTransformerDelegate ProducerTransformer
     {
-        get { return target.ProducerTransformer; }
-        set { target.ProducerTransformer = value; }
+        get { return producerTransformer; }
+        set { producerTransformer = value; }
     }
 
     /// <summary>
@@ -305,19 +413,8 @@ public class CachedMessageProducer : IMessageProducer
     /// <value><c>true</c> if disable message ID setting; otherwise, <c>false</c>.</value>
     public bool DisableMessageID
     {
-        get
-        {
-            return target.DisableMessageID;
-        }
-        set
-        {
-            if (originalDisableMessageID == null)
-            {
-                originalDisableMessageID = target.DisableMessageID;
-            }
-
-            target.DisableMessageID = value;
-        }
+        get { return disableMessageID; }
+        set { disableMessageID = value; }
     }
 
     /// <summary>
@@ -328,52 +425,27 @@ public class CachedMessageProducer : IMessageProducer
     /// </value>
     public bool DisableMessageTimestamp
     {
-        get
-        {
-            return target.DisableMessageTimestamp;
-        }
-        set
-        {
-            if (originalDisableMessageTimestamp == null)
-            {
-                originalDisableMessageTimestamp = target.DisableMessageTimestamp;
-            }
-
-            target.DisableMessageTimestamp = value;
-        }
+        get { return disableMessageTimestamp; }
+        set { disableMessageTimestamp = value; }
     }
 
     /// <summary>
-    /// Reset properties.
+    /// Does nothing: the shared producer stays open until the session really closes.
     /// </summary>
     public void Close()
     {
-        // It's a cached MessageProducer... reset properties only.
-        if (originalDisableMessageID != null)
-        {
-            target.DisableMessageID = (bool) originalDisableMessageID;
-            originalDisableMessageID = null;
-        }
-
-        if (originalDisableMessageTimestamp != null)
-        {
-            target.DisableMessageTimestamp = (bool) originalDisableMessageTimestamp;
-            originalDisableMessageTimestamp = null;
-        }
     }
 
     public Task CloseAsync()
     {
-        Close();
-        return Task.FromResult(true);
+        return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
+    /// Does nothing, like <see cref="Close"/>.
     /// </summary>
     public void Dispose()
     {
-        target.Dispose();
     }
 
     /// <summary>

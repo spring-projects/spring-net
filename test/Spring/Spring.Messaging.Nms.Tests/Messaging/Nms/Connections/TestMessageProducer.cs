@@ -154,11 +154,7 @@ public class TestMessageProducer : IMessageProducer
         throw new NotImplementedException();
     }
 
-    public ProducerTransformerDelegate ProducerTransformer
-    {
-        get { throw new NotImplementedException(); }
-        set { throw new NotImplementedException(); }
-    }
+    public ProducerTransformerDelegate ProducerTransformer { get; set; }
 
     public MsgDeliveryMode DeliveryMode
     {
@@ -184,17 +180,9 @@ public class TestMessageProducer : IMessageProducer
         set { }
     }
 
-    public bool DisableMessageID
-    {
-        get { throw new NotImplementedException(); }
-        set { throw new NotImplementedException(); }
-    }
+    public bool DisableMessageID { get; set; }
 
-    public bool DisableMessageTimestamp
-    {
-        get { throw new NotImplementedException(); }
-        set { throw new NotImplementedException(); }
-    }
+    public bool DisableMessageTimestamp { get; set; }
 
     public TimeSpan DeliveryDelay { get; set; }
 

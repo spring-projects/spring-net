@@ -28,6 +28,10 @@ public class CachedMessageConsumer : IMessageConsumer
 {
     private IMessageConsumer target;
 
+    // The session that caches the target, and the use of it that this belongs to.
+    private readonly CachedSession session;
+    private readonly int sessionUse;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="CachedMessageConsumer"/> class.
     /// </summary>
@@ -35,6 +39,12 @@ public class CachedMessageConsumer : IMessageConsumer
     public CachedMessageConsumer(IMessageConsumer target)
     {
         this.target = target;
+    }
+
+    internal CachedMessageConsumer(IMessageConsumer target, CachedSession session, int sessionUse) : this(target)
+    {
+        this.session = session;
+        this.sessionUse = sessionUse;
     }
 
     /// <summary>
@@ -136,11 +146,21 @@ public class CachedMessageConsumer : IMessageConsumer
     }
 
     /// <summary>
-    /// Dispose of wrapped MessageConsumer
+    /// Disposes the wrapped MessageConsumer and takes it out of the cache of the session, so that the next call for
+    /// it creates another one. That ends it also for the other callers of this session that asked for the same
+    /// consumer. Does nothing once the session has been closed: the consumer then stays in the cache for the next user
+    /// of the session, or is closed with it.
     /// </summary>
     public void Dispose()
     {
-        this.target.Dispose();
+        if (session == null)
+        {
+            target.Dispose();
+        }
+        else
+        {
+            session.DisposeConsumer(target, sessionUse);
+        }
     }
 
     /// <summary>
