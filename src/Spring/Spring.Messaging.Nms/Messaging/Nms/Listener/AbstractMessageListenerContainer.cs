@@ -243,6 +243,11 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
     /// that the number of retries is higher than the number of consumers,
     /// to be on the safe side for all potential stopping scenarios.
     /// </para>
+    /// <para>
+    /// <see cref="SimpleMessageListenerContainer"/> needs this flag only in a subclass that overrides
+    /// <see cref="AbstractListenerContainer.RunningAllowed"/>: it closes its consumers when it stops, and otherwise
+    /// always processes what has reached them before.
+    /// </para>
     /// </remarks>
     /// <value>
     /// 	<c>true</c> if accept messages while in the process of stopping; otherwise, <c>false</c>.
@@ -252,6 +257,11 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
         get { return acceptMessagesWhileStopping; }
         set { acceptMessagesWhileStopping = value; }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether to process a message that has been delivered, or to reject it.
+    /// </summary>
+    internal virtual bool AcceptsDeliveredMessages => AcceptMessagesWhileStopping || IsRunning;
 
     /// <summary>
     /// Validate that the destination is not null and that if the subscription is durable, then we are not
@@ -304,7 +314,7 @@ public abstract class AbstractMessageListenerContainer : AbstractListenerContain
     /// <see cref="RollbackOnExceptionIfNecessary"/>
     protected virtual void DoExecuteListener(ISession session, IMessage message)
     {
-        if (!AcceptMessagesWhileStopping && !IsRunning)
+        if (!AcceptsDeliveredMessages)
         {
             logger.LogWarning("Rejecting received message because of the listener container " +
                               "having been stopped in the meantime: {NmsMessage}", message);

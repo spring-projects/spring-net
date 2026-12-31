@@ -63,6 +63,11 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
 
     private bool running = false;
 
+    private volatile bool shutDown;
+
+    // The number of Shutdown() calls that have not returned. Guarded by lifecycleMonitor.
+    private int shutdownsUnderWay;
+
     /// <summary>
     /// The monitor object to lock on when performing operations that update the lifecycle of the container.
     /// </summary>
@@ -122,6 +127,84 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
             lock (lifecycleMonitor)
             {
                 return (running && RunningAllowed);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Notes that this container has been stopped, without doing anything about the shared connection.
+    /// </summary>
+    private protected void MarkStopped()
+    {
+        lock (lifecycleMonitor)
+        {
+            running = false;
+            System.Threading.Monitor.PulseAll(lifecycleMonitor);
+        }
+    }
+
+    /// <summary>
+    /// Notes that this container has been started, without doing anything about the shared connection.
+    /// </summary>
+    private protected void MarkStarted()
+    {
+        lock (lifecycleMonitor)
+        {
+            running = true;
+            System.Threading.Monitor.PulseAll(lifecycleMonitor);
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="Shutdown"/> has been called, which it may still be busy with, and
+    /// <see cref="TryTakeBackShutdown"/> has not succeeded since.
+    /// </summary>
+    private protected bool IsShutDown => shutDown;
+
+    /// <summary>
+    /// Notes that this container is to be started again after a <see cref="Shutdown"/> that has returned.
+    /// </summary>
+    /// <returns><c>false</c> if a <see cref="Shutdown"/> is still under way.</returns>
+    private protected bool TryTakeBackShutdown()
+    {
+        lock (lifecycleMonitor)
+        {
+            if (shutdownsUnderWay > 0)
+            {
+                return false;
+            }
+
+            shutDown = false;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether this container has been started and not stopped yet, whatever
+    /// <see cref="RunningAllowed"/> says.
+    /// </summary>
+    private protected bool IsStarted
+    {
+        get
+        {
+            lock (lifecycleMonitor)
+            {
+                return running;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the shared connection delivers messages. After <see cref="StopSharedConnection"/>
+    /// it still does if others share it, because they need it running.
+    /// </summary>
+    private protected bool IsSharedConnectionStarted
+    {
+        get
+        {
+            lock (sharedConnectionMonitor)
+            {
+                return sharedConnection != null && sharedConnection.IsStarted;
             }
         }
     }
@@ -241,6 +324,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
             lock (this.lifecycleMonitor)
             {
                 this.active = true;
+                this.shutDown = false;
                 System.Threading.Monitor.PulseAll(this.lifecycleMonitor);
             }
 
@@ -274,32 +358,72 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
             wasRunning = this.running;
             this.running = false;
             this.active = false;
+            this.shutDown = true;
+            shutdownsUnderWay++;
             System.Threading.Monitor.PulseAll(this.lifecycleMonitor);
         }
 
-        if (wasRunning && SharedConnectionEnabled)
-        {
-            try
-            {
-                StopSharedConnection();
-            }
-            catch (Exception ex)
-            {
-                logger.LogDebug(ex, "Could not stop NMS Connection on shutdown");
-            }
-        }
-
-        // Shut down the invokers
         try
         {
-            DoShutdown();
+            if (wasRunning && SharedConnectionEnabled)
+            {
+                try
+                {
+                    StopSharedConnectionOnShutdown();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogDebug(ex, "Could not stop NMS Connection on shutdown");
+                }
+            }
+
+            // Shut down the invokers
+            try
+            {
+                DoShutdown();
+            }
+            finally
+            {
+                ReleaseSharedConnection();
+            }
         }
         finally
         {
-            lock (this.sharedConnectionMonitor)
+            lock (this.lifecycleMonitor)
             {
-                ConnectionFactoryUtils.ReleaseConnection(this.sharedConnection, ConnectionFactory, false);
+                shutdownsUnderWay--;
             }
+        }
+    }
+
+    /// <summary>
+    /// Stops the shared connection at the start of <see cref="Shutdown"/>.
+    /// </summary>
+    private protected virtual void StopSharedConnectionOnShutdown()
+    {
+        StopSharedConnection();
+    }
+
+    /// <summary>
+    /// Releases the shared connection at the end of <see cref="Shutdown"/>.
+    /// </summary>
+    private protected virtual void ReleaseSharedConnection()
+    {
+        lock (sharedConnectionMonitor)
+        {
+            ConnectionFactoryUtils.ReleaseConnection(sharedConnection, ConnectionFactory, false);
+        }
+    }
+
+    /// <summary>
+    /// Releases the shared connection, so that the next <see cref="EstablishSharedConnection"/> creates a new one.
+    /// </summary>
+    private protected void DiscardSharedConnection()
+    {
+        lock (sharedConnectionMonitor)
+        {
+            ConnectionFactoryUtils.ReleaseConnection(sharedConnection, ConnectionFactory, sharedConnectionStarted);
+            sharedConnection = null;
         }
     }
 
@@ -323,11 +447,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
             EstablishSharedConnection();
         }
 
-        lock (this.lifecycleMonitor)
-        {
-            running = true;
-            System.Threading.Monitor.PulseAll(this.lifecycleMonitor);
-        }
+        MarkStarted();
 
         // Start the shared Connection, if any.
         if (SharedConnectionEnabled)
@@ -352,11 +472,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
     /// <see cref="StopSharedConnection"/>
     protected virtual void DoStop()
     {
-        lock (this.lifecycleMonitor)
-        {
-            this.running = false;
-            System.Threading.Monitor.PulseAll(this.lifecycleMonitor);
-        }
+        MarkStopped();
 
         if (SharedConnectionEnabled)
         {

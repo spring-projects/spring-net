@@ -30,12 +30,20 @@ The handler is a class without any reference to NMS:
 Three things in it matter:
 
 - **`SessionTransacted = true`** (in XML, `acknowledge="transacted"`): a message leaves the queue when your method returns. Without it, a message is gone even if your method fails.
-- **A connection factory of its own**, not the `CachingConnectionFactory` of your templates. That one goes on receiving after the listener container has stopped, and these messages can get lost.
-- **`failover:` in the address**: the client connects again after the broker was down. With a plain `tcp:` address, the listener container stays silent from then on.
+- **The connection factory**: this one gives the listener container a connection of its own. It can also share one with your templates: give it their `CachingConnectionFactory`.
+- **`failover:` in the address**: the client connects again after the broker was down. With a plain `tcp:` address, the listener container tries to connect again every 5 seconds for about 10 minutes and then gives up, while `failover:` goes on.
 
 The method is called `HandleMessage`, unless you set `DefaultHandlerMethod` on the adapter. Its parameter is what the [converter](message-converters.md) makes of the message. For several types of messages, write an overload for each.
 
 Messages come in as soon as the listener container is created, which can be before other objects are ready. To begin later, set `AutoStartup = false` and call `Start()`.
+
+## Pause
+
+`Stop()` waits until your handler has finished the messages it is working on. Later messages stay in the queue, where others can take them, or wait until you call `Start()`. The same happens when the listener container is disposed. Others on the same connection go on.
+
+- Your handler can call `Stop()` or `Dispose()` itself. The call returns at once, and waits for no handler. The listener container can get another message before it has stopped.
+- A [durable subscription](#listen-to-a-topic) to a topic keeps its messages, too. Any other subscription to a topic ends with `Stop()` if the connection is shared, and misses what is sent until `Start()`. With a connection of its own, it gets these messages after `Start()`, if the connection has held meanwhile.
+- A temporary queue belongs to the connection, and keeps its messages as long as that one is open.
 
 ## When the handler fails
 
@@ -69,7 +77,7 @@ With `PubSubDomain = true`, the destination is a topic. A subscriber misses what
 
 <<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#receive-messages-durable[TopicConfiguration.cs]
 
-The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts.
+The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts. Give this listener container a connection factory of its own, because the `ClientId` belongs to the connection.
 
 In XML, set `destination-type="topic"` on the `<nms:listener-container>`. For a durable subscription, set `destination-type="durableTopic"` and `client-id` there, and `subscription` on the `<nms:listener>`.
 

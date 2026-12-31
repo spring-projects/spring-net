@@ -556,6 +556,29 @@ Changes (3.1 to 4.0)
    - The startup no longer has a factory object with IsSingleton false, which a static factory method makes, create an
      object.
 
+55. Spring.Messaging.Nms no longer loses messages when a SimpleMessageListenerContainer stops. With a
+   SingleConnectionFactory or a CachingConnectionFactory, it went on receiving after Stop() or Dispose(), and those
+   messages were lost.
+   - Stop() closes the sessions of the container, and Start() creates new ones, with new consumers. Messages stay in
+     the queue or the durable subscription meanwhile. Only a subscription to a topic that isn't durable, on a
+     connection of its own, stays open.
+   - Stop() and Dispose() wait for the handlers that are working. Don't call them while you hold a lock that a handler
+     needs.
+   - A handler's own Start(), Stop() and Dispose() return at once. What has to wait happens on another thread: the
+     connection and the consumers are started after Start() has returned, and an error in that is logged and starts the
+     recovery of the connection, instead of being thrown.
+   - A message that has reached a consumer is processed, also while the container stops. It was rejected, unless
+     AcceptMessagesWhileStopping was set. That property now matters only for a subclass that overrides RunningAllowed.
+   - A subscription to a topic that isn't durable ends with Stop() if the connection is shared, and misses what is sent
+     until Start().
+   - With AutoStartup = false, there is no consumer before the first Start(): a topic message sent before it is missed,
+     a new durable subscription doesn't exist until then, and errors in creating a consumer are thrown by Start().
+   - Stop(), for a queue or a durable subscription, and Dispose() call StopSharedConnection after the sessions are
+     closed, no longer before. When a handler calls Stop() or Dispose(), the call comes later, on another thread.
+   - The recovery after an exception of the connection, with the call of your ExceptionListener, runs on a thread of
+     its own. OnException returns before it has ended, and what goes wrong in it is logged, no longer thrown, a
+     RecoveryTimeExceededException included. Calls of your ExceptionListener can overlap.
+
 Changes (3.0.x to 3.1)
 ========================
 
