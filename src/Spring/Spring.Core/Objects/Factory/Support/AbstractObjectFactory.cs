@@ -611,7 +611,9 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
         // Only cache the merged bean definition if we're already about to create an
         // instance of the object, or at least have already created an instance before.
-        if (!CacheObjectMetadata || !IsObjectEligibleForMetadataCaching(name))
+        // Never that of a definition of the parent: what is cached counts as a definition of this factory, so that
+        // GetObject would create an object of its own instead of asking the parent for its one.
+        if (!CacheObjectMetadata || !IsObjectEligibleForMetadataCaching(name) || IsDefinitionOfParent(name, od))
         {
             return MergeObjectDefinition(name, od);
         }
@@ -633,6 +635,11 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             return replaced == replacedDefinitions ? mergedObjectDefinitions.GetOrAdd(name, merged) : merged;
         }
     }
+
+    private bool IsDefinitionOfParent(string name, IObjectDefinition od) =>
+        ParentObjectFactory != null
+        && !ContainsObjectDefinition(TransformedObjectName(name))
+        && ReferenceEquals(GetObjectDefinition(name, true), od);
 
     private RootObjectDefinition MergeObjectDefinition(string name, IObjectDefinition od)
     {
