@@ -7,6 +7,7 @@ using NHibernate.Driver;
 using NUnit.Framework;
 using Spring.Data.Common;
 using Spring.Data.Core;
+using Spring.Objects.Factory;
 using Spring.Transaction;
 using Spring.Transaction.Support;
 using AdoTemplate = Spring.Data.Generic.AdoTemplate;
@@ -128,6 +129,39 @@ public class HibernateTransactionManagerDbProviderTests(Type managerType)
 
         Assert.That(ProviderOf(manager), Is.Null);
         Assert.That(_log.Warnings, Is.Empty);
+    }
+
+    [Test]
+    public void TheConstructorDoesNotWarnBeforeAProviderCanBeSet([Values] bool autodetect)
+    {
+        // Detection is switched off, or a provider is set, right after the constructor.
+        ConstructedManager(SessionFactory(null), autodetect, autodetect ? Provider() : null);
+
+        Assert.That(_log.Warnings, Has.None.Contains("AdoTemplate"));
+    }
+
+    [Test]
+    public void AConstructedManagerWithoutAProviderWarnsAtItsFirstTransaction()
+    {
+        var transactions = new TransactionTemplate(ConstructedManager(SessionFactory(null), autodetect: true));
+        Assert.That(_log.Warnings, Has.None.Contains("AdoTemplate"));
+
+        transactions.Execute(_ => null);
+        transactions.Execute(_ => null);
+
+        Assert.That(_log.Warnings, Has.One.Contains("AdoTemplate").And.Contains("DbProvider"));
+    }
+
+    [Test]
+    public void AConstructedManagerThatIsInitializedWarnsOnce()
+    {
+        // As a container does with an object that it creates with a constructor argument.
+        AbstractPlatformTransactionManager manager = ConstructedManager(SessionFactory(null), autodetect: true);
+        ((IInitializingObject) manager).AfterPropertiesSet();
+
+        new TransactionTemplate(manager).Execute(_ => null);
+
+        Assert.That(_log.Warnings, Has.One.Contains("AdoTemplate").And.Contains("DbProvider"));
     }
 
     [Test]
