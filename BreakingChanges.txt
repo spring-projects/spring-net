@@ -664,6 +664,18 @@ Changes (3.1 to 4.0)
 65. ThreadLocalTargetSource throws an ObjectDisposedException for a call after Dispose. Targets that are equal to each
     other are each counted in Objects and disposed; only the first of them was.
 
+66. A producer of a CachingConnectionFactory session keeps its settings to itself and sends with them.
+    - Send and SendAsync without a delivery mode, priority and time to live use the DeliveryMode, Priority and TimeToLive
+      that you set on the producer. They were ignored: a message sent after DeliveryMode = NonPersistent was persistent,
+      and one with a TimeToLive never expired. RequestTimeout was ignored, too.
+    - DisableMessageID, DisableMessageTimestamp, DeliveryDelay and ProducerTransformer apply only to the producer they are
+      set on. They could reach other producers and later users of the session.
+    - A setting made on CachedMessageProducer.Target is overwritten by the next send. Set it on the producer.
+    - Close and Dispose of the producer do nothing, also for a CachedMessageProducer that you construct yourself. Dispose
+      closed the producer that later callers of the session got.
+    - Dispose of a consumer after its session was closed does nothing. A consumer without a subscription name stays open
+      while its session is in the cache, and a listener it has goes on getting messages. Dispose the consumer first.
+
 Changes (3.0.x to 3.1)
 ========================
 

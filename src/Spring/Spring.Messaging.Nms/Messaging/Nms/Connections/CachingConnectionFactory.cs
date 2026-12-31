@@ -41,7 +41,8 @@ namespace Spring.Messaging.Nms.Connections;
 /// </para>
 /// <para>
 /// Note also that MessageConsumers obtained from a cached Session won't get
-/// closed until the Session will eventually be removed from the pool. This may
+/// closed until the Session will eventually be removed from the pool, unless they
+/// are disposed while the Session is in use. This may
 /// lead to semantic side effects in some cases. For a durable subscriber, the
 /// logical <code>Session.Close()</code> call will also close the subscription.
 /// Re-registering a durable consumer for the same subscription on the same
@@ -260,6 +261,10 @@ public class CachingConnectionFactory : SingleConnectionFactory
     /// adapts close calls. This is useful for allowing application code to
     /// handle a special framework Session just like an ordinary Session.
     /// </summary>
+    /// <remarks>
+    /// An override returns a subclass of <see cref="CachedSession"/> rather than a wrapper with a close logic of its own:
+    /// only a CachedSession knows when the connection was reset and <paramref name="sessionList"/> is no longer in use.
+    /// </remarks>
     /// <param name="targetSession">The original Session to wrap.</param>
     /// <param name="sessionList">The List of cached Sessions that the given Session belongs to.</param>
     /// <returns>The wrapped Session</returns>

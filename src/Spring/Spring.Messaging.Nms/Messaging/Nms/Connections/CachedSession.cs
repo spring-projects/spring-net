@@ -38,9 +38,11 @@ public class CachedSession : IDecoratorSession
     private readonly List<ISession> sessionList;
     private readonly SemaphoreSlim semaphoreSessionList = new SemaphoreSlim(1, 1);
     private readonly int sessionCacheSize;
-    private readonly Dictionary<IDestination, IMessageProducer> cachedProducers = new Dictionary<IDestination, IMessageProducer>();
+    // Over the shared producers. They are never handed out: each caller gets a copy, so with the settings that the shared
+    // producer was created with.
+    private readonly Dictionary<IDestination, CachedMessageProducer> cachedProducers = new Dictionary<IDestination, CachedMessageProducer>();
     private readonly Dictionary<ConsumerCacheKey, IMessageConsumer> cachedConsumers = new Dictionary<ConsumerCacheKey, IMessageConsumer>();
-    private IMessageProducer cachedUnspecifiedDestinationMessageProducer;
+    private CachedMessageProducer cachedUnspecifiedDestinationMessageProducer;
     private readonly bool shouldCacheProducers;
     private readonly bool shouldCacheConsumers;
     private bool transactionOpen = false;
@@ -48,6 +50,9 @@ public class CachedSession : IDecoratorSession
 
     // This object has given the session back to the cache, or closed it: closing it again does nothing.
     private bool closed;
+
+    // The uses of this object that have ended. Only a subclass, which goes back to the cache itself, has more than one.
+    private int endedUses;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CachedSession"/> class.
@@ -110,11 +115,11 @@ public class CachedSession : IDecoratorSession
             {
                 Log.LogDebug("Creating cached MessageProducer for unspecified destination");
 
-                cachedUnspecifiedDestinationMessageProducer = await target.CreateProducerAsync().Awaiter();
+                cachedUnspecifiedDestinationMessageProducer = new CachedMessageProducer(await target.CreateProducerAsync().Awaiter());
             }
 
             transactionOpen = true;
-            return new CachedMessageProducer(cachedUnspecifiedDestinationMessageProducer);
+            return cachedUnspecifiedDestinationMessageProducer.Copy();
         }
         else
         {
@@ -144,7 +149,7 @@ public class CachedSession : IDecoratorSession
             }
             else
             {
-                producer = await target.CreateProducerAsync(destination).Awaiter();
+                producer = new CachedMessageProducer(await target.CreateProducerAsync(destination).Awaiter());
 
                 Log.LogDebug("Creating cached MessageProducer for destination [{Destination}]", destination);
 
@@ -152,7 +157,7 @@ public class CachedSession : IDecoratorSession
             }
 
             transactionOpen = true;
-            return new CachedMessageProducer(producer);
+            return producer.Copy();
         }
         else
         {
@@ -213,21 +218,33 @@ public class CachedSession : IDecoratorSession
         }
 
         // Physically close durable subscribers at time of Session close call.
-        var toRemove = new List<ConsumerCacheKey>();
-        foreach (var dictionaryEntry in cachedConsumers)
+        // Over a copy: a message handler that the close waits for may dispose a consumer.
+        foreach (var entry in cachedConsumers.Where(c => c.Key.Subscription != null).ToList())
         {
-            ConsumerCacheKey key = dictionaryEntry.Key;
-            if (key.Subscription != null)
+            await entry.Value.CloseAsync().Awaiter();
+            cachedConsumers.Remove(entry.Key);
+        }
+    }
+
+    // Disposing a cached consumer closes it for real, so it leaves the cache. Not once that use of the session is over:
+    // the next user may have it, or it is being closed with the session.
+    internal void DisposeConsumer(IMessageConsumer consumer, int use)
+    {
+        // The lock of ReturnToSessionList: a consumer that is taken out here can't get to the next user.
+        lock (sessionList)
+        {
+            if (closed || use != endedUses)
             {
-                await dictionaryEntry.Value.CloseAsync().Awaiter();
-                toRemove.Add(key);
+                return;
+            }
+
+            foreach (var entry in cachedConsumers.Where(c => ReferenceEquals(c.Value, consumer)).ToList())
+            {
+                cachedConsumers.Remove(entry.Key);
             }
         }
 
-        foreach (ConsumerCacheKey key in toRemove)
-        {
-            cachedConsumers.Remove(key);
-        }
+        consumer.Dispose();
     }
 
     // A list is retired when its connection is reset.
@@ -270,6 +287,7 @@ public class CachedSession : IDecoratorSession
                 closed = true;
             }
 
+            endedUses++;
             sessionList.Add(returned); //add to end of linked list.
             return true;
         }
@@ -285,7 +303,12 @@ public class CachedSession : IDecoratorSession
         {
             foreach (var entry in cachedProducers)
             {
-                await entry.Value.CloseAsync().Awaiter();
+                await entry.Value.Target.CloseAsync().Awaiter();
+            }
+
+            if (cachedUnspecifiedDestinationMessageProducer != null)
+            {
+                await cachedUnspecifiedDestinationMessageProducer.Target.CloseAsync().Awaiter();
             }
 
             foreach (var entry in cachedConsumers)
@@ -524,7 +547,7 @@ public class CachedSession : IDecoratorSession
 
         cachedConsumers[cacheKey] = consumer;
 
-        return new CachedMessageConsumer(consumer);
+        return new CachedMessageConsumer(consumer, this, endedUses);
     }
 
     public Task<IQueueBrowser> CreateBrowserAsync(IQueue queue, string selector)
@@ -892,8 +915,8 @@ public class CachedSession : IDecoratorSession
     }
 
     /// <summary>
-    /// Disposes the target session, which then doesn't go back to the cache: its producers and consumers may have
-    /// been disposed already. Does nothing after <see cref="Close"/> or an earlier call.
+    /// Disposes the target session, which then doesn't go back to the cache. Does nothing after <see cref="Close"/> or
+    /// an earlier call.
     /// </summary>
     public void Dispose()
     {

@@ -348,7 +348,7 @@ public class CachingConnectionFactoryTests
     }
 
     [Test]
-    public void ADisposedProducerIsNotUsedAgain()
+    public void ADisposedSessionIsNotUsedAgain()
     {
         IQueue queue = A.Fake<IQueue>();
         IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, A.Fake<ISession>(), A.Fake<ISession>());
@@ -383,15 +383,407 @@ public class CachingConnectionFactoryTests
         Assert.That(((IDecoratorSession) next).TargetSession, Is.SameAs(target), "cached once rolled back");
     }
 
+    [Test]
+    public void DisposingACachedProducerKeepsTheSharedOneOpen([Values] bool unspecifiedDestination)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync()).Returns(shared);
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer producer = unspecifiedDestination ? session.CreateProducer() : session.CreateProducer(queue);
+        producer.DisableMessageID = true;
+        producer.DisableMessageTimestamp = true;
+
+        producer.Dispose();
+
+        A.CallTo(() => shared.Dispose()).MustNotHaveHappened();
+        A.CallTo(() => shared.Close()).MustNotHaveHappened();
+        Assert.That(shared.DisableMessageID, Is.False);
+        Assert.That(shared.DisableMessageTimestamp, Is.False);
+    }
+
+    [Test]
+    public void TheSettingsOfAProducerDoNotReachTheNextUser([Values] bool derived)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        IConnection connection = CachingConnection(derived, AcknowledgementMode.AutoAcknowledge, target);
+        ISession session = connection.CreateSession();
+        IMessageProducer producer = session.CreateProducer(queue); // not closed
+        producer.DisableMessageID = true;
+        producer.DisableMessageTimestamp = true;
+        producer.Send(message);
+        session.Close();
+
+        connection.CreateSession().CreateProducer(queue).Send(message);
+
+        Assert.That(shared.DisableMessageID, Is.False);
+        Assert.That(shared.DisableMessageTimestamp, Is.False);
+    }
+
+    // Apache.NMS.AMQP, when the broker has no delayed delivery: the getter works and the setter throws.
+    [Test]
+    public void ADeliveryDelayThatTheProviderRefusesIsRefusedWhereItIsSet()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        A.CallToSet(() => shared.DeliveryDelay).Throws(new NotSupportedException("no delayed delivery"));
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer producer = session.CreateProducer(queue);
+
+        Assert.That(() => { producer.DeliveryDelay = TimeSpan.FromSeconds(5); }, Throws.InstanceOf<NotSupportedException>());
+
+        Assert.That(() => producer.Send(message), Throws.Nothing);
+        A.CallTo(() => shared.Send(message)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public async Task EverySendUsesTheSettingsOfItsProducer(
+        [Values] bool withDestination, [Values] bool explicitQos, [Values] bool asynchronous)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer first = session.CreateProducer(queue);
+        IMessageProducer second = session.CreateProducer(queue);
+        first.DisableMessageID = true;
+        first.DisableMessageTimestamp = true;
+        first.RequestTimeout = TimeSpan.FromSeconds(7);
+
+        await SendWith(first);
+        Assert.That((shared.DisableMessageID, shared.DisableMessageTimestamp, shared.RequestTimeout),
+            Is.EqualTo((true, true, TimeSpan.FromSeconds(7))));
+
+        await SendWith(second);
+        Assert.That((shared.DisableMessageID, shared.DisableMessageTimestamp, shared.RequestTimeout),
+            Is.EqualTo((false, false, TimeSpan.Zero)));
+
+        async Task SendWith(IMessageProducer producer)
+        {
+            const MsgDeliveryMode mode = MsgDeliveryMode.Persistent;
+            const MsgPriority priority = MsgPriority.Normal;
+            TimeSpan timeToLive = TimeSpan.Zero;
+            switch (withDestination, explicitQos, asynchronous)
+            {
+                case (false, false, false): producer.Send(message); break;
+                case (false, true, false): producer.Send(message, mode, priority, timeToLive); break;
+                case (true, false, false): producer.Send(queue, message); break;
+                case (true, true, false): producer.Send(queue, message, mode, priority, timeToLive); break;
+                case (false, false, true): await producer.SendAsync(message); break;
+                case (false, true, true): await producer.SendAsync(message, mode, priority, timeToLive); break;
+                case (true, false, true): await producer.SendAsync(queue, message); break;
+                case (true, true, true): await producer.SendAsync(queue, message, mode, priority, timeToLive); break;
+            }
+        }
+    }
+
+    [Test]
+    public void ProducersOfOneSessionSendWithTheirOwnSettings()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        ProducerTransformerDelegate transformer = (_, _, original) => original;
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        shared.DeliveryMode = MsgDeliveryMode.Persistent;
+        shared.Priority = MsgPriority.Normal;
+        shared.ProducerTransformer = null;
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        var sent = new List<(bool, bool, MsgDeliveryMode, MsgPriority, TimeSpan, TimeSpan, ProducerTransformerDelegate)>();
+        A.CallTo(() => shared.Send(message)).Invokes(() => sent.Add((shared.DisableMessageID, shared.DisableMessageTimestamp,
+            shared.DeliveryMode, shared.Priority, shared.DeliveryDelay, shared.RequestTimeout, shared.ProducerTransformer)));
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer first = session.CreateProducer(queue);
+        IMessageProducer second = session.CreateProducer(queue);
+        first.DisableMessageID = true;
+        first.DisableMessageTimestamp = true;
+        first.DeliveryMode = MsgDeliveryMode.NonPersistent;
+        first.Priority = MsgPriority.Highest;
+        first.DeliveryDelay = TimeSpan.FromSeconds(5);
+        first.RequestTimeout = TimeSpan.FromSeconds(7);
+        first.ProducerTransformer = transformer;
+
+        first.Send(message);
+        second.Send(message);
+        first.Send(message);
+
+        var ofFirst = (true, true, MsgDeliveryMode.NonPersistent, MsgPriority.Highest, TimeSpan.FromSeconds(5),
+            TimeSpan.FromSeconds(7), transformer);
+        var ofSecond = (false, false, MsgDeliveryMode.Persistent, MsgPriority.Normal, TimeSpan.Zero, TimeSpan.Zero,
+            (ProducerTransformerDelegate) null);
+        Assert.That(sent, Is.EqualTo(new[] { ofFirst, ofSecond, ofFirst }));
+    }
+
+    // ActiveMQ takes the time to live of the producer only when it is passed with the message.
+    [Test]
+    public async Task AProducerSendsItsOwnTimeToLive([Values] bool withDestination, [Values] bool asynchronous)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer producer = session.CreateProducer(queue);
+        producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
+        producer.Priority = MsgPriority.Highest;
+        producer.TimeToLive = TimeSpan.FromMinutes(1);
+
+        if (asynchronous)
+        {
+            await (withDestination ? producer.SendAsync(queue, message) : producer.SendAsync(message));
+        }
+        else if (withDestination)
+        {
+            producer.Send(queue, message);
+        }
+        else
+        {
+            producer.Send(message);
+        }
+
+        var send = Fake.GetCalls(shared).Single(call => call.Method.Name.StartsWith("Send", StringComparison.Ordinal));
+        Assert.That(send.Method.Name, Is.EqualTo(asynchronous ? "SendAsync" : "Send"));
+        Assert.That(send.Arguments.Skip(withDestination ? 2 : 1), Is.EqualTo(new object[]
+        {
+            MsgDeliveryMode.NonPersistent, MsgPriority.Highest, TimeSpan.FromMinutes(1)
+        }));
+    }
+
+    // As for a producer of ActiveMQ, which has no delivery delay.
+    [Test]
+    public void AProducerWithoutSettingsOfItsOwnSendsAsBefore()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        A.CallTo(() => shared.DeliveryDelay).Throws<NotImplementedException>();
+        A.CallToSet(() => shared.DeliveryDelay).Throws<NotImplementedException>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer producer = session.CreateProducer(queue);
+
+        producer.Send(message);
+
+        A.CallTo(() => shared.Send(message)).MustHaveHappenedOnceExactly();
+        A.CallToSet(() => shared.DeliveryMode).MustNotHaveHappened();
+        A.CallToSet(() => shared.Priority).MustNotHaveHappened();
+        A.CallToSet(() => shared.TimeToLive).MustNotHaveHappened();
+        A.CallToSet(() => shared.RequestTimeout).MustNotHaveHappened();
+        A.CallToSet(() => shared.DisableMessageID).MustNotHaveHappened();
+        A.CallToSet(() => shared.DisableMessageTimestamp).MustNotHaveHappened();
+        A.CallToSet(() => shared.ProducerTransformer).MustNotHaveHappened();
+        Assert.That(() => producer.DeliveryDelay, Throws.InstanceOf<NotImplementedException>());
+    }
+
+    [Test]
+    public void SettingsAreUndoneWhenProducersCloseInTheOrderTheyWereMade()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer first = session.CreateProducer(queue);
+        IMessageProducer second = session.CreateProducer(queue);
+        first.DisableMessageID = true;
+        second.DisableMessageID = true;
+
+        first.Dispose();
+        second.Dispose();
+        session.Close();
+
+        Assert.That(shared.DisableMessageID, Is.False);
+    }
+
+    [Test]
+    public void ClosingASessionUndoesSettingsThatTwoProducersChangedCrosswise()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer first = session.CreateProducer(queue);
+        IMessageProducer second = session.CreateProducer(queue);
+        first.DisableMessageID = true;
+        second.DisableMessageTimestamp = true;
+        first.DisableMessageTimestamp = true;
+        second.DisableMessageID = true;
+
+        session.Close();
+
+        Assert.That(shared.DisableMessageID, Is.False);
+        Assert.That(shared.DisableMessageTimestamp, Is.False);
+    }
+
+    // Apache.NMS.AMQP throws from the settings of a producer that is closed.
+    [Test]
+    public void AProducerThatTheProviderClosedDoesNotBreakDisposeOrClose([Values] bool disposeProducer)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageProducer producer = session.CreateProducer(queue);
+        producer.DisableMessageID = true;
+        A.CallTo(shared).Throws(new IllegalStateException("closed"));
+
+        if (disposeProducer)
+        {
+            Assert.That(() => producer.Dispose(), Throws.Nothing);
+        }
+        else
+        {
+            Assert.That(() => session.Close(), Throws.Nothing);
+        }
+    }
+
+    [Test]
+    public void AProducerClosedLateLeavesTheSettingsOfTheNextUser([Values] bool dispose, [Values] bool derived)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageProducer shared = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(shared);
+        IConnection connection = CachingConnection(derived, AcknowledgementMode.AutoAcknowledge, target);
+        ISession firstSession = connection.CreateSession();
+        IMessageProducer late = firstSession.CreateProducer(queue);
+        late.DisableMessageID = true;
+        late.DisableMessageTimestamp = true;
+        firstSession.Close();
+        IMessageProducer next = connection.CreateSession().CreateProducer(queue);
+        next.DisableMessageID = true;
+        next.DisableMessageTimestamp = true;
+        next.Send(A.Fake<IMessage>());
+
+        if (dispose)
+        {
+            late.Dispose();
+        }
+        else
+        {
+            late.Close();
+        }
+
+        Assert.That(shared.DisableMessageID, Is.True);
+        Assert.That(shared.DisableMessageTimestamp, Is.True);
+        A.CallTo(() => shared.Dispose()).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void ASessionThatReallyClosesClosesItsProducers()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageProducer unspecified = A.Fake<IMessageProducer>();
+        IMessageProducer forQueue = A.Fake<IMessageProducer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateProducerAsync()).Returns(unspecified);
+        A.CallTo(() => target.CreateProducerAsync(queue)).Returns(forQueue);
+        IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, A.Fake<ISession>(), target);
+        ISession cached = connection.CreateSession();
+        ISession session = connection.CreateSession();
+        session.CreateProducer().Dispose();
+        session.CreateProducer(queue).Dispose();
+        cached.Close();
+
+        session.Close(); // the cache is full
+
+        A.CallTo(() => unspecified.CloseAsync()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => forQueue.CloseAsync()).MustHaveHappenedOnceExactly();
+        A.CallTo(() => target.CloseAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ADisposedConsumerIsClosedAndTheNextCallGetsANewOne()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).ReturnsLazily(() => A.Fake<IMessageConsumer>());
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageConsumer first = session.CreateConsumer(queue);
+        IMessageConsumer disposed = ((CachedMessageConsumer) first).Target;
+
+        first.Dispose();
+        IMessageConsumer second = ((CachedMessageConsumer) session.CreateConsumer(queue)).Target;
+
+        A.CallTo(() => disposed.Dispose()).MustHaveHappenedOnceExactly();
+        Assert.That(second, Is.Not.SameAs(disposed));
+
+        first.Dispose(); // again, when there is another one for the destination
+
+        Assert.That(((CachedMessageConsumer) session.CreateConsumer(queue)).Target, Is.SameAs(second));
+        A.CallTo(() => second.Dispose()).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void AConsumerDisposedAfterItsSessionWasClosedStaysForTheNextUser([Values] bool derived)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageConsumer shared = A.Fake<IMessageConsumer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).Returns(shared);
+        IConnection connection = CachingConnection(derived, AcknowledgementMode.AutoAcknowledge, target);
+        ISession firstSession = connection.CreateSession();
+        IMessageConsumer late = firstSession.CreateConsumer(queue);
+        firstSession.Close();
+        ISession nextSession = connection.CreateSession();
+        nextSession.CreateConsumer(queue);
+
+        late.Dispose();
+
+        A.CallTo(() => shared.Dispose()).MustNotHaveHappened();
+        nextSession.CreateConsumer(queue);
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ASubscriberCanBeDisposedWhileItsSessionClosesIt()
+    {
+        ITopic topic = A.Fake<ITopic>();
+        IMessageConsumer shared = A.Fake<IMessageConsumer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateDurableConsumerAsync(topic, "name", null, false)).Returns(shared);
+        ISession session = CachingConnection(AcknowledgementMode.AutoAcknowledge, target).CreateSession();
+        IMessageConsumer consumer = session.CreateDurableConsumer(topic, "name");
+        // A message handler that the close of the subscriber waits for.
+        A.CallTo(() => shared.CloseAsync()).Invokes(() => consumer.Dispose()).Returns(Task.CompletedTask);
+
+        Assert.That(() => session.Close(), Throws.Nothing);
+    }
+
     // A connection of a CachingConnectionFactory that caches one session, whose sessions are the given ones.
     private static IConnection CachingConnection(AcknowledgementMode mode, params ISession[] sessions)
+    {
+        return CachingConnection(false, mode, sessions);
+    }
+
+    // With derived, its cached sessions are of a subclass of CachedSession, which goes back to the cache itself.
+    private static IConnection CachingConnection(bool derived, AcknowledgementMode mode, params ISession[] sessions)
     {
         IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
         IConnection connection = A.Fake<IConnection>();
         A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
         A.CallTo(() => connection.CreateSessionAsync(mode))
             .ReturnsNextFromSequence(sessions.Select(session => Task.FromResult(session)).ToArray());
-        return new CachingConnectionFactory(connectionFactory) { SessionCacheSize = 1 }.CreateConnection();
+        CachingConnectionFactory cachingConnectionFactory = derived
+            ? new DerivedSessionConnectionFactory(connectionFactory)
+            : new CachingConnectionFactory(connectionFactory);
+        cachingConnectionFactory.SessionCacheSize = 1;
+        return cachingConnectionFactory.CreateConnection();
     }
 
     private IConnectionFactory CreateConnectionFactory()
@@ -419,5 +811,25 @@ public class CachingConnectionFactoryTests
         TestMessageProducer tmp1 = cmp1.Target as TestMessageProducer;
         Assert.That(tmp1, Is.Not.Null);
         return tmp1;
+    }
+
+    private sealed class DerivedSessionConnectionFactory : CachingConnectionFactory
+    {
+        public DerivedSessionConnectionFactory(IConnectionFactory targetConnectionFactory) : base(targetConnectionFactory)
+        {
+        }
+
+        protected override ISession GetCachedSessionWrapper(ISession targetSession, List<ISession> sessionList)
+        {
+            return new DerivedSession(targetSession, sessionList, this);
+        }
+    }
+
+    private sealed class DerivedSession : CachedSession
+    {
+        public DerivedSession(ISession targetSession, List<ISession> sessionList, CachingConnectionFactory ccf)
+            : base(targetSession, sessionList, ccf)
+        {
+        }
     }
 }
