@@ -532,6 +532,8 @@ Changes (3.1 to 4.0)
      the proxy object.
    - With ProxyTargetType set, an auto-proxy creator whose pointcut matches only explicit implementations of such an
      interface, beside other interfaces, makes no proxy.
+   - A member of an introduced interface that isn't public now runs the introduction. If the member has a body in the
+     interface, that body ran instead, without an error.
    - No configuration that worked before behaves differently.
 
 53. Behind InheritanceBasedAopConfigurer, a transaction that a method map gives a virtual method by the method of an
