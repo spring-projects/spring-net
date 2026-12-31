@@ -239,9 +239,6 @@ public class ConfigurationClassEnhancer
             this.targetMethods = targetMethods;
         }
 
-        // a method that an override couldn't call is better left as it is
-        internal override bool OverridesUncallableRefReturns => false;
-
         protected override void GenerateMethod(
             ILGenerator il, MethodInfo method, MethodInfo interfaceMethod)
         {

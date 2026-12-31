@@ -652,7 +652,7 @@ public class MethodInjectingInstantiationStrategy : SimpleInstantiationStrategy
             il.Emit(OpCodes.Castclass, typeof(MethodInfo));
             if (genericArguments.Length > 0)
             {
-                AbstractProxyMethodBuilder.EmitMakeGenericMethod(il, genericArguments);
+                MethodCalls.EmitMakeGenericMethod(il, genericArguments);
             }
 
             // push the arguments to the currently executing method as an object [] (3rd arg)...

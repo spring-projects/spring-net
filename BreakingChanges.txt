@@ -435,7 +435,7 @@ Changes (3.1 to 4.0)
      a NotSupportedException, so the error shows at the call and not at the start. With a pointcut that decides only at
      the call, every call throws.
    - On .NET Framework, a span is an ordinary struct and advice runs. A ref readonly method that is generic, or called
-     through a generic type, throws a MissingMethodException from an AOP proxy or a proxy that calls through an
+     through a generic type, throws a NotSupportedException from a proxy that calls it on the target or through an
      interface.
 
 46. Advice now runs around virtual and interface methods with an in parameter or an init setter, [Transaction] included.
@@ -446,8 +446,6 @@ Changes (3.1 to 4.0)
    - A replaced method (<replaced-method>) with an in parameter is now replaced. The original ran without an error.
    - An InheritanceBasedAopConfigurer object whose constructor calls a virtual member can now be created. It failed with
      a NullReferenceException. Calls before the constructor has finished run without advice, [Transaction] included.
-   - On .NET Framework, a generic method, or a method of a generic type, is an exception: a proxy that derives from the
-     class still runs it without advice, and a proxy of an interface throws a MissingMethodException at the call.
 
 47. Selecting by name now finds a method that implements an interface explicitly, such as int IShelf.Count(), by its
    name in the interface. Until now it was compared as "Namespace.IShelf.Count" only, so MappedName="Count" ran no

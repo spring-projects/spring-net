@@ -86,7 +86,7 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     }
 
     // the base method is called on the proxy itself, which implements the interface
-    internal override bool CanCallDirectly(MethodInfo interfaceMethod) => true;
+    internal override bool CanCallDirectly(MethodInfo method, MethodInfo interfaceMethod) => true;
 
     /// <summary>
     /// Create static field that will cache target method when defined on the proxy.
@@ -124,7 +124,15 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
                 localIL.Emit(OpCodes.Ldarg_S, i + 1);
             }
 
-            localIL.EmitCall(OpCodes.Call, method, null);
+            if (MethodCalls.CanName(method))
+            {
+                localIL.EmitCall(OpCodes.Call, method, null);
+            }
+            else
+            {
+                MethodCalls.CallThroughPointer(localIL, method, baseMethod.GetGenericArguments());
+            }
+
             localIL.Emit(OpCodes.Ret);
 
             // create static field that will cache proxy method

@@ -88,26 +88,12 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
         // A method of an interface gets an override whatever its name: two public methods of the proxy can have the same
         // name and signature, and the runtime would take one of them for both interfaces. But an override of an internal
         // method that its assembly doesn't show is refused, so such a method is implemented by its name.
-        if (interfaceMethod != null && ProxiableInterfaces.CanOverride(interfaceMethod) &&
-            (explicitImplementation || interfaceMethod.Name != method.Name || CanReferTo(interfaceMethod)))
+        if (interfaceMethod != null && ProxiableInterfaces.CanOverride(interfaceMethod))
         {
             typeBuilder.DefineMethodOverride(methodBuilder, interfaceMethod);
         }
 
         return methodBuilder;
-    }
-
-    // The Reflection.Emit of .NET Framework leaves the modifiers, such as that of 'in', out of its reference to a
-    // generic method or to a method of a generic type, so an override would name no method.
-    private static bool CanReferTo(MethodInfo interfaceMethod)
-    {
-#if NETFRAMEWORK
-        return !(interfaceMethod.IsGenericMethod || interfaceMethod.DeclaringType.IsGenericType)
-               || interfaceMethod.GetParameters().Append(interfaceMethod.ReturnParameter)
-                   .All(p => p.GetRequiredCustomModifiers().Length == 0 && p.GetOptionalCustomModifiers().Length == 0);
-#else
-        return true;
-#endif
     }
 
     /// <summary>
@@ -188,38 +174,18 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
         // without them, the proxy method doesn't override or implement it.
         MethodInfo declaration = intfMethod ?? method;
         ParameterInfo[] parameters = declaration.GetParameters();
-        bool copyModifiers = CanCopyModifiers(method, intfMethod);
         methodBuilder = typeBuilder.DefineMethod(name, attributes,
             method.CallingConvention, method.ReturnType,
-            copyModifiers ? declaration.ReturnParameter.GetRequiredCustomModifiers() : null,
-            copyModifiers ? declaration.ReturnParameter.GetOptionalCustomModifiers() : null,
+            declaration.ReturnParameter.GetRequiredCustomModifiers(),
+            declaration.ReturnParameter.GetOptionalCustomModifiers(),
             ReflectionUtils.GetParameterTypes(method.GetParameters()),
-            copyModifiers ? Array.ConvertAll(parameters, p => p.GetRequiredCustomModifiers()) : null,
-            copyModifiers ? Array.ConvertAll(parameters, p => p.GetOptionalCustomModifiers()) : null);
+            Array.ConvertAll(parameters, p => p.GetRequiredCustomModifiers()),
+            Array.ConvertAll(parameters, p => p.GetOptionalCustomModifiers()));
 
         DefineGenericParameters(methodBuilder, method);
         //DefineParameters(methodBuilder, method);
 
         return methodBuilder;
-    }
-
-    /// <summary>
-    /// Whether a method of the class that returns by reference gets an override even where every call of it fails.
-    /// </summary>
-    internal virtual bool OverridesUncallableRefReturns => true;
-
-    private bool CanCopyModifiers(MethodInfo method, MethodInfo intfMethod)
-    {
-#if NETFRAMEWORK
-        // The Reflection.Emit of .NET Framework leaves the modifiers out of a call to a generic method, or to a method
-        // of a generic type. An override of such a method would fail at every call, so there is none: the method stays
-        // as it is, without advice. An AOP proxy overrides one that returns by reference all the same: left alone, a
-        // proxy with ProxyTargetType would run it on itself instead of the object.
-        return intfMethod != null || (method.ReturnType.IsByRef && OverridesUncallableRefReturns)
-               || !(method.IsGenericMethod || method.DeclaringType.IsGenericType);
-#else
-        return true;
-#endif
     }
 
     /*
@@ -334,6 +300,15 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
     protected virtual void CallDirectTargetMethod(
         ILGenerator il, MethodInfo targetMethod)
     {
+        if (!MethodCalls.CanName(targetMethod))
+        {
+            EmitThrowException(il, typeof(NotSupportedException),
+                $"A proxy can't call '{targetMethod.DeclaringType.FullName}.{targetMethod.Name}' on .NET Framework, which " +
+                "leaves the modifier, such as that of 'in' or 'ref readonly', out of a call to a generic method or to a " +
+                "method of a generic type.");
+            return;
+        }
+
         // TODO (EE): check for null and interface type and throw NotSupportedException
         // setup target instance for CallAssertUnderstands
         PushTarget(il);
@@ -393,93 +368,15 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
         }
 
         // call method
-        if (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly)
+        if ((method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly) && MethodCalls.CanName(method))
         {
             il.EmitCall(OpCodes.Call, method, null);
         }
         else
         {
             // such as the private method behind an explicit implementation of an interface
-            CallThroughPointer(il, method);
+            MethodCalls.CallThroughPointer(il, method, _genericArguments);
         }
-    }
-
-    // A call instruction on a method that only its class may call throws MethodAccessException. A calli instruction
-    // on the pointer to the method checks no access, and like the call it doesn't look for an override.
-    private void CallThroughPointer(ILGenerator il, MethodInfo method)
-    {
-        LocalBuilder handle = il.DeclareLocal(typeof(RuntimeMethodHandle));
-        PushMethodHandle(il, method);
-        il.Emit(OpCodes.Stloc, handle);
-        il.Emit(OpCodes.Ldloca, handle);
-        il.Emit(OpCodes.Call, References.GetFunctionPointerMethod);
-        il.EmitCalli(OpCodes.Calli, CallingConventions.HasThis, method.ReturnType,
-            ReflectionUtils.GetParameterTypes(method.GetParameters()), null);
-    }
-
-    private void PushMethodHandle(ILGenerator il, MethodInfo method)
-    {
-#if NETFRAMEWORK
-        // The Reflection.Emit of .NET Framework leaves the modifiers out of the token of a generic method, or of a method
-        // of a generic type, and then the runtime finds no method: reflection finds it at the call instead.
-        if ((method.IsGenericMethod || method.DeclaringType.IsGenericType) && HasModifiers(method))
-        {
-            PushMethodHandleFoundByReflection(il, method);
-            return;
-        }
-#endif
-        il.Emit(OpCodes.Ldtoken, method.IsGenericMethodDefinition ? method.MakeGenericMethod(_genericArguments) : method);
-    }
-
-#if NETFRAMEWORK
-    private static bool HasModifiers(MethodInfo method)
-    {
-        return method.GetParameters().Append(method.ReturnParameter)
-            .Any(p => p.GetRequiredCustomModifiers().Length > 0 || p.GetOptionalCustomModifiers().Length > 0);
-    }
-
-    private void PushMethodHandleFoundByReflection(ILGenerator il, MethodInfo method)
-    {
-        il.Emit(OpCodes.Ldtoken, method.DeclaringType);
-        il.Emit(OpCodes.Call, References.GetTypeFromHandleMethod);
-        il.Emit(OpCodes.Callvirt, typeof(Type).GetProperty(nameof(Type.Module)).GetGetMethod());
-        il.Emit(OpCodes.Ldc_I4, method.MetadataToken);
-        il.Emit(OpCodes.Callvirt, typeof(Module).GetMethod(nameof(Module.ResolveMethod), [typeof(int)]));
-        MethodInfo getMethodHandle = typeof(MethodBase).GetProperty(nameof(MethodBase.MethodHandle)).GetGetMethod();
-        il.Emit(OpCodes.Callvirt, getMethodHandle);
-
-        // the method of the closed type
-        il.Emit(OpCodes.Ldtoken, method.DeclaringType);
-        il.Emit(OpCodes.Call, typeof(MethodBase).GetMethod(nameof(MethodBase.GetMethodFromHandle),
-            [typeof(RuntimeMethodHandle), typeof(RuntimeTypeHandle)]));
-
-        if (method.IsGenericMethodDefinition)
-        {
-            il.Emit(OpCodes.Castclass, typeof(MethodInfo));
-            EmitMakeGenericMethod(il, _genericArguments);
-        }
-
-        il.Emit(OpCodes.Callvirt, getMethodHandle);
-    }
-#endif
-
-    /// <summary>
-    /// Replaces the generic method definition on the stack with the method for the type arguments of the current call.
-    /// </summary>
-    internal static void EmitMakeGenericMethod(ILGenerator il, Type[] genericArguments)
-    {
-        il.Emit(OpCodes.Ldc_I4, genericArguments.Length);
-        il.Emit(OpCodes.Newarr, typeof(Type));
-        for (int i = 0; i < genericArguments.Length; i++)
-        {
-            il.Emit(OpCodes.Dup);
-            il.Emit(OpCodes.Ldc_I4, i);
-            il.Emit(OpCodes.Ldtoken, genericArguments[i]);
-            il.Emit(OpCodes.Call, References.GetTypeFromHandleMethod);
-            il.Emit(OpCodes.Stelem_Ref);
-        }
-
-        il.Emit(OpCodes.Callvirt, typeof(MethodInfo).GetMethod(nameof(MethodInfo.MakeGenericMethod)));
     }
 
     /// <summary>
@@ -561,7 +458,4 @@ internal struct References
 
     public static readonly MethodInfo UnderstandsMethod =
         typeof(AssertUtils).GetMethod("Understands", new Type[] { typeof(object), typeof(string), typeof(Type) });
-
-    public static readonly MethodInfo GetFunctionPointerMethod =
-        typeof(RuntimeMethodHandle).GetMethod(nameof(RuntimeMethodHandle.GetFunctionPointer), Type.EmptyTypes);
 }
