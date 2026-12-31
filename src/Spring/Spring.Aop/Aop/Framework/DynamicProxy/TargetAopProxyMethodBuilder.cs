@@ -32,6 +32,13 @@ public class TargetAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     /// </summary>
     protected LocalBuilder target;
 
+    // GenericParameterAttributes.AllowByRefLike, which netstandard2.0 and .NET Framework don't have
+    private const GenericParameterAttributes AllowByRefLike = (GenericParameterAttributes) 0x20;
+
+    // For a method that can return work that goes on: whether the call has handed the target over to
+    // AdvisedProxy.ReleaseTargetAfter. Null for any other method.
+    private LocalBuilder _targetHandedOver;
+
     /// <summary>
     /// Creates a new instance of the method builder.
     /// </summary>
@@ -62,6 +69,7 @@ public class TargetAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     {
         base.DeclareLocals(il, method);
         target = il.DeclareLocal(typeof(object));
+        _targetHandedOver = CanReturnWork(method.ReturnType) ? il.DeclareLocal(typeof(bool)) : null;
 
 #if DEBUG && NETFRAMEWORK
         target.SetLocalSymInfo("target");
@@ -103,14 +111,44 @@ public class TargetAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
 
         base.GenerateMethodLogic(il, method, interfaceMethod);
 
+        if (_targetHandedOver != null)
+        {
+            // the method has returned; its work may go on, and the target stays borrowed until that has ended
+            il.Emit(OpCodes.Ldc_I4_1);
+            il.Emit(OpCodes.Stloc, _targetHandedOver);
+
+            PushAdvisedProxy(il);
+            il.Emit(OpCodes.Ldloc, returnValue);
+            PushTarget(il);
+            il.EmitCall(OpCodes.Callvirt, References.ReleaseTargetAfterMethod.MakeGenericMethod(method.ReturnType), null);
+            il.Emit(OpCodes.Stloc, returnValue);
+        }
+
         il.BeginFinallyBlock();
+
+        Label released = il.DefineLabel();
+        if (_targetHandedOver != null)
+        {
+            il.Emit(OpCodes.Ldloc, _targetHandedOver);
+            il.Emit(OpCodes.Brtrue_S, released);
+        }
 
         PushAdvisedProxy(il);
         il.Emit(OpCodes.Ldfld, References.TargetSourceField);
         PushTarget(il);
         il.EmitCall(OpCodes.Callvirt, References.GetReleaseTargetMethod, null);
 
+        il.MarkLabel(released);
         il.EndExceptionBlock();
+    }
+
+    // A caller of a generic method chooses what a type parameter stands for, so ReleaseTargetAfter looks at it when the
+    // method is called. A type parameter that can stand for a ref struct can't be a type argument of that method.
+    private static bool CanReturnWork(Type returnType)
+    {
+        return returnType.IsGenericParameter
+            ? (returnType.GenericParameterAttributes & AllowByRefLike) == 0
+            : TaskLike.IsAwaitable(returnType);
     }
 
     /// <summary>

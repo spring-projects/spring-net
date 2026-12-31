@@ -23,7 +23,7 @@ An async method returns its `Task` at the first `await` that has to wait, long b
 
 - **Cancellation counts as an exception**, a `TaskCanceledException` or an `OperationCanceledException`. The name `Canceled` in a rule matches both, and so does `Exception`: a retry with that name repeats a cancelled call. Without a rule, the caller's task is cancelled as before.
 - **Another thread can run the advice**, and a second attempt of the method. What belongs to the thread of the caller isn't there: the context of the user interface, `HttpContext.Current`, or [`AopContext.CurrentProxy`](proxies.md). An `AsyncLocal<T>` keeps its value.
-- **A pooled target is given back when the method returns its `Task`.** The rest of the work and every later attempt of a retry use an object that another caller can have. [Pooled objects](pooling.md#limits) and async methods don't go together.
+- **A pooled object stays with the call until the task that the caller gets has ended**, also for the later attempts of a retry. Every proxy with a [target source](proxy-factory.md#exchange-the-object-while-the-application-runs) that isn't static releases its object at that time, with or without advice. [Pool objects](pooling.md#async-methods) says what that means for a pool.
 - **Nothing waits for an `IAsyncEnumerable<T>`.** For the advice, the method has ended when it returns the stream. An exception that comes while the caller reads it isn't seen.
 
 ## Why transactions refuse

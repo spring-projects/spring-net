@@ -52,6 +52,15 @@ internal abstract class TaskLike
     private static bool IsAsyncEnumerable(Type type) => type is { Namespace: "System.Collections.Generic", Name: "IAsyncEnumerable`1" };
 
     /// <summary>
+    /// Whether <see cref="For(Type)"/> gives an instance for this type. Unlike that method, this one also answers for the
+    /// return type of a generic method definition, such as <c>Task&lt;T&gt;</c>.
+    /// </summary>
+    internal static bool IsAwaitable(Type type)
+    {
+        return type == typeof(Task) || type is { Namespace: "System.Threading.Tasks", Name: "Task`1" or "ValueTask" or "ValueTask`1" };
+    }
+
+    /// <summary>
     /// Returns null if a method with this return type has ended when it returns.
     /// </summary>
     /// <param name="returnType">The return type that a method declares.</param>
@@ -112,6 +121,11 @@ internal abstract class TaskLike
             return e;
         }
     }
+
+    /// <summary>
+    /// Whether the work that a method has returned has ended. It doesn't use up a <see cref="ValueTask"/>.
+    /// </summary>
+    internal abstract bool IsCompleted(object returned);
 
     /// <summary>
     /// Gives the work that a method has returned as a task. A <see cref="ValueTask"/> is used up by this:
@@ -175,6 +189,8 @@ internal abstract class TaskLike
     {
         internal override Type ResultType => typeof(void);
 
+        internal override bool IsCompleted(object returned) => ((Task) returned).IsCompleted;
+
         internal override Task ToTask(object returned) => (Task) returned;
 
         internal override object ResultOf(Task succeeded) => null;
@@ -205,6 +221,8 @@ internal abstract class TaskLike
     private class OfTask<T> : TaskLike
     {
         internal override Type ResultType => typeof(T);
+
+        internal override bool IsCompleted(object returned) => ((Task) returned).IsCompleted;
 
         internal override Task ToTask(object returned) => (Task<T>) returned;
 
@@ -239,6 +257,8 @@ internal abstract class TaskLike
 
     private sealed class OfValueTask : OfTask
     {
+        internal override bool IsCompleted(object returned) => ((ValueTask) returned).IsCompleted;
+
         internal override Task ToTask(object returned) => ((ValueTask) returned).AsTask();
 
         internal override Task FromValue(object value) => value is ValueTask task ? task.AsTask() : base.FromValue(value);
@@ -248,6 +268,8 @@ internal abstract class TaskLike
 
     private sealed class OfValueTask<T> : OfTask<T>
     {
+        internal override bool IsCompleted(object returned) => ((ValueTask<T>) returned).IsCompleted;
+
         internal override Task ToTask(object returned) => ((ValueTask<T>) returned).AsTask();
 
         internal override Task FromValue(object value) => value is ValueTask<T> task ? task.AsTask() : base.FromValue(value);

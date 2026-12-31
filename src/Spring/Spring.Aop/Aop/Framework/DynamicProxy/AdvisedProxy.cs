@@ -216,6 +216,63 @@ public class AdvisedProxy : IAdvised, ISerializable
         }
     }
 
+    /// <summary>
+    /// Releases the target of a call whose method can return work that goes on: a <see cref="Task"/>,
+    /// <see cref="Task{TResult}"/>, <see cref="ValueTask"/> or <see cref="ValueTask{TResult}"/>. The proxy types that
+    /// this library generates call it when the method has returned.
+    /// </summary>
+    /// <remarks>
+    /// The target of a source that isn't static is released when the work has ended. It is released at once if the
+    /// source is static, if the work has ended already, or if <typeparamref name="TReturn"/> is none of these types.
+    /// </remarks>
+    /// <typeparam name="TReturn">The return type of the method.</typeparam>
+    /// <param name="returned">What the method has returned.</param>
+    /// <param name="target">The target that the call has got from the target source.</param>
+    /// <returns>
+    /// <paramref name="returned"/>, or, while the work goes on, a task that ends as it does, after the target has been
+    /// released.
+    /// </returns>
+    public TReturn ReleaseTargetAfter<TReturn>(TReturn returned, object target)
+    {
+        bool releaseLater = false;
+        try
+        {
+            if (!m_targetSource.IsStatic && WorkOf<TReturn>.Kind is { } taskLike)
+            {
+                object work = returned;
+                if (work != null && !taskLike.IsCompleted(work))
+                {
+                    Task<Task> released = ReleaseLater(taskLike.ToTask(work), target);
+                    releaseLater = true;
+                    return (TReturn) taskLike.ToReturnType(released);
+                }
+            }
+
+            return returned;
+        }
+        finally
+        {
+            // also when the work can't be read, as with a ValueTask that has been used up
+            if (!releaseLater)
+            {
+                m_targetSource.ReleaseTarget(target);
+            }
+        }
+    }
+
+    private async Task<Task> ReleaseLater(Task work, object target)
+    {
+        // the caller sees the end of the work only after the release, and whether it failed is for the caller
+        await TaskLike.FailureOf(work).ConfigureAwait(false);
+        m_targetSource.ReleaseTarget(target);
+        return work;
+    }
+
+    private static class WorkOf<T>
+    {
+        internal static readonly TaskLike Kind = TaskLike.For(typeof(T));
+    }
+
     bool IAdvised.ExposeProxy
     {
         get { return m_advised.ExposeProxy; }
