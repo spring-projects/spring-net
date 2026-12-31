@@ -239,6 +239,9 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// </param>
     public override void ApplyObjectPropertyValues(object instance, string name)
     {
+        // what is left to this thread waits until the target is configured
+        using ThreadCreations creations = ThreadCreations.Enter();
+
         RootObjectDefinition definition = GetMergedObjectDefinition(name, true);
         if (definition != null)
         {
@@ -264,6 +267,9 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// </param>
     public override void ApplyObjectPropertyValues(object instance, string name, IObjectDefinition definition)
     {
+        // what is left to this thread waits until the target is configured
+        using ThreadCreations creations = ThreadCreations.Enter();
+
         MarkObjectAsCreated(name);
         ApplyPropertyValues(name, new RootObjectDefinition(definition), new ObjectWrapper(instance), definition.PropertyValues);
     }
@@ -1372,10 +1378,15 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     {
         using (new DisposableObjectAdapter(target, name, GetDefinitionForDestruction(name, target), ObjectPostProcessors))
         {
-            log.LogDebug("Destroying dependant objects for object '{ObjectName}'", name);
-            DestroyDependantObjects(name);
+            if (!HasDependantsTaken(target))
+            {
+                log.LogDebug("Destroying dependant objects for object '{ObjectName}'", name);
+                DestroyDependantObjects(name);
+            }
         }
     }
+
+    private protected override IList<string> GetNamesOfDependants(string name) => GetDependingObjectNames(name);
 
     /// <summary>
     /// Destroys all of the objects registered as dependant on the
@@ -1704,6 +1715,9 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// <seealso cref="Spring.Objects.Factory.IObjectFactory.ConfigureObject(object, string)"/>
     public override object ConfigureObject(object target, string name)
     {
+        // what is left to this thread waits until the target is configured
+        using ThreadCreations creations = ThreadCreations.Enter();
+
         MarkObjectAsCreated(name);
         RootObjectDefinition definition = GetMergedObjectDefinition(name, true);
         if (definition != null)
@@ -1738,6 +1752,9 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// <seealso cref="Spring.Objects.Factory.IObjectFactory.ConfigureObject(object, string)"/>
     public override object ConfigureObject(object target, string name, IObjectDefinition definition)
     {
+        // what is left to this thread waits until the target is configured
+        using ThreadCreations creations = ThreadCreations.Enter();
+
         return ConfigureObject(name, new RootObjectDefinition(definition), new ObjectWrapper(target));
     }
 
@@ -1821,6 +1838,9 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// <seealso cref="Spring.Objects.Factory.Config.AutoWiringMode"/>
     public virtual object Autowire(Type type, AutoWiringMode autowireMode, bool dependencyCheck)
     {
+        // what is left to this thread waits until the target is configured
+        using ThreadCreations creations = ThreadCreations.Enter();
+
         RootObjectDefinition rod = new RootObjectDefinition(type, autowireMode, dependencyCheck);
         if (rod.ResolvedAutowireMode == AutoWiringMode.Constructor)
         {
@@ -1857,6 +1877,9 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// <seealso cref="Spring.Objects.Factory.Config.AutoWiringMode"/>
     public virtual void AutowireObjectProperties(object instance, AutoWiringMode autowireMode, bool dependencyCheck)
     {
+        // what is left to this thread waits until the target is configured
+        using ThreadCreations creations = ThreadCreations.Enter();
+
         if (autowireMode != AutoWiringMode.ByName && autowireMode != AutoWiringMode.ByType)
         {
             throw new ArgumentException("Just AutoWiringMode.ByName and AutoWiringMode.ByType allowed.");

@@ -74,12 +74,22 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
     private readonly object mergedDefinitionsLock = new object();
 
-    // Singletons made from a definition that was replaced while they were made: not in the cache, destroyed with the
-    // factory, each with the definition it was made from. Used in a lock on singletonCache.
+    // Singletons whose definition was replaced, or that DestroySingleton was called for, while they were made: not in
+    // the cache, destroyed with the factory, each with the definition it was made from. Used in a lock on singletonCache.
     private readonly List<(string Name, object Instance, RootObjectDefinition Definition)> replacedSingletons = new List<(string, object, RootObjectDefinition)>();
 
-    // the one of them that Dispose is destroying
-    private (object Instance, RootObjectDefinition Definition) replacedInDestruction;
+    // What the current thread destroys with the definition it was made from, not the current one of its name, and
+    // whether what depends on it is destroyed apart from it.
+    [ThreadStatic] private static (object Instance, RootObjectDefinition Definition, bool DependantsTaken) t_destroyingWith;
+
+    // the factory of which the current thread destroys a singleton that was left to it, without destructionLock
+    [ThreadStatic] private static AbstractObjectFactory t_destroyingWithoutLock;
+
+    // the factory that the current thread disposes
+    [ThreadStatic] private static AbstractObjectFactory t_disposing;
+
+    // the factory and the name for which the current thread destroys the singleton of a definition that is gone
+    [ThreadStatic] private static (AbstractObjectFactory Factory, string Name) t_replacing;
 
     /// <summary>
     /// root object definitons: object name --> Root Object Definition
@@ -931,6 +941,9 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
         if (resultInstance == null)
         {
+            // what the factory object asks for is part of getting its product
+            using ThreadCreations creations = ThreadCreations.Enter();
+
             log.LogDebug("Dereferencing Object with name '{CanonicalName}'", canonicalName);
 
             // return object instance from factory...
@@ -941,7 +954,12 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 rod = GetMergedObjectDefinition(canonicalName, true);
             }
 
-            if (factory.IsSingleton && ContainsSingleton(canonicalName))
+            // one that is left to this thread is not in the cache, and gives the thread one product all the same
+            if (creations.Find(this, canonicalName) is { } left && ReferenceEquals(left.Instance, factory) && factory.IsSingleton)
+            {
+                resultInstance = left.Product ??= GetObjectFromFactoryObject(factory, canonicalName, rod);
+            }
+            else if (factory.IsSingleton && ContainsSingleton(canonicalName))
             {
                 bool nested = Monitor.IsEntered(factoryObjectProductCache);
                 bool lockTaken = false;
@@ -1543,6 +1561,11 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <see cref="Spring.Objects.Factory.Support.AbstractObjectFactory.DestroyObject"/>
     /// if a corresponding singleton instance is found.
     /// </p>
+    /// <p>
+    /// A singleton that is being created, also by the calling thread, is neither destroyed half made nor waited for,
+    /// and it is not kept: it is destroyed with the factory. When <see cref="Dispose"/> runs while it is created, the
+    /// thread that creates it destroys it when it has made everything it is making.
+    /// </p>
     /// </remarks>
     /// <param name="name">
     /// The name of the singleton object that is to be destroyed.
@@ -1550,17 +1573,41 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <seealso cref="Spring.Objects.Factory.Support.AbstractObjectFactory.DestroyObject"/>
     protected virtual void DestroySingleton(string name)
     {
+        // for this call only: what the destroy method of the object calls is no part of the replacement
+        bool isReplacement = ReferenceEquals(t_replacing.Factory, this) && t_replacing.Name == name;
+        if (isReplacement)
+        {
+            t_replacing = default;
+        }
+
         UnderDestructionLock(() =>
         {
             SingletonSlot slot = GetSingletonSlot(name);
-            object singletonInstance;
+            object singletonInstance = null;
             lock (singletonCache)
             {
-                singletonInstance = singletonCache[name];
-                singletonCache.Remove(name);
-                registeredSingletons.Remove(name);
-                slot.Set(null);
-                factoryObjectProductCache.TryRemove(name, out _);
+                // a creation can start as soon as the old definition is gone: what it makes is not of that definition
+                if (isReplacement && slot.Replaced != 0 && slot.MadeFrom == slot.Replaced)
+                {
+                    return;
+                }
+
+                // What is being created is not destroyed under the hands of its creator, nor waited for: that thread
+                // can wait for this one. It does not keep it, or destroys it itself. Until it is made the object stays
+                // in the cache, where only the creator gets it, as a circle can need.
+                if (slot.Creator == 0)
+                {
+                    singletonInstance = singletonCache[name];
+                    RemoveFromCache(name, slot);
+                }
+                else if (ReferenceEquals(t_disposing, this))
+                {
+                    slot.DestroyWhenCreated = true;
+                }
+                else
+                {
+                    slot.NotToBeKept = true;
+                }
             }
 
             // Not under the lock of the cache, because the object can use the factory while it is destroyed.
@@ -1674,6 +1721,35 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     }
 
     /// <summary>
+    /// <see cref="DestroySingleton"/> for a name after <see cref="DefinitionReplaced"/>: leaves a singleton that is
+    /// made from the definition the name has now.
+    /// </summary>
+    private protected void DestroySingletonOfReplacedDefinition(string objectName)
+    {
+        (AbstractObjectFactory Factory, string Name) outer = t_replacing;
+        t_replacing = (this, objectName);
+        try
+        {
+            DestroySingleton(objectName);
+        }
+        finally
+        {
+            t_replacing = outer;
+        }
+    }
+
+    /// <summary>
+    /// The names of the objects that depend on the named one, see <see cref="DestroyObject"/>.
+    /// </summary>
+    private protected virtual IList<string> GetNamesOfDependants(string name) => Array.Empty<string>();
+
+    /// <summary>
+    /// Whether what depends on the object that is being destroyed is destroyed apart from it.
+    /// </summary>
+    private protected bool HasDependantsTaken(object instance) =>
+        t_destroyingWith.DependantsTaken && ReferenceEquals(t_destroyingWith.Instance, instance);
+
+    /// <summary>
     /// Clear the merged object definition cache, removing entries for objects
     /// which are not considered eligible for full metadata caching yet.
     /// </summary>
@@ -1754,7 +1830,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </summary>
     /// <remarks>
     /// Only <see cref="Dispose"/> and <see cref="DestroySingleton"/> take it. Creating and looking up objects never does,
-    /// so an object can do both while it is destroyed.
+    /// so an object can do both while it is destroyed. A creator that destroys what was left to it goes without it.
     /// </remarks>
     private readonly object destructionLock = new object();
 
@@ -2268,6 +2344,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         object monitor = new object();
         const int indent = 3;
         bool hasErrors = false;
+        ThreadCreations creations = null;
         var isDebugEnabled = log.IsEnabled(LogLevel.Debug);
 
         try
@@ -2306,6 +2383,9 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                     return EnsureObjectIsOfRequiredType(name, instance, requiredType);
                 }
             }
+
+            // from here on something can be made
+            creations = ThreadCreations.Enter();
 
             var set = prototypesInCreation.Value;
             if (set.Contains(name))
@@ -2415,20 +2495,29 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         }
         finally
         {
-            if (!hasErrors)
+            try
             {
-                lock (monitor)
+                if (!hasErrors)
                 {
-                    if (nestingCount > 0)
+                    lock (monitor)
                     {
-                        nestingCount--;
+                        if (nestingCount > 0)
+                        {
+                            nestingCount--;
+                        }
+                    }
+
+                    if (isDebugEnabled)
+                    {
+                        log.LogDebug("{Indent}GetObjectInternal: returning instance for objectname {Name}", new string(' ', nestingCount * indent), name);
                     }
                 }
-
-                if (isDebugEnabled)
-                {
-                    log.LogDebug("{Indent}GetObjectInternal: returning instance for objectname {Name}", new string(' ', nestingCount * indent), name);
-                }
+            }
+            finally
+            {
+                // in a finally of its own, so that nothing the logging throws keeps the thread in the creation for good;
+                // last, because a factory object is asked for its product before
+                creations?.Dispose();
             }
         }
     }
@@ -2516,10 +2605,21 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         SingletonSlot slot = GetSingletonSlot(objectName);
         bool lockTaken = false;
+        object sharedInstance;
+
+        // left after the slot, so that other threads that ask for the name don't wait while a singleton is destroyed
+        using ThreadCreations creations = ThreadCreations.Enter();
+
+        // one that the thread has to destroy is not made again while the thread is still making what needs it
+        if (creations.Find(this, objectName) is { } left)
+        {
+            return left.Instance;
+        }
+
         try
         {
             CreationMonitor.Enter(slot, ref lockTaken);
-            object sharedInstance = slot.Current;
+            sharedInstance = slot.Current;
             if (sharedInstance == null)
             {
                 log.LogDebug("Creating shared instance of singleton object '{ObjectName}'", objectName);
@@ -2530,6 +2630,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 // is not kept.
                 bool keep = true;
                 int replaced = slot.Replaced;
+                int madeFrom = 0;
                 if (replaced != 0 && GetObjectDefinition(objectName, true) is { } od)
                 {
                     RootObjectDefinition current = MergeObjectDefinition(objectName, od);
@@ -2538,32 +2639,74 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                     if (keep)
                     {
                         objectDefinition = current;
+                        madeFrom = replaced;
                     }
                 }
 
                 BeforeSingletonCreation(objectName);
-                CreationMonitor.BeginCreation(slot);
+                lock (singletonCache)
+                {
+                    slot.Creator = Environment.CurrentManagedThreadId;
+                    slot.MadeFrom = madeFrom;
+                }
+
                 try
                 {
-                    sharedInstance = InstantiateObject(objectName, objectDefinition, arguments, true, false);
+                    CreationMonitor.BeginCreation(slot);
+                    try
+                    {
+                        sharedInstance = InstantiateObject(objectName, objectDefinition, arguments, true, false);
+                    }
+                    finally
+                    {
+                        CreationMonitor.EndCreation(slot);
+                        AfterSingletonCreation(objectName);
+                    }
+
+                    AddSingleton(objectName, sharedInstance);
+
+                    // one lock for the end of the creation and for what Dispose and DestroySingleton ask of it
+                    ThreadCreations.LeftSingleton leftToThread = null;
+                    lock (singletonCache)
+                    {
+                        // what comes after one that the thread has to destroy can use it, so it is destroyed as well
+                        if (slot.DestroyWhenCreated || creations.HasSingletonOf(this))
+                        {
+                            keep = false;
+                            // what AddSingleton has put there, which a derived factory can have wrapped
+                            leftToThread = TakeOut(objectName, slot, singletonCache[objectName] ?? sharedInstance, objectDefinition);
+                        }
+                        else
+                        {
+                            keep = keep && !slot.NotToBeKept && slot.Replaced == replaced;
+                            if (keep)
+                            {
+                                slot.Finish();
+                            }
+                            else
+                            {
+                                SetAside(objectName, slot, objectDefinition);
+                            }
+                        }
+
+                        slot.EndCreation();
+                    }
+
+                    // with the slot still held, so that what depends on it is not made from a singleton that comes after it
+                    if (leftToThread != null)
+                    {
+                        LeaveToCurrentThread(creations, leftToThread);
+                    }
                 }
                 finally
                 {
-                    CreationMonitor.EndCreation(slot);
-                    AfterSingletonCreation(objectName);
-                }
-
-                AddSingleton(objectName, sharedInstance);
-                lock (singletonCache)
-                {
-                    keep = keep && slot.Replaced == replaced;
-                    if (keep)
+                    // still set when the creation failed
+                    if (slot.Creator != 0)
                     {
-                        slot.Finish();
-                    }
-                    else
-                    {
-                        SetAside(objectName, slot, sharedInstance, objectDefinition);
+                        lock (singletonCache)
+                        {
+                            slot.EndCreation();
+                        }
                     }
                 }
 
@@ -2573,8 +2716,6 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                     log.LogDebug("Cached shared instance of singleton object '{ObjectName}'", objectName);
                 }
             }
-
-            return sharedInstance;
         }
         finally
         {
@@ -2582,6 +2723,121 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             {
                 Monitor.Exit(slot);
             }
+        }
+
+        return sharedInstance;
+    }
+
+    /// <summary>
+    /// Takes a singleton that the current thread has to destroy out of the cache. Called in the lock on
+    /// <see cref="singletonCache"/>.
+    /// </summary>
+    private ThreadCreations.LeftSingleton TakeOut(string name, SingletonSlot slot, object instance, RootObjectDefinition definition)
+    {
+        factoryObjectProductCache.TryGetValue(name, out object product);
+        RemoveFromCache(name, slot);
+        return new ThreadCreations.LeftSingleton(this, name, instance, definition) { Product = product };
+    }
+
+    /// <summary>
+    /// Leaves a singleton to the current thread, which made it, with those that depend on it.
+    /// </summary>
+    private void LeaveToCurrentThread(ThreadCreations creations, ThreadCreations.LeftSingleton singleton)
+    {
+        var inOrderOfDestruction = new List<ThreadCreations.LeftSingleton>();
+        TakeDependants(creations, singleton.Name, inOrderOfDestruction);
+        inOrderOfDestruction.Add(singleton);
+        creations.Add(inOrderOfDestruction);
+    }
+
+    /// <summary>
+    /// Takes the singletons that depend on the named one, out of the cache or from what was left to the current thread
+    /// before, and lists them so that each comes before what it depends on.
+    /// </summary>
+    private void TakeDependants(ThreadCreations creations, string name, List<ThreadCreations.LeftSingleton> inOrderOfDestruction)
+    {
+        // Nothing is thrown from here: the caller has taken objects out of the cache that are not destroyed yet.
+        IList<string> dependants;
+        try
+        {
+            dependants = GetNamesOfDependants(name);
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Cannot tell what depends on object '{ObjectName}'", name);
+            return;
+        }
+
+        foreach (string dependant in dependants)
+        {
+            // one that the thread has already goes before what it depends on
+            ThreadCreations.LeftSingleton singleton = creations.Take(this, dependant);
+            if (singleton == null)
+            {
+                RootObjectDefinition definition;
+                try
+                {
+                    // read first, so that an object whose definition cannot be read stays in the cache
+                    definition = GetMergedObjectDefinition(dependant, true);
+                }
+                catch (Exception ex)
+                {
+                    log.LogError(ex, "Cannot read the definition of object '{ObjectName}' to destroy it", dependant);
+                    continue;
+                }
+
+                SingletonSlot slot = GetSingletonSlot(dependant);
+                lock (singletonCache)
+                {
+                    // what is being created stays: the disposal has marked it, or it was not there for the disposal
+                    if (slot.Creator == 0 && singletonCache[dependant] is { } instance)
+                    {
+                        singleton = TakeOut(dependant, slot, instance, definition);
+                    }
+                }
+            }
+
+            if (singleton != null)
+            {
+                TakeDependants(creations, dependant, inOrderOfDestruction);
+                inOrderOfDestruction.Add(singleton);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Destroys a singleton that was left to the thread that created it. What depends on it is left apart.
+    /// </summary>
+    /// <remarks>
+    /// Without <see cref="destructionLock"/>, also for what the destruction of the object destroys: the thread that has
+    /// the lock can wait for this one, directly or through a lock that the factory does not know of.
+    /// </remarks>
+    private void DestroyLeftSingleton(string name, object instance, RootObjectDefinition definition)
+    {
+        AbstractObjectFactory outer = t_destroyingWithoutLock;
+        t_destroyingWithoutLock = this;
+        try
+        {
+            DestroyWithDefinition(name, instance, definition, true);
+        }
+        finally
+        {
+            t_destroyingWithoutLock = outer;
+        }
+    }
+
+    // destroys an object that is not in the cache any more, with the definition it was made from
+    private void DestroyWithDefinition(string name, object instance, RootObjectDefinition definition, bool dependantsTaken)
+    {
+        (object Instance, RootObjectDefinition Definition, bool DependantsTaken) outer = t_destroyingWith;
+        t_destroyingWith = (instance, definition, dependantsTaken);
+        try
+        {
+            DestroyObject(name, instance);
+        }
+        finally
+        {
+            t_destroyingWith = outer;
         }
     }
 
@@ -2602,6 +2858,12 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// <summary>
     /// Destroy all cached singletons in this factory.
     /// </summary>
+    /// <remarks>
+    /// A singleton that is being created, also by the calling thread, is not waited for. The thread that creates it
+    /// destroys it, and what depends on it, when it has made everything it is making, so GetObject can return an object
+    /// that is already destroyed, and what the thread finishes in this factory after the first of those is destroyed
+    /// with it. One whose creation starts during this call can be left in the factory, until it is disposed again.
+    /// </remarks>
     public virtual void Dispose()
     {
         log.LogDebug("Destroying singletons in factory [{Factory}].", this);
@@ -2610,35 +2872,59 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         {
             prototypesInCreation.Dispose();
 
-            ArrayList names;
-            lock (singletonCache)
+            // what is being created is left to the thread that creates it, see DestroySingleton
+            AbstractObjectFactory outer = t_disposing;
+            t_disposing = this;
+            try
             {
-                names = new ArrayList(singletonCache.Keys);
+                ArrayList names;
+                List<string> notCachedYet;
+                lock (singletonCache)
+                {
+                    names = new ArrayList(singletonCache.Keys);
+                    // what is being created and has not put anything into the cache, so it is not among the names
+                    notCachedYet = singletonSlots
+                        .Where(slot => slot.Value.Creator != 0 && !singletonCache.Contains(slot.Key))
+                        .Select(slot => slot.Key)
+                        .ToList();
+                }
+
+                // first those that are not in the cache, which can use those that are
+                DestroyReplacedSingletons();
+
+                // in reverse order, so that an object is destroyed before those that were there when it was created
+                names.Reverse();
+                // those last, because what is destroyed before them can ask for them
+                names.AddRange(notCachedYet);
+                foreach (string name in names)
+                {
+                    DestroySingleton(name);
+                }
+
+                // those that were set aside since
+                DestroyReplacedSingletons();
             }
-
-            (string Name, object Instance, RootObjectDefinition Definition)[] replaced;
-            lock (singletonCache)
+            finally
             {
-                replaced = replacedSingletons.ToArray();
-                replacedSingletons.Clear();
-            }
-
-            // first those that are not in the cache, which can use those that are
-            for (int i = replaced.Length - 1; i >= 0; i--)
-            {
-                replacedInDestruction = (replaced[i].Instance, replaced[i].Definition);
-                DestroyObject(replaced[i].Name, replaced[i].Instance);
-            }
-
-            replacedInDestruction = default;
-
-            // in reverse order, so that an object is destroyed before those that were there when it was created
-            names.Reverse();
-            foreach (string name in names)
-            {
-                DestroySingleton(name);
+                t_disposing = outer;
             }
         });
+    }
+
+    // destroys the singletons that were set aside, see replacedSingletons
+    private void DestroyReplacedSingletons()
+    {
+        (string Name, object Instance, RootObjectDefinition Definition)[] replaced;
+        lock (singletonCache)
+        {
+            replaced = replacedSingletons.ToArray();
+            replacedSingletons.Clear();
+        }
+
+        for (int i = replaced.Length - 1; i >= 0; i--)
+        {
+            DestroyWithDefinition(replaced[i].Name, replaced[i].Instance, replaced[i].Definition, false);
+        }
     }
 
     /// <summary>
@@ -2646,6 +2932,13 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </summary>
     private protected void UnderDestructionLock(Action destroy)
     {
+        // see DestroyLeftSingleton
+        if (ReferenceEquals(t_destroyingWithoutLock, this))
+        {
+            destroy();
+            return;
+        }
+
         // a thread that has the lock already is recorded, until it leaves the lock for good
         bool outermost = !Monitor.IsEntered(destructionLock);
         bool lockTaken = false;
@@ -3052,24 +3345,31 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </summary>
     private protected RootObjectDefinition GetDefinitionForDestruction(string name, object instance)
     {
-        (object Instance, RootObjectDefinition Definition) replaced = replacedInDestruction;
-        return replaced.Instance != null && ReferenceEquals(replaced.Instance, instance)
-            ? replaced.Definition
+        (object Instance, RootObjectDefinition Definition, bool DependantsTaken) own = t_destroyingWith;
+        return own.Instance != null && ReferenceEquals(own.Instance, instance)
+            ? own.Definition
             : GetMergedObjectDefinition(name, true);
     }
 
     // call in the lock on singletonCache
-    private void SetAside(string name, SingletonSlot slot, object instance, RootObjectDefinition definition)
+    private void SetAside(string name, SingletonSlot slot, RootObjectDefinition definition)
     {
-        // not there when it was destroyed in between
-        if (ReferenceEquals(singletonCache[name], instance))
+        // what AddSingleton has put there, which a derived factory can have wrapped
+        object cached = singletonCache[name];
+        if (cached != null)
         {
-            singletonCache.Remove(name);
-            registeredSingletons.Remove(name);
-            slot.Set(null);
-            factoryObjectProductCache.TryRemove(name, out _);
-            replacedSingletons.Add((name, instance, definition));
+            RemoveFromCache(name, slot);
+            replacedSingletons.Add((name, cached, definition));
         }
+    }
+
+    // call in the lock on singletonCache
+    private void RemoveFromCache(string name, SingletonSlot slot)
+    {
+        singletonCache.Remove(name);
+        registeredSingletons.Remove(name);
+        slot.Set(null);
+        factoryObjectProductCache.TryRemove(name, out _);
     }
 
     /// <summary>
@@ -3118,6 +3418,121 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     }
 
     /// <summary>
+    /// What one thread is getting from definitions, over all factories, and the singletons that disposals have left to
+    /// it. The thread gets in with <see cref="Enter"/>, once for each object inside another, and out by disposing what
+    /// that returns. Once it is out of all of them, the singletons are destroyed, the last one first: what is made
+    /// around one of them can need it until then.
+    /// </summary>
+    private protected sealed class ThreadCreations : IDisposable
+    {
+        [ThreadStatic] private static ThreadCreations t_current;
+
+        private int _depth;
+
+        // in the order in which they are destroyed from the end; null on a thread that has none
+        private List<LeftSingleton> _left;
+
+        public static ThreadCreations Enter()
+        {
+            ThreadCreations creations = t_current ??= new ThreadCreations();
+            creations._depth++;
+            return creations;
+        }
+
+        public void Dispose()
+        {
+            if (--_depth > 0 || _left == null)
+            {
+                return;
+            }
+
+            List<LeftSingleton> left = _left;
+            _left = null;
+            for (int i = left.Count - 1; i >= 0; i--)
+            {
+                LeftSingleton singleton = left[i];
+                try
+                {
+                    singleton.Factory.DestroyLeftSingleton(singleton.Name, singleton.Instance, singleton.Definition);
+                }
+                catch (Exception ex)
+                {
+                    // this runs in a finally: the others are still destroyed, and what a creation threw reaches its caller
+                    singleton.Factory.log.LogError(ex, "Destruction of object '{ObjectName}' failed", singleton.Name);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether a singleton of the factory has been left to the thread.
+        /// </summary>
+        public bool HasSingletonOf(AbstractObjectFactory factory) => _left != null && IndexOf(factory, null) >= 0;
+
+        public LeftSingleton Find(AbstractObjectFactory factory, string name)
+        {
+            int index = _left == null ? -1 : IndexOf(factory, name);
+            return index < 0 ? null : _left[index];
+        }
+
+        public LeftSingleton Take(AbstractObjectFactory factory, string name)
+        {
+            LeftSingleton singleton = Find(factory, name);
+            if (singleton != null)
+            {
+                _left.Remove(singleton);
+            }
+
+            return singleton;
+        }
+
+        public void Add(List<LeftSingleton> inOrderOfDestruction)
+        {
+            inOrderOfDestruction.Reverse();
+            (_left ??= new List<LeftSingleton>()).AddRange(inOrderOfDestruction);
+        }
+
+        // a null name stands for any
+        private int IndexOf(AbstractObjectFactory factory, string name)
+        {
+            StringComparison comparison = factory.IsCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            for (int i = 0; i < _left.Count; i++)
+            {
+                if (ReferenceEquals(_left[i].Factory, factory) && (name == null || string.Equals(_left[i].Name, name, comparison)))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// A singleton that a thread has to destroy, with the definition it was made from.
+        /// </summary>
+        public sealed class LeftSingleton
+        {
+            public LeftSingleton(AbstractObjectFactory factory, string name, object instance, RootObjectDefinition definition)
+            {
+                Factory = factory;
+                Name = name;
+                Instance = instance;
+                Definition = definition;
+            }
+
+            public AbstractObjectFactory Factory { get; }
+
+            public string Name { get; }
+
+            public object Instance { get; }
+
+            public RootObjectDefinition Definition { get; }
+
+            // what a singleton factory object has made, which the cache does not keep for it any more
+            public object Product { get; set; }
+        }
+    }
+
+    /// <summary>
     /// The place of one singleton. A thread keeps the lock on it while it creates the object.
     /// </summary>
     /// <remarks>
@@ -3130,6 +3545,40 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         private volatile object _finished;
 
         private volatile int _replaced;
+
+        /// <summary>
+        /// The id of the thread that is creating the object, or 0. Changed in the lock on <see cref="singletonCache"/>,
+        /// by the thread that has the lock of this slot.
+        /// </summary>
+        public int Creator { get; set; }
+
+        /// <summary>
+        /// Whether the creator has to destroy the object when it is made. Used in the lock on
+        /// <see cref="singletonCache"/>.
+        /// </summary>
+        public bool DestroyWhenCreated { get; set; }
+
+        /// <summary>
+        /// Whether the object that is being created must not stay in the cache. Used in the lock on
+        /// <see cref="singletonCache"/>.
+        /// </summary>
+        public bool NotToBeKept { get; set; }
+
+        /// <summary>
+        /// <see cref="Replaced"/> at the start of the last creation that used the definition the name had then, or 0.
+        /// Used in the lock on <see cref="singletonCache"/>.
+        /// </summary>
+        public int MadeFrom { get; set; }
+
+        /// <summary>
+        /// Forgets the creator, and what was asked of it. Called in the lock on <see cref="singletonCache"/>.
+        /// </summary>
+        public void EndCreation()
+        {
+            Creator = 0;
+            DestroyWhenCreated = false;
+            NotToBeKept = false;
+        }
 
         /// <summary>
         /// How often the definition of the name has been replaced. Changed in the lock on <see cref="singletonCache"/>.

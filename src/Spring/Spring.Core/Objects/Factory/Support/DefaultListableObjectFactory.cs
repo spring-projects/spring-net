@@ -466,7 +466,7 @@ public class DefaultListableObjectFactory :
         // Remove corresponding bean from singleton cache, if any. Shouldn't usually
         // be necessary, rather just meant for overriding a context's default beans
         // (e.g. the default StaticMessageSource in a StaticApplicationContext).
-        DestroySingleton(objectName);
+        DestroySingletonOfReplacedDefinition(objectName);
 
         // Notify all post-processors that the specified bean definition has been reset.
         for (var i = 0; i < ObjectPostProcessors.Count; i++)
