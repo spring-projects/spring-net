@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using Fallout.Common;
@@ -15,7 +16,7 @@ public partial class Build
     AbsolutePath PackageAuditDirectory => ArtifactsDirectory / "audit";
 
     Target AuditPackages => _ => _
-        .Description("Fails when a packed package brings an application a package with a known vulnerability")
+        .Description("Fails on a known vulnerability in what a packed package brings an application, or in what SpringAir gets")
         .DependsOn(Pack)
         .Executes(() =>
         {
@@ -53,7 +54,7 @@ public partial class Build
             }
 
             var solution = PackageAuditDirectory / "audit.slnx";
-            solution.WriteAllLines(["<Solution>", .. projects.Select(x => $"""  <Project Path="{x}/{x}.csproj" />"""), "</Solution>"]);
+            WriteSolution(solution, projects.Select(x => $"{x}/{x}.csproj"));
 
             try
             {
@@ -69,7 +70,31 @@ public partial class Build
             }
 
             Log.Information("No known vulnerability in {Count} projects: {Projects}", projects.Count, projects);
+
+            AuditSpringAir();
         });
+
+    // CompileExamples leaves SpringAir out, so nothing else restores its projects. examples/Directory.Build.props makes
+    // an advisory fail their restore.
+    void AuditSpringAir()
+    {
+        var projects = (ExamplesDirectory / "Spring" / "SpringAir").GlobFiles("**/*.csproj");
+        Assert.NotEmpty(projects, "SpringAir has no project");
+
+        // Not in PackageAuditDirectory: NuGet would use the NuGet.config there, which is only for the packed packages.
+        var solution = ArtifactsDirectory / "springair.slnx";
+        WriteSolution(solution, projects.Select(x => Path.GetRelativePath(ArtifactsDirectory, x)));
+        DotNetRestore(s => s
+            .SetProjectFile(solution)
+            .SetVerbosity(DotNetVerbosity.quiet));
+
+        Log.Information("No known vulnerability in {Count} projects of SpringAir: {Projects}", projects.Count, projects.Select(x => x.NameWithoutExtension));
+    }
+
+    static void WriteSolution(AbsolutePath solution, IEnumerable<string> projectPaths)
+    {
+        solution.WriteAllLines(["<Solution>", .. projectPaths.Select(x => $"""  <Project Path="{x}" />"""), "</Solution>"]);
+    }
 
     void WriteAuditConfiguration()
     {
