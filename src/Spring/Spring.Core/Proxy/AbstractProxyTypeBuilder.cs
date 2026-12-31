@@ -625,10 +625,13 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
                 continue;
             }
 
+            // InheritType overrides these. A method that isn't public implements its interface method explicitly, as F#
+            // and Visual Basic can do with a virtual one: the proxy implements that interface method anew.
             if (!proxyVirtualMethods &&
                 !mapping.TargetMethods[i].DeclaringType.IsInterface &&
                 mapping.TargetMethods[i].IsVirtual &&
-                !mapping.TargetMethods[i].IsFinal)
+                !mapping.TargetMethods[i].IsFinal &&
+                mapping.TargetMethods[i].IsPublic)
                 continue;
 
             MethodBuilder methodBuilder = proxyMethodBuilder.BuildProxyMethod(

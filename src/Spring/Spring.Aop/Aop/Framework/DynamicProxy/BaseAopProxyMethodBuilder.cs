@@ -96,8 +96,10 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
     protected override void GenerateOnProxyTargetMethodCacheField(
         ILGenerator il, MethodInfo method)
     {
-        // the base method is for interceptors, which a method that returns by reference doesn't call
-        if (method.IsVirtual && !method.IsFinal && !method.ReturnType.IsByRef)
+        // The base method is for interceptors, which a method that returns by reference doesn't call. A private or an
+        // internal method isn't overridden, so it is the one to call itself.
+        if (method.IsVirtual && !method.IsFinal && (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly)
+            && !method.ReturnType.IsByRef)
         {
             string methodId = GenerateMethodCacheFieldId(method);
 

@@ -199,11 +199,11 @@ public class NameMatchTransactionAttributeSource : ITransactionAttributeSource, 
     public ITransactionAttribute ReturnTransactionAttribute(MethodInfo method, Type targetType)
     {
         string methodName = method.Name;
-        string nameInInterface = ExplicitImplementation.NameInInterface(method);
+        string[] namesInInterfaces = ExplicitImplementation.NamesInInterfaces(method).ToArray();
         ITransactionAttribute attribute = (ITransactionAttribute) nameMap[methodName];
-        if (attribute == null && nameInInterface != null)
+        foreach (string name in namesInInterfaces)
         {
-            attribute = (ITransactionAttribute) nameMap[nameInInterface];
+            attribute ??= (ITransactionAttribute) nameMap[name];
         }
 
         if (attribute != null)
@@ -215,7 +215,7 @@ public class NameMatchTransactionAttributeSource : ITransactionAttributeSource, 
             string bestNameMatch = null;
             foreach (string mappedName in nameMap.Keys)
             {
-                if ((IsMatch(methodName, mappedName) || (nameInInterface != null && IsMatch(nameInInterface, mappedName)))
+                if ((IsMatch(methodName, mappedName) || namesInInterfaces.Any(name => IsMatch(name, mappedName)))
                     && (bestNameMatch == null || bestNameMatch.Length <= mappedName.Length))
                 {
                     attribute = (ITransactionAttribute) nameMap[mappedName];

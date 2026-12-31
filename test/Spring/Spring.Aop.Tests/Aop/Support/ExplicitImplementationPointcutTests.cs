@@ -1,17 +1,23 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using AopAlliance.Intercept;
 using NUnit.Framework;
 using Spring.Aop.Framework;
 using Spring.Aop.Framework.AutoProxy;
+using Spring.Aop.Framework.DynamicProxy;
 using Spring.Context.Support;
+using Spring.Expressions;
 using Spring.Objects.Factory.Support;
 using Spring.Proxy;
+using Spring.Util;
 
 namespace Spring.Aop.Support;
 
 /// <summary>
-/// Pointcuts and the methods that implement an interface explicitly, whose names have the interface in front.
+/// Pointcuts and the methods that implement an interface explicitly. C# puts the name of the interface in front of
+/// their names. The classes of F# and Visual Basic are emitted here, as those compilers write them.
 /// </summary>
 [TestFixture]
 public class ExplicitImplementationPointcutTests
@@ -230,6 +236,233 @@ public class ExplicitImplementationPointcutTests
         Assert.That(AopUtils.CanApply(pointcut, proxy.GetType(), null), Is.False);
     }
 
+    [Test]
+    public void NamePointcutMatchesOtherLanguages(
+        [Values("Count", "Cou*")] string mappedName, [Values] Language language, [Values] bool proxyTargetType)
+    {
+        var advice = new Recorder();
+        var shelf = (IShelf) Proxy(Instance(language, typeof(IShelf)),
+            new NameMatchMethodPointcutAdvisor(advice) { MappedName = mappedName }, proxyTargetType);
+
+        Assert.That(shelf.Count(), Is.EqualTo(7));
+        shelf.Add();
+
+        Assert.That(advice.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void NamePointcutMatchesAMethodOfAGenericClass([Values] bool proxyTargetType)
+    {
+        var advice = new Recorder();
+        var store = (IStore<int>) Proxy(new Box<int>(), new NameMatchMethodPointcutAdvisor(advice) { MappedName = "Count" }, proxyTargetType);
+
+        store.Count();
+
+        Assert.That(advice.Calls, Is.EqualTo(1));
+    }
+
+    // Visual Basic lets one method implement several
+    [Test]
+    public void AMethodMatchesByEachOfItsNames(
+        [Values("Add", "Clear")] string name, [Values] bool regularExpression, [Values] bool proxyTargetType)
+    {
+        var advice = new Recorder();
+        IAdvisor advisor = regularExpression
+            ? new RegularExpressionMethodPointcutAdvisor(advice) { Pattern = $@"\.Shelf\.{name}$" }
+            : new NameMatchMethodPointcutAdvisor(advice) { MappedName = name };
+        object proxy = Proxy(Activator.CreateInstance(CompileOneMethod(typeof(IAdds), typeof(IClears))), advisor, proxyTargetType);
+
+        ((IAdds) proxy).Add();
+        ((IClears) proxy).Clear();
+
+        Assert.That(advice.Calls, Is.EqualTo(2));
+    }
+
+    // Visual Basic can give a public method another name than that of the method of the interface that it implements
+    [Test]
+    public void AProxyKeepsAPublicMethodOfAnotherNameApart(
+        [Values(typeof(IShelf), typeof(IStock))] Type renamed, [Values] bool proxyTargetType)
+    {
+        var advice = new Recorder();
+        object proxy = Proxy(Activator.CreateInstance(CompilePublic(renamed)), new DefaultPointcutAdvisor(advice), proxyTargetType);
+
+        Assert.That(((IShelf) proxy).Count(), Is.EqualTo(renamed == typeof(IShelf) ? 2 : 1));
+        Assert.That(((IStock) proxy).Count(), Is.EqualTo(renamed == typeof(IStock) ? 2 : 1));
+
+        Assert.That(advice.Calls, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void AProxyKeepsMethodsOfTheSameNameApart([Values] Language language, [Values] bool proxyTargetType)
+    {
+        var advice = new Recorder();
+        object proxy = Proxy(Instance(language, typeof(IShelf), typeof(IStock)),
+            new NameMatchMethodPointcutAdvisor(advice) { MappedName = "Count" }, proxyTargetType);
+
+        Assert.That(((IShelf) proxy).Count(), Is.EqualTo(7));
+        Assert.That(((IStock) proxy).Count(), Is.EqualTo(8));
+
+        Assert.That(advice.Calls, Is.EqualTo(2));
+        // two public methods of one name and signature could be taken for one another
+        Assert.That(proxy.GetType().GetMethods().Where(m => m.Name == "Count"), Is.Empty);
+    }
+
+    [Test]
+    public void RegularExpressionMatchesOtherLanguages([Values] Language language)
+    {
+        Type type = Compile(language, typeof(IShelf));
+        var pointcut = new SdkRegularExpressionMethodPointcut($@"^{Regex.Escape(type.ToString())}\.Count$");
+
+        Assert.That(pointcut.Matches(Explicit(type, typeof(IShelf), "Count"), type), Is.True);
+    }
+
+    [Test]
+    public void AttributePointcutsMatchOtherLanguages(
+        [Values] AttributePointcut kind, [Values] Language language, [Values] bool proxyTargetType)
+    {
+        var advice = new Recorder();
+        object proxy = Proxy(Instance(language, typeof(IMarked)), Advisor(kind, advice), proxyTargetType);
+
+        Save(proxy);
+
+        Assert.That(advice.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AutoProxyIsMadeForAnExplicitMethodOfAnotherLanguage([Values] Language language)
+    {
+        var advice = new Recorder();
+        object shelf = AutoProxied(Compile(language, typeof(IShelf)),
+            new NameMatchMethodPointcutAdvisor(advice) { MappedName = "Count" });
+
+        Assert.That(AopUtils.IsAopProxy(shelf), Is.True);
+        ((IShelf) shelf).Count();
+        Assert.That(advice.Calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AnInheritanceProxyRunsAdviceOnAnExplicitMethodOfAnotherLanguage([Values] Language language)
+    {
+        var advice = new Recorder();
+        var advised = new AdvisedSupport(Instance(language, typeof(IShelf)));
+        advised.AddAdvisor(new NameMatchMethodPointcutAdvisor(advice) { MappedName = "Count" });
+        Type proxyType = new InheritanceAopProxyTypeBuilder(advised).BuildProxyType();
+        ExpressionEvaluator.GetValue(advised, "Activate()");
+        var shelf = (IShelf) ((IAopProxy) proxyType.GetConstructor([typeof(IAdvised)])!.Invoke([advised])).GetProxy();
+
+        shelf.Count();
+        shelf.Add();
+
+        Assert.That(advice.Calls, Is.EqualTo(1));
+    }
+
+    private static object Instance(Language language, params Type[] interfaces)
+    {
+        Type type = Compile(language, interfaces);
+        object target = Activator.CreateInstance(type);
+        type.GetField("Value")!.SetValue(target, 7);
+        return target;
+    }
+
+    private static TypeBuilder DefineShelf(params Type[] interfaces)
+    {
+        // a module like that of the proxies, which .NET Framework can't have refer to a transient one in a Debug build
+        return DynamicCodeManager.GetModuleBuilder("Spring.Aop.Tests.OtherLanguages")
+            .DefineType($"Shop{Guid.NewGuid():N}.Shelf", TypeAttributes.Public, typeof(object), interfaces);
+    }
+
+    // a class whose one private method implements the methods of all the interfaces
+    private static Type CompileOneMethod(params Type[] interfaces)
+    {
+        TypeBuilder type = DefineShelf(interfaces);
+        MethodBuilder body = type.DefineMethod("Tally", MethodAttributes.Private | MethodAttributes.HideBySig |
+                                                        MethodAttributes.NewSlot | MethodAttributes.Virtual |
+                                                        MethodAttributes.Final, typeof(void), Type.EmptyTypes);
+        body.GetILGenerator().Emit(OpCodes.Ret);
+        foreach (Type intf in interfaces)
+        {
+            type.DefineMethodOverride(body, intf.GetMethods().Single());
+        }
+
+        type.DefineDefaultConstructor(MethodAttributes.Public);
+        return type.CreateTypeInfo();
+    }
+
+    // A class whose public method "Count" returns 1 and implements one of IShelf.Count and IStock.Count by its name,
+    // and whose public method "Tally" returns 2 and implements that of the renamed interface.
+    private static Type CompilePublic(Type renamed)
+    {
+        TypeBuilder type = DefineShelf(typeof(IShelf), typeof(IStock));
+        const MethodAttributes Attributes = MethodAttributes.Public | MethodAttributes.HideBySig |
+                                            MethodAttributes.NewSlot | MethodAttributes.Virtual | MethodAttributes.Final;
+        Define("Count", 1);
+        type.DefineMethodOverride(Define("Tally", 2), renamed.GetMethod("Count")!);
+        type.DefineMethod("Add", Attributes, typeof(void), Type.EmptyTypes).GetILGenerator().Emit(OpCodes.Ret);
+
+        type.DefineDefaultConstructor(MethodAttributes.Public);
+        return type.CreateTypeInfo();
+
+        MethodBuilder Define(string name, int result)
+        {
+            MethodBuilder method = type.DefineMethod(name, Attributes, typeof(int), Type.EmptyTypes);
+            ILGenerator il = method.GetILGenerator();
+            il.Emit(OpCodes.Ldc_I4, result);
+            il.Emit(OpCodes.Ret);
+            return method;
+        }
+    }
+
+    // A class "Shelf" that implements the interfaces explicitly. A method that returns an int returns the field Value,
+    // plus the position of its interface. F# names a method as C# does, or with '-' before F# 5, and doesn't always
+    // make it final; Visual Basic takes any name, and its method can be Friend or Protected.
+    private static Type Compile(Language language, params Type[] interfaces)
+    {
+        TypeBuilder type = DefineShelf(interfaces);
+        FieldBuilder value = type.DefineField("Value", typeof(int), FieldAttributes.Public);
+        MethodAttributes attributes = language switch
+        {
+            Language.VisualBasicFriend => MethodAttributes.Assembly,
+            Language.VisualBasicProtected => MethodAttributes.Family,
+            _ => MethodAttributes.Private
+        };
+        attributes |= MethodAttributes.HideBySig | MethodAttributes.NewSlot | MethodAttributes.Virtual;
+        if (language == Language.VisualBasic)
+        {
+            attributes |= MethodAttributes.Final;
+        }
+
+        int number = 0;
+        for (int position = 0; position < interfaces.Length; position++)
+        {
+            foreach (MethodInfo method in interfaces[position].GetMethods())
+            {
+                string qualified = $"{interfaces[position].FullName!.Replace('+', '.')}.{method.Name}";
+                string name = language switch
+                {
+                    Language.FSharp => qualified,
+                    Language.FSharpBefore5 => qualified.Replace('.', '-'),
+                    _ => $"Tally{number++}"
+                };
+                MethodBuilder body = type.DefineMethod(name, attributes, method.ReturnType,
+                    Array.ConvertAll(method.GetParameters(), p => p.ParameterType));
+                ILGenerator il = body.GetILGenerator();
+                if (method.ReturnType == typeof(int))
+                {
+                    il.Emit(OpCodes.Ldarg_0);
+                    il.Emit(OpCodes.Ldfld, value);
+                    il.Emit(OpCodes.Ldc_I4, position);
+                    il.Emit(OpCodes.Add);
+                }
+
+                il.Emit(OpCodes.Ret);
+                type.DefineMethodOverride(body, method);
+            }
+        }
+
+        type.DefineDefaultConstructor(MethodAttributes.Public);
+        return type.CreateTypeInfo();
+    }
+
     private static void Save(object proxy)
     {
         switch (proxy)
@@ -273,7 +506,7 @@ public class ExplicitImplementationPointcutTests
         return context.GetObject("target");
     }
 
-    private static System.Reflection.MethodInfo Explicit(Type type, Type intf, string name)
+    private static MethodInfo Explicit(Type type, Type intf, string name)
     {
         var map = type.GetInterfaceMap(intf);
         return map.TargetMethods[Array.FindIndex(map.InterfaceMethods, m => m.Name == name)];
@@ -283,6 +516,20 @@ public class ExplicitImplementationPointcutTests
     {
         AttributeMatchMethod,
         AttributeMatching
+    }
+
+    public enum Language
+    {
+        FSharp,
+        FSharpBefore5,
+        VisualBasic,
+        VisualBasicFriend,
+        VisualBasicProtected
+    }
+
+    public interface IStock
+    {
+        int Count();
     }
 
     public sealed class Recorder : IMethodInterceptor
@@ -347,6 +594,21 @@ public class ExplicitImplementationPointcutTests
     public class Store : IStore<int>
     {
         int IStore<int>.Count() => 1;
+    }
+
+    public class Box<T> : IStore<T>
+    {
+        T IStore<T>.Count() => default;
+    }
+
+    public interface IAdds
+    {
+        void Add();
+    }
+
+    public interface IClears
+    {
+        void Clear();
     }
 
     private interface IHidden

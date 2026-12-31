@@ -65,8 +65,7 @@ public class NameMatchMethodPointcut : StaticMethodMatcherPointcut
     /// </summary>
     /// <remarks>
     /// <p>
-    /// A method that implements an interface explicitly has the name of the interface in front of its name. It also
-    /// matches by the name that it has in the interface.
+    /// A method that implements an interface explicitly also matches by the name that it has in the interface.
     /// </p>
     /// </remarks>
     /// <param name="method">
@@ -81,13 +80,8 @@ public class NameMatchMethodPointcut : StaticMethodMatcherPointcut
     /// </returns>
     public override bool Matches(MethodInfo method, Type targetType)
     {
-        if (MatchesMappedName(method.Name))
-        {
-            return true;
-        }
-
-        string nameInInterface = ExplicitImplementation.NameInInterface(method);
-        return nameInInterface != null && MatchesMappedName(nameInInterface);
+        return MatchesMappedName(method.Name) ||
+               ExplicitImplementation.NamesInInterfaces(method).Any(MatchesMappedName);
     }
 
     private bool MatchesMappedName(string methodName)

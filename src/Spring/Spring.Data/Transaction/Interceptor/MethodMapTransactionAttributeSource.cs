@@ -164,7 +164,8 @@ public class MethodMapTransactionAttributeSource : ITransactionAttributeSource
         // An explicit implementation isn't public, and has the name of its interface in front.
         MethodInfo[] explicitMethods = ExplicitImplementation.Of(type)
             .Select(implementation => implementation.Method)
-            .Where(m => MatchesName(m.Name, mappedName) || MatchesName(ExplicitImplementation.NameInInterface(m), mappedName))
+            .Where(m => MatchesName(m.Name, mappedName)
+                        || ExplicitImplementation.NamesInInterfaces(m).Any(n => MatchesName(n, mappedName)))
             .ToArray();
 
         if (matchingMethods.Count == 0 && explicitMethods.Length == 0)
@@ -210,7 +211,8 @@ public class MethodMapTransactionAttributeSource : ITransactionAttributeSource
         _methodMap[method] = transactionAttribute;
 
         bool IsExact(string registered) => registered == type.Name + "." + method.Name
-                                           || registered == type.Name + "." + ExplicitImplementation.NameInInterface(method);
+                                           || ExplicitImplementation.NamesInInterfaces(method)
+                                               .Any(n => registered == type.Name + "." + n);
     }
 
     /// <summary>

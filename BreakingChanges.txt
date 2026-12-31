@@ -459,6 +459,17 @@ Changes (3.1 to 4.0)
    - Advice, transactions, caching, validation and checks that were skipped now run. Look at the explicit
      implementations that your patterns and attributes match, also those such as IEnumerable.GetEnumerator or
      IDisposable.Dispose.
+   - This holds for F# and Visual Basic, too, whatever name the method has in the class. In F# every implementation
+     of an interface is explicit, so check all classes that your patterns and attributes match: auto proxying now
+     makes proxies for classes that had none.
+   - A Visual Basic method that is not public and has another name than in the interface matches by its own name and by
+     that in the interface, and one that implements several by each of theirs. In transaction rules, the exact name
+     in the interface wins over a wildcard that matches its own name.
+   - With ProxyTargetType, a call through the interface of an F# implementation, or of an overridable Friend one of
+     Visual Basic, ran on the proxy, without advice or [Transaction]. It now runs on the object, with them.
+   - A proxy of interfaces now implements such a method or property of Visual Basic, or of F# before 5, privately, as
+     it does for C#. Code that finds it on the proxy by its name, such as an expression or data binding, has to use the
+     interface.
    - A regular expression pointcut sees an explicit implementation as "Namespace.Class.Count", too, and a match of
      either name is enough. So a pattern can match more, also one with a negative lookahead.
    - Of the transaction patterns that match such a method, the exact name in the interface wins over a wildcard of
