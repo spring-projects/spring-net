@@ -700,6 +700,26 @@ Changes (3.1 to 4.0)
       definition in the parent.
     - The same happened after child.ConfigureObject or ApplyObjectPropertyValues with such a name.
 
+69. A proxy can't override or implement a method with a function pointer in its signature, such as delegate*<int>, and
+    now says so. The same holds for the methods of a generic class or interface with a function pointer in a type
+    argument. Creating the proxy failed with an ArgumentNullException on modern .NET. On .NET Framework it failed with a
+    TypeLoadException, or a proxy that derives from the class skipped the advice without an error.
+    - A proxy that derives from the class leaves the method to the class, like one that is not virtual. If an advice
+      applies to the method, also by a pointcut that decides only at the call, creating the proxy throws an
+      AopConfigException. So does adding such advice through IAdvised later, and AddAdvisors then adds none of its
+      advisors.
+    - On .NET Framework, an application that started can therefore fail to start. Look for pointcuts that match every
+      method and for [Transaction] on a class with such a method. Narrow the pointcut, put the attribute on the other
+      methods, or move the method to a class without aspects.
+    - A proxy that implements an interface with such a method throws a NotSupportedException when it is created.
+      ProxyTargetType = true helps if the class implements the interface.
+    - A generic class with a function pointer in a type argument can't have a proxy that derives from it, nor one of
+      CompositionProxyTypeBuilder: creating it throws a NotSupportedException. Derive a class from it and proxy that one.
+    - An inheritance-based proxy, such as one of InheritanceBasedAopConfigurer, copies the constructors of the class,
+      but not one that takes a function pointer. If there is no other, creating the proxy type throws a
+      NotSupportedException, as it does for CompositionProxyTypeBuilder. On .NET Framework, the proxy had such a
+      constructor, with an IntPtr parameter.
+
 Changes (3.0.x to 3.1)
 ========================
 

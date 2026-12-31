@@ -15,6 +15,7 @@
  */
 
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Spring.Proxy;
 using Spring.Util;
 
@@ -47,6 +48,9 @@ namespace Spring.Aop.Framework.DynamicProxy;
 [Serializable]
 public class DefaultAopProxyFactory : AbstractAopProxyFactory
 {
+    // for each proxy type that derives from the class of the target, what it leaves to that class
+    private static readonly ConditionalWeakTable<Type, MethodInfo[]> s_leftToTheClass = new();
+
     /// <summary>
     /// Force transient assemblies to be resolvable by <see cref="Assembly.Load(string)"/>.
     /// </summary>
@@ -86,6 +90,9 @@ public class DefaultAopProxyFactory : AbstractAopProxyFactory
             advisedSupport.ProxyConstructor = advisedSupport.ProxyType.GetConstructor(new Type[] { typeof(IAdvised) });
         }
 
+        // for every proxy: the type can be another configuration's, and advisors can have been added
+        RequireNoAdviceOnWhatIsLeftToTheClass(advisedSupport);
+
         return (IAopProxy) advisedSupport.ProxyConstructor.Invoke(new object[] { advisedSupport });
     }
 
@@ -94,6 +101,23 @@ public class DefaultAopProxyFactory : AbstractAopProxyFactory
         return targetType is { IsClass: true }
                && ProxiableInterfaces.Of(interfaces).Count == 0
                && ProxiableInterfaces.Of(interfaces, targetType).Count > 0;
+    }
+
+    private static void RequireNoAdviceOnWhatIsLeftToTheClass(AdvisedSupport advised)
+    {
+        Type proxyType = advised.ProxyType;
+        if (typeof(BaseCompositionAopProxy).IsAssignableFrom(proxyType))
+        {
+            return;
+        }
+
+        if (!s_leftToTheClass.TryGetValue(proxyType, out MethodInfo[] methods))
+        {
+            methods = s_leftToTheClass.GetValue(proxyType, _ => AbstractAopProxyTypeBuilder.MethodsLeftToTheClass(
+                proxyType.BaseType, ProxiableInterfaces.Of(advised.Interfaces, proxyType.BaseType), false));
+        }
+
+        AbstractAopProxyTypeBuilder.RequireNoAdvice(advised, methods);
     }
 
     // What the caller asked for must not be missing from the proxy without a word.
