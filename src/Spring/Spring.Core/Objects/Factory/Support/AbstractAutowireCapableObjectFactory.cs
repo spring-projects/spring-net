@@ -1370,7 +1370,7 @@ public abstract class AbstractAutowireCapableObjectFactory : AbstractObjectFacto
     /// </param>
     protected override void DestroyObject(string name, object target)
     {
-        using (new DisposableObjectAdapter(target, name, GetMergedObjectDefinition(name, true), ObjectPostProcessors))
+        using (new DisposableObjectAdapter(target, name, GetDefinitionForDestruction(name, target), ObjectPostProcessors))
         {
             log.LogDebug("Destroying dependant objects for object '{ObjectName}'", name);
             DestroyDependantObjects(name);

@@ -68,6 +68,19 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </remarks>
     private readonly ConcurrentDictionary<string, object> factoryObjectProductCache;
 
+    // How often a definition has taken the place of another one, or of a singleton. Changed in the lock below, under
+    // which merged definitions are also added to their cache, and under which no code of an application runs.
+    private volatile int replacedDefinitions;
+
+    private readonly object mergedDefinitionsLock = new object();
+
+    // Singletons made from a definition that was replaced while they were made: not in the cache, destroyed with the
+    // factory, each with the definition it was made from. Used in a lock on singletonCache.
+    private readonly List<(string Name, object Instance, RootObjectDefinition Definition)> replacedSingletons = new List<(string, object, RootObjectDefinition)>();
+
+    // the one of them that Dispose is destroying
+    private (object Instance, RootObjectDefinition Definition) replacedInDestruction;
+
     /// <summary>
     /// root object definitons: object name --> Root Object Definition
     /// </summary>
@@ -121,7 +134,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         this.caseSensitive = caseSensitive;
 
         var comparer = (caseSensitive) ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-        aliasMap = new OrderedDictionary(comparer);
+        aliasMap = new ConcurrentDictionary<string, string>(comparer);
         mergedObjectDefinitions = new ConcurrentDictionary<string, RootObjectDefinition>(comparer);
         singletonCache = new OrderedDictionary(comparer);
         factoryObjectProductCache = new ConcurrentDictionary<string, object>(comparer);
@@ -499,14 +512,8 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         string objectName = ObjectFactoryUtils.TransformedObjectName(name);
 
-        if (aliasMap.Count > 0)
-        {
-            // handle aliasing...
-            string canonicalName = (string) aliasMap[objectName];
-            return canonicalName ?? objectName;
-        }
-
-        return objectName;
+        // handle aliasing, without hashing the name while there are no aliases
+        return aliases.Count > 0 && aliasMap.TryGetValue(objectName, out string canonicalName) ? canonicalName : objectName;
     }
 
     /// <summary>
@@ -535,7 +542,7 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     /// </returns>
     protected bool IsAlias(string name)
     {
-        return aliasMap.Contains(name);
+        return aliasMap.ContainsKey(name);
     }
 
     /// <summary>
@@ -592,49 +599,56 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             return null;
         }
 
-        // Check with full lock now in order to enforce the same merged instance.
-        RootObjectDefinition ValueFactory(string key)
-        {
-            RootObjectDefinition mod;
-            if (od.ParentName == null)
-            {
-                mod = CreateRootObjectDefinition(od);
-            }
-            else
-            {
-                IObjectDefinition pod = null;
-                if (!key.Equals(od.ParentName))
-                {
-                    pod = GetMergedObjectDefinition(TransformedObjectName(od.ParentName), true);
-                }
-                else
-                {
-                    if (ParentObjectFactory is AbstractObjectFactory factory)
-                    {
-                        pod = factory.GetMergedObjectDefinition(od.ParentName, true);
-                    }
-                }
-
-                if (pod == null)
-                {
-                    throw new NoSuchObjectDefinitionException(od.ParentName, $"Parent name '{od.ParentName}' is equal to object name '{key}' - " + "cannot be resolved without an AbstractObjectFactory parent.");
-                }
-
-                mod = CreateRootObjectDefinition(pod);
-                mod.OverrideFrom(od);
-            }
-
-            return mod;
-        }
-
         // Only cache the merged bean definition if we're already about to create an
         // instance of the object, or at least have already created an instance before.
-        if (CacheObjectMetadata && IsObjectEligibleForMetadataCaching(name))
+        if (!CacheObjectMetadata || !IsObjectEligibleForMetadataCaching(name))
         {
-            return mergedObjectDefinitions.GetOrAdd(name, ValueFactory);
+            return MergeObjectDefinition(name, od);
         }
 
-        return ValueFactory(name);
+        // Nothing that was merged from a definition that has been replaced may get into the cache, where another thread
+        // could read it. The caller read the definition, so it can have been replaced already, or it is replaced while
+        // it is merged here.
+        int replaced = replacedDefinitions;
+        bool isCurrent = replaced == 0 || GetObjectDefinition(name, true) is not { } current || ReferenceEquals(current, od);
+        RootObjectDefinition merged = MergeObjectDefinition(name, od);
+        if (!isCurrent)
+        {
+            return merged;
+        }
+
+        lock (mergedDefinitionsLock)
+        {
+            // the same instance for all who ask for it
+            return replaced == replacedDefinitions ? mergedObjectDefinitions.GetOrAdd(name, merged) : merged;
+        }
+    }
+
+    private RootObjectDefinition MergeObjectDefinition(string name, IObjectDefinition od)
+    {
+        if (od.ParentName == null)
+        {
+            return CreateRootObjectDefinition(od);
+        }
+
+        IObjectDefinition pod = null;
+        if (!name.Equals(od.ParentName))
+        {
+            pod = GetMergedObjectDefinition(TransformedObjectName(od.ParentName), true);
+        }
+        else if (ParentObjectFactory is AbstractObjectFactory factory)
+        {
+            pod = factory.GetMergedObjectDefinition(od.ParentName, true);
+        }
+
+        if (pod == null)
+        {
+            throw new NoSuchObjectDefinitionException(od.ParentName, $"Parent name '{od.ParentName}' is equal to object name '{name}' - " + "cannot be resolved without an AbstractObjectFactory parent.");
+        }
+
+        RootObjectDefinition mod = CreateRootObjectDefinition(pod);
+        mod.OverrideFrom(od);
+        return mod;
     }
 
     /// <summary>
@@ -1638,6 +1652,28 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     }
 
     /// <summary>
+    /// For a name whose definition was replaced, or whose singleton got a definition: forgets the merged definition, and
+    /// lets no thread keep what it is still making from the old one.
+    /// </summary>
+    private protected void DefinitionReplaced(string objectName)
+    {
+        // In one step for a thread that is about to add a merged definition: either it comes first, and what it adds is
+        // removed here, or it comes later and sees the count.
+        lock (mergedDefinitionsLock)
+        {
+            replacedDefinitions++;
+            ClearMergedObjectDefinition(objectName);
+        }
+
+        // counted after it, so that a creation that sees the count merges the new definition
+        SingletonSlot slot = GetSingletonSlot(objectName);
+        lock (singletonCache)
+        {
+            slot.Replaced++;
+        }
+    }
+
+    /// <summary>
     /// Clear the merged object definition cache, removing entries for objects
     /// which are not considered eligible for full metadata caching yet.
     /// </summary>
@@ -1696,7 +1732,13 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     private bool hasDestructionAwareObjectPostProcessors;
 
     private bool caseSensitive;
-    private OrderedDictionary aliasMap;
+
+    // canonical names, keyed by alias
+    private readonly ConcurrentDictionary<string, string> aliasMap;
+
+    // The aliases in the order in which they were registered. Whoever adds one or walks them holds the lock of this
+    // list, and takes no other lock under it.
+    private readonly List<string> aliases = new List<string>();
 
     /// <summary>
     /// The singletons in the order in which they were cached.
@@ -1960,11 +2002,14 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
         {
             // if found, gather aliases...
             var matches = new List<string>();
-            foreach (DictionaryEntry aliasEntry in aliasMap)
+            lock (aliases)
             {
-                if (0 == string.Compare((string) aliasEntry.Value, objectName, !IsCaseSensitive))
+                foreach (string alias in aliases)
                 {
-                    matches.Add((string) aliasEntry.Key);
+                    if (0 == string.Compare(aliasMap[alias], objectName, !IsCaseSensitive))
+                    {
+                        matches.Add(alias);
+                    }
                 }
             }
 
@@ -2479,6 +2524,23 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             {
                 log.LogDebug("Creating shared instance of singleton object '{ObjectName}'", objectName);
 
+                // The definition the caller has can be from before the name got another one. The current one is used then,
+                // unless it is no singleton of the same scope any more: a derived factory chooses the cache by the scope
+                // of the caller's definition. Such an instance, and one whose definition is replaced while it is made,
+                // is not kept.
+                bool keep = true;
+                int replaced = slot.Replaced;
+                if (replaced != 0 && GetObjectDefinition(objectName, true) is { } od)
+                {
+                    RootObjectDefinition current = MergeObjectDefinition(objectName, od);
+                    keep = current.IsSingleton && !current.IsAbstract
+                                               && string.Equals(current.Scope, objectDefinition.Scope, StringComparison.OrdinalIgnoreCase);
+                    if (keep)
+                    {
+                        objectDefinition = current;
+                    }
+                }
+
                 BeforeSingletonCreation(objectName);
                 CreationMonitor.BeginCreation(slot);
                 try
@@ -2492,9 +2554,24 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
                 }
 
                 AddSingleton(objectName, sharedInstance);
-                FinishSingleton(slot);
+                lock (singletonCache)
+                {
+                    keep = keep && slot.Replaced == replaced;
+                    if (keep)
+                    {
+                        slot.Finish();
+                    }
+                    else
+                    {
+                        SetAside(objectName, slot, sharedInstance, objectDefinition);
+                    }
+                }
 
-                log.LogDebug("Cached shared instance of singleton object '{ObjectName}'", objectName);
+                // not in the lock: the logger can be an object that this factory makes
+                if (keep)
+                {
+                    log.LogDebug("Cached shared instance of singleton object '{ObjectName}'", objectName);
+                }
             }
 
             return sharedInstance;
@@ -2538,6 +2615,22 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             {
                 names = new ArrayList(singletonCache.Keys);
             }
+
+            (string Name, object Instance, RootObjectDefinition Definition)[] replaced;
+            lock (singletonCache)
+            {
+                replaced = replacedSingletons.ToArray();
+                replacedSingletons.Clear();
+            }
+
+            // first those that are not in the cache, which can use those that are
+            for (int i = replaced.Length - 1; i >= 0; i--)
+            {
+                replacedInDestruction = (replaced[i].Instance, replaced[i].Definition);
+                DestroyObject(replaced[i].Name, replaced[i].Instance);
+            }
+
+            replacedInDestruction = default;
 
             // in reverse order, so that an object is destroyed before those that were there when it was created
             names.Reverse();
@@ -2656,11 +2749,14 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
             return true;
         }
 
-        foreach (DictionaryEntry alias in aliasMap)
+        lock (aliases)
         {
-            if (string.Compare((string) alias.Value, canonicalName, !IsCaseSensitive) == 0 && IsRequested((string) alias.Key))
+            foreach (string alias in aliases)
             {
-                return true;
+                if (string.Compare(aliasMap[alias], canonicalName, !IsCaseSensitive) == 0 && IsRequested(alias))
+                {
+                    return true;
+                }
             }
         }
 
@@ -2787,14 +2883,17 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
 
         log.LogDebug("Registering alias '{Alias}' for object with name '{ObjectName}'.", alias, name);
 
-        object registeredName = aliasMap[alias];
-        if (registeredName != null)
+        lock (aliases)
         {
-            throw new ObjectDefinitionStoreException(
-                $"Cannot register alias '{alias}' for object with name '{name}': it's already registered for object name '{registeredName}'.");
-        }
+            if (aliasMap.TryGetValue(alias, out string registeredName))
+            {
+                throw new ObjectDefinitionStoreException(
+                    $"Cannot register alias '{alias}' for object with name '{name}': it's already registered for object name '{registeredName}'.");
+            }
 
-        aliasMap[alias] = name;
+            aliasMap[alias] = name;
+            aliases.Add(alias);
+        }
     }
 
     /// <summary>
@@ -2948,6 +3047,32 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     }
 
     /// <summary>
+    /// The definition to destroy an object with: the merged definition of its name, and for a singleton that was not
+    /// kept the one it was made from.
+    /// </summary>
+    private protected RootObjectDefinition GetDefinitionForDestruction(string name, object instance)
+    {
+        (object Instance, RootObjectDefinition Definition) replaced = replacedInDestruction;
+        return replaced.Instance != null && ReferenceEquals(replaced.Instance, instance)
+            ? replaced.Definition
+            : GetMergedObjectDefinition(name, true);
+    }
+
+    // call in the lock on singletonCache
+    private void SetAside(string name, SingletonSlot slot, object instance, RootObjectDefinition definition)
+    {
+        // not there when it was destroyed in between
+        if (ReferenceEquals(singletonCache[name], instance))
+        {
+            singletonCache.Remove(name);
+            registeredSingletons.Remove(name);
+            slot.Set(null);
+            factoryObjectProductCache.TryRemove(name, out _);
+            replacedSingletons.Add((name, instance, definition));
+        }
+    }
+
+    /// <summary>
     /// Lets all threads read what the cache has for a singleton without the lock of that singleton, which the caller has.
     /// </summary>
     private void FinishSingleton(SingletonSlot slot)
@@ -3003,6 +3128,17 @@ public abstract class AbstractObjectFactory : IConfigurableObjectFactory
     {
         private volatile object _current;
         private volatile object _finished;
+
+        private volatile int _replaced;
+
+        /// <summary>
+        /// How often the definition of the name has been replaced. Changed in the lock on <see cref="singletonCache"/>.
+        /// </summary>
+        public int Replaced
+        {
+            get => _replaced;
+            set => _replaced = value;
+        }
 
         /// <summary>
         /// The object in the cache. It gets there before it is finished, so that objects can refer to each other, and
