@@ -28,22 +28,7 @@ It needs `using NUnit.Framework;` and `using Spring.Testing.NUnit;`.
 
 :::tab[MSTest]
 
-```csharp title="OrderServiceTests.cs"
-[TestClass]
-public class OrderServiceTests : AbstractDependencyInjectionSpringContextTests
-{
-    protected override string[] ConfigLocations => ["file://~/objects.xml"];
-
-    // Set before each test, with the object of this type.
-    public OrderService Orders { get; set; }
-
-    [TestMethod]
-    public void ReportsOpenOrders()
-    {
-        Assert.AreEqual("Open orders: books, coffee", Orders.Report());
-    }
-}
-```
+<<< @/test/Spring/Spring.Testing.Microsoft.Tests/Testing/Microsoft/DocumentationSampleTests.cs#testing-mstest[OrderServiceTests.cs]
 
 It needs `using Spring.Testing.Microsoft;`.
 
