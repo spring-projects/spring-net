@@ -167,6 +167,8 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
             ProxyFactory proxyFactory = new ProxyFactory(instance);
             // copy our properties inherited from ProxyConfig
             proxyFactory.CopyFrom(this);
+            // a frozen configuration takes no advice, so freezing comes last
+            proxyFactory.IsFrozen = false;
             if (advised == null)
             {
                 proxyFactory.AddAdvisor(this.persistenceExceptionTranslationAdvisor);
@@ -185,7 +187,9 @@ public class PersistenceExceptionTranslationPostProcessor : ProxyConfig, IObject
                 }
             }
 
-            return proxyFactory.GetProxy();
+            object proxy = proxyFactory.GetProxy();
+            proxyFactory.IsFrozen = IsFrozen;
+            return proxy;
         }
         else
         {
