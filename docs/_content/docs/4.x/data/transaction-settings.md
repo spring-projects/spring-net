@@ -51,4 +51,4 @@ With ADO.NET, `ReadOnly = true` does nothing: writing still works. With [NHibern
 
 ## Async methods
 
-`[Transaction]` refuses [async methods](../aspects/async.md), except with the propagations `Never` and `NotSupported`. `AsyncFlowOption`, which is for `TxScopeTransactionManager`, doesn't change that.
+`[Transaction]` waits for [async methods](../aspects/async.md#transactions) with `TxScopeTransactionManager`, for which `AsyncFlowOption` must stay `Enabled`, its default. Other managers refuse them, except with the propagations `Never` and `NotSupported`.

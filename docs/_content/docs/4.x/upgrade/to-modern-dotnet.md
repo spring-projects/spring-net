@@ -75,4 +75,4 @@ The Generic Host runs worker services, Windows services and ASP.NET Core. Regist
 - The container starts with the real configuration, in a test, on both targets.
 - No `type="…"` names an assembly that is gone, such as `System.Web` or `System.Messaging`.
 - Text that depends on the culture looks right. Modern .NET takes its culture data from ICU, and some date and number formats differ.
-- No [`async` method has `[Transaction]`](../aspects/async.md).
+- Each `async` method with `[Transaction]` [can have one](../aspects/async.md#when-the-call-is-refused).

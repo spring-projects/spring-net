@@ -16,6 +16,7 @@
 
 using Microsoft.Extensions.Logging;
 using Spring.Objects.Factory;
+using Spring.Util;
 
 namespace Spring.Transaction.Support;
 
@@ -194,14 +195,80 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
         return result;
     }
 
+    /// <summary>
+    /// Runs an async callback within a transaction that ends when the work of the callback has ended.
+    /// </summary>
+    /// <param name="transactionMethod">The delegate that specifies the transactional action.</param>
+    /// <returns>
+    /// A task that ends when the transaction has ended. It carries the exception of the callback, or of the transaction.
+    /// </returns>
+    /// <remarks>
+    /// <p>
+    /// An exception or a cancellation rolls the transaction back, as an exception of the callback does in
+    /// <see cref="Execute(TransactionDelegate)"/>.
+    /// </p>
+    /// <p>
+    /// The transaction manager must be a <see cref="Spring.Data.Core.TxScopeTransactionManager"/>. With the propagations
+    /// <see cref="TransactionPropagation.Never"/> and <see cref="TransactionPropagation.NotSupported"/>, any manager will
+    /// do, as there is no transaction to wait with.
+    /// </p>
+    /// </remarks>
+    /// <exception cref="Spring.Transaction.TransactionUsageException">
+    /// Thrown by the call, before the callback runs, if a transaction could not last until its work has ended: with another
+    /// transaction manager, with <see cref="System.Transactions.TransactionScopeAsyncFlowOption.Suppress"/>, with transaction synchronization,
+    /// or inside a transaction of another manager.
+    /// </exception>
+    public Task ExecuteAsync(Func<ITransactionStatus, Task> transactionMethod)
+    {
+        return (Task) RunAsync(transactionMethod, typeof(Task));
+    }
+
+    /// <summary>
+    /// Runs an async callback that has a result within a transaction that ends when the work of the callback has ended.
+    /// </summary>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="transactionMethod">The delegate that specifies the transactional action.</param>
+    /// <returns>
+    /// A task with the result of the callback, that ends when the transaction has ended.
+    /// </returns>
+    /// <remarks>See <see cref="ExecuteAsync(Func{ITransactionStatus, Task})"/>.</remarks>
+    /// <exception cref="Spring.Transaction.TransactionUsageException">
+    /// Under the same conditions as <see cref="ExecuteAsync(Func{ITransactionStatus, Task})"/>.
+    /// </exception>
+    public Task<T> ExecuteAsync<T>(Func<ITransactionStatus, Task<T>> transactionMethod)
+    {
+        return (Task<T>) RunAsync(transactionMethod, typeof(Task<T>));
+    }
+
+    private object RunAsync(Func<ITransactionStatus, Task> transactionMethod, Type returnType)
+    {
+        AssertUtils.ArgumentNotNull(transactionMethod, nameof(transactionMethod));
+
+        bool transactional = PropagationBehavior is not (TransactionPropagation.Never or TransactionPropagation.NotSupported);
+        if (transactional && AsyncTransaction.Obstacle(_platformTransactionManager, this, returnType) is { } obstacle)
+        {
+            throw new TransactionUsageException(
+                $"ExecuteAsync of a TransactionTemplate cannot have a transaction: {obstacle} See {TaskLike.DocumentationUrl}");
+        }
+
+        return TaskLike.For(returnType).ToReturnType(AsyncTransaction.Run(
+            () => _platformTransactionManager.GetTransaction(this),
+            status => transactionMethod(status)
+                      ?? throw new InvalidOperationException("The callback of ExecuteAsync returned null instead of a task."),
+            status => _platformTransactionManager.Commit(status),
+            rollbackOnException,
+            wait: transactional));
+    }
+
     private static void RefuseAsyncResult(object result)
     {
         if (result != null && TaskLike.Is(result.GetType()))
         {
             throw new TransactionUsageException(
                 "The callback of a TransactionTemplate cannot be async: it returned a task or an async stream, and a transaction would " +
-                "end before that work is done. A transaction that the template began or joined is rolled back. Make the callback " +
-                $"synchronous, or use a System.Transactions.TransactionScope in an async method instead. See {TaskLike.DocumentationUrl}");
+                "end before that work is done. A transaction that the template began or joined is rolled back. Call ExecuteAsync " +
+                "instead, which with a transaction needs a TxScopeTransactionManager, make the callback synchronous, or use a " +
+                $"System.Transactions.TransactionScope in an async method. See {TaskLike.DocumentationUrl}");
         }
     }
 

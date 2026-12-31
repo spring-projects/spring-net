@@ -77,6 +77,6 @@ Remove `[Ignore]` from the test `TransferAboveMaxAmountNoRollbackFor`, and run t
 
 ## Next
 
-- [Declarative transactions](../data/transactions.md) has the configuration in code, and the calls that the attribute doesn't cover. Async methods are among them.
+- [Declarative transactions](../data/transactions.md) has the configuration in code, and the calls that the attribute doesn't cover. With most transaction managers, async methods are among them.
 - [ADO.NET data access](ado-net.md) uses the same server. `docker rm -f spring-examples` removes it.
 - The [code is on GitHub](https://github.com/spring-projects/spring-net/tree/main/examples/Spring/Spring.TxQuickStart).

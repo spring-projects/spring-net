@@ -17,7 +17,7 @@ Choose by what takes part in the transaction. For one database and `AdoTemplate`
 
 ## System.Transactions
 
-`TxScopeTransactionManager` begins a `TransactionScope` of .NET. Everything that knows `System.Transactions` joins, also Dapper or EF Core with a connection of its own.
+`TxScopeTransactionManager` begins a `TransactionScope` of .NET. Everything that knows `System.Transactions` joins, also Dapper or EF Core with a connection of its own. It is the one manager that can wait for [async methods](../aspects/async.md#transactions), though not with the `Always` of this sample:
 
 ::::tabs[Configuration]
 

@@ -69,6 +69,12 @@ public class TransactionAspectSupport : IInitializingObject
         private ITransactionStatus _transactionStatus;
         private TransactionInfo _oldTransactionInfo;
 
+        // The TransactionInfo of an async call, and of what is bound inside such a call. Unlike the thread local one, it
+        // goes along with the work after an await, and the caller of an async method doesn't see it.
+        internal static readonly AsyncLocal<TransactionInfo> OfAsyncCall = new();
+
+        internal bool BoundToAsyncCall { get; private set; }
+
         /// <summary>
         /// Creates a new instance of the
         /// <see cref="Spring.Transaction.Interceptor.TransactionAspectSupport.TransactionInfo"/>
@@ -110,6 +116,13 @@ public class TransactionAspectSupport : IInitializingObject
         /// </summary>
         public void BindToThread()
         {
+            // Inside an async call the thread changes, and the info of that call would hide a thread local one.
+            if (OfAsyncCall.Value != null)
+            {
+                BindToAsyncCall();
+                return;
+            }
+
             // Expose current TransactionStatus, preserving any existing TransactionStatus
             // for restoration after this transaction is complete.
             TransactionInfo currentTransactionInfo = LogicalThreadContext.GetData(CURRENT_TRANSACTIONINFO_SLOTNAME) as TransactionInfo;
@@ -124,9 +137,22 @@ public class TransactionAspectSupport : IInitializingObject
         /// </summary>
         public void RestoreThreadLocalStatus()
         {
+            if (BoundToAsyncCall)
+            {
+                OfAsyncCall.Value = _oldTransactionInfo;
+                return;
+            }
+
             // Use stack to restore old transaction TransactionInfo.
             // Will be null if none was set.
             LogicalThreadContext.SetData(CURRENT_TRANSACTIONINFO_SLOTNAME, _oldTransactionInfo);
+        }
+
+        internal void BindToAsyncCall()
+        {
+            BoundToAsyncCall = true;
+            _oldTransactionInfo = OfAsyncCall.Value;
+            OfAsyncCall.Value = this;
         }
 
         /// <summary>
@@ -237,9 +263,12 @@ public class TransactionAspectSupport : IInitializingObject
     {
         get
         {
-            TransactionInfo currentTransactionInfo =
-                LogicalThreadContext.GetData(CURRENT_TRANSACTIONINFO_SLOTNAME) as TransactionInfo;
-            if (currentTransactionInfo == null)
+            TransactionInfo currentTransactionInfo = TransactionInfo.OfAsyncCall.Value
+                ?? LogicalThreadContext.GetData(CURRENT_TRANSACTIONINFO_SLOTNAME) as TransactionInfo;
+
+            // Work that an async method has started and not awaited keeps its info after the end of the transaction.
+            if (currentTransactionInfo == null
+                || currentTransactionInfo is { BoundToAsyncCall: true, TransactionStatus.Completed: true })
             {
                 throw new NoTransactionException("No transaction aspect-managed ITransactionStatus in scope");
             }
@@ -324,6 +353,29 @@ public class TransactionAspectSupport : IInitializingObject
     /// <returns>Transaction Info for declarative transaction management.</returns>
     protected TransactionInfo CreateTransactionIfNecessary(ITransactionAttribute sourceAttr, string joinpointIdentification)
     {
+        TransactionInfo transactionInfo = CreateTransactionInfo(sourceAttr, joinpointIdentification);
+
+        // We always bind the TransactionInfo to the thread, even if we didn't create
+        // a new transaction here. This guarantees that the TransactionInfo stack
+        // will be managed correctly even if no transaction was created by this aspect.
+        transactionInfo.BindToThread();
+        return transactionInfo;
+    }
+
+    /// <summary>
+    /// As <see cref="CreateTransactionIfNecessary(ITransactionAttribute, string)"/>, for an async method: the
+    /// TransactionInfo is current in the whole method, also after an await, and is gone for the caller of the async method
+    /// that calls this.
+    /// </summary>
+    internal TransactionInfo CreateTransactionForAsyncCall(ITransactionAttribute sourceAttr, string joinpointIdentification)
+    {
+        TransactionInfo transactionInfo = CreateTransactionInfo(sourceAttr, joinpointIdentification);
+        transactionInfo.BindToAsyncCall();
+        return transactionInfo;
+    }
+
+    private TransactionInfo CreateTransactionInfo(ITransactionAttribute sourceAttr, string joinpointIdentification)
+    {
         ITransactionAttribute txAttr = sourceAttr;
 
         // If no name specified, apply method identification as transaction name.
@@ -351,10 +403,6 @@ public class TransactionAspectSupport : IInitializingObject
                          "] because no transaction manager has been configured", joinpointIdentification);
         }
 
-        // We always bind the TransactionInfo to the thread, even if we didn't create
-        // a new transaction here. This guarantees that the TransactionInfo stack
-        // will be managed correctly even if no transaction was created by this aspect.
-        transactionInfo.BindToThread();
         return transactionInfo;
     }
 

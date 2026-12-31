@@ -17,7 +17,7 @@ Spring.NET is worth it when you need what it has beside the container.
 | Objects described in XML that can change without a build | Spring.NET |
 | Transactions or other behaviour declared by attribute, on plain classes | Spring.NET |
 | NHibernate or ADO.NET with declared transactions | Spring.NET |
-| Database code that is `async` from end to end | Not Spring.NET: its transaction aspect [does not support async methods](../aspects/async.md) |
+| Database code that is `async` from end to end | Not Spring.NET: `AdoTemplate` has no async methods, and its transaction aspect [waits for them](../aspects/async.md#transactions) only with `System.Transactions` |
 | Native AOT or trimming | Not Spring.NET: it creates types and proxies at run time |
 
 ## What each one has

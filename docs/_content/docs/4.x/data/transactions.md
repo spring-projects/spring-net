@@ -9,8 +9,8 @@ Put `[Transaction]` on a method. Spring.NET begins a transaction before the meth
 
 When the product is out of stock, the second statement fails, and the order disappears too. The caller gets the exception.
 
-:::danger[Not on async methods]
-A call to a method that returns a `Task` throws a `TransactionUsageException`, because the transaction would end before the work is done. An `async void` method is not recognized, and its transaction commits too early. [Spring aspects and async methods](../aspects/async.md) shows what to do instead.
+:::danger[Async methods]
+A transaction waits for the `Task` of a method only with `TxScopeTransactionManager`. With another manager, the call throws a `TransactionUsageException`, because the transaction would end before the work is done. An `async void` method is not recognized, and its transaction commits too early. [Spring aspects and async methods](../aspects/async.md#transactions) has the details.
 :::
 
 ## Switch it on
@@ -49,6 +49,8 @@ Everything on the same thread that uses the **same `IDbProvider` object**: all `
 - another thread, so also `Task.Run`
 - a connection you open yourself. [Take it from Spring.NET](index.md#use-dapper-ef-core-or-plain-adonet-beside-it) instead.
 
+This is how a transaction of `AdoPlatformTransactionManager` works. That of [`TxScopeTransactionManager`](transaction-managers.md#systemtransactions) is the ambient one of .NET, which goes along with an async method and into its tasks.
+
 A method with `[Transaction]` that is called inside a transaction joins it. If such an inner method fails and you catch its exception, the outer commit still fails, with an `UnexpectedRollbackException`. [Transaction settings](transaction-settings.md) can change this, and what rolls back.
 
 To roll back without an exception, call `TransactionInterceptor.CurrentTransactionStatus.SetRollbackOnly()`. If the method joined a transaction, the caller that began it gets an `UnexpectedRollbackException`.
@@ -67,7 +69,8 @@ To roll back without an exception, call `TransactionInterceptor.CurrentTransacti
 | Interface that is not public, or its methods | No: a warning in the log says so |
 | Method that is called through `this` | **No, without an error**: the call doesn't pass the proxy |
 | `virtual` method of a class without an interface | Yes |
-| Method that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` | No: [the call throws](../aspects/async.md) |
+| Method that returns a `Task` or a `ValueTask` | [With `TxScopeTransactionManager`](../aspects/async.md#transactions); with another manager, the call throws |
+| Method that returns an `IAsyncEnumerable<T>` | No: [the call throws](../aspects/async.md#transactions) |
 | Other method of a class without an interface | **No.** It runs on the proxy, whose fields are not set |
 | `sealed` class without an interface | No: the container doesn't start |
 

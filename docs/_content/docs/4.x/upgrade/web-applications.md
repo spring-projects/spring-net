@@ -59,4 +59,4 @@ Both applications can run behind one address, with the new one passing on what i
 
 - **Scoped objects.** Spring.NET has no scope per request in ASP.NET Core. An object that keeps data of one user must be a scoped service of ASP.NET Core, not an object of the container.
 - **`HttpContext.Current`** does not exist. Service classes that read it need the value as a parameter.
-- **Async.** ASP.NET Core invites you to write async code from end to end. `[Transaction]` [does not support that](../aspects/async.md).
+- **Async.** ASP.NET Core invites you to write async code from end to end. `[Transaction]` supports that [only with `TxScopeTransactionManager`](../aspects/async.md#transactions).
