@@ -225,6 +225,18 @@ public sealed class ProxyFactoryTests
     }
 
     [Test]
+    public void AFrozenConfigurationKeepsItsAdvice()
+    {
+        NopInterceptor advice = new NopInterceptor();
+        ProxyFactory factory = new ProxyFactory(new TestObject());
+        factory.AddAdvice(advice);
+        factory.IsFrozen = true;
+
+        Assert.That(() => factory.RemoveAdvice(advice), Throws.TypeOf<AopConfigException>());
+        Assert.That(factory.Advisors, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void IndexOfMethods()
     {
         TestObject target = new TestObject();

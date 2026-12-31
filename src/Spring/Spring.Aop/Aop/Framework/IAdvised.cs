@@ -280,10 +280,14 @@ public interface IAdvised
     /// If this proxy configuration is frozen and the
     /// <paramref name="introductionAdvisor"/> cannot be added.
     /// </exception>
+    /// <remarks>
+    /// It takes the place of the first introduction whose advice has the same type, and goes to the end of the list
+    /// if there is none.
+    /// </remarks>
     void AddIntroduction(IIntroductionAdvisor introductionAdvisor);
 
     /// <summary>
-    /// Adds the supplied <paramref name="introductionAdvisor"/> to the list
+    /// Inserts the supplied <paramref name="introductionAdvisor"/> into the list
     /// of <see cref="Spring.Aop.Framework.IAdvised.Introductions"/>.
     /// </summary>
     /// <param name="index">
@@ -298,6 +302,13 @@ public interface IAdvised
     /// If this proxy configuration is frozen and the
     /// <paramref name="introductionAdvisor"/> cannot be added.
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// If the <paramref name="index"/> is less than 0 or greater than the number of introductions.
+    /// </exception>
+    /// <remarks>
+    /// The introductions from the index on move up. The last introduction of the list that names an interface
+    /// answers it, so the new one doesn't answer an interface that a later one names.
+    /// </remarks>
     void AddIntroduction(int index, IIntroductionAdvisor introductionAdvisor);
 
     /// <summary>
@@ -446,7 +457,7 @@ public interface IAdvised
     /// The new (replacement) <see cref="Spring.Aop.IIntroductionAdvisor"/>.
     /// </param>
     /// <exception cref="AopConfigException">
-    /// If the supplied <paramref name="index"/> is out of range.
+    /// If this proxy configuration is frozen; or if the supplied <paramref name="index"/> is out of range.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// If the mixin of the <paramref name="introduction"/> doesn't implement its interfaces.

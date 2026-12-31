@@ -672,6 +672,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     {
         lock (this.SyncRoot)
         {
+            DieIfFrozen("Cannot remove advice: config is frozen");
             int index = IndexOf(advice);
             if (index == -1)
             {
@@ -836,7 +837,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     }
 
     /// <summary>
-    /// Adds the supplied <paramref name="introductionAdvisor"/> to the list
+    /// Inserts the supplied <paramref name="introductionAdvisor"/> into the list
     /// of <see cref="Spring.Aop.Framework.AdvisedSupport.Introductions"/>.
     /// </summary>
     /// <param name="index">
@@ -851,6 +852,13 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// If this proxy configuration is frozen and the
     /// <paramref name="introductionAdvisor"/> cannot be added.
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// If the <paramref name="index"/> is less than 0 or greater than the number of introductions.
+    /// </exception>
+    /// <remarks>
+    /// The introductions from the index on move up. The last introduction of the list that names an interface
+    /// answers it, so the new one doesn't answer an interface that a later one names.
+    /// </remarks>
     public virtual void AddIntroduction(int index, IIntroductionAdvisor introductionAdvisor)
     {
         lock (this.SyncRoot)
@@ -858,15 +866,8 @@ public class AdvisedSupport : ProxyConfig, IAdvised
             DieIfFrozen("Cannot add introduction: config is frozen");
             introductionAdvisor.ValidateInterfaces();
 
-            IEnumerable<Type> concerned = introductionAdvisor.Interfaces;
-            if (index < this._introductions.Count)
-            {
-                concerned = concerned.Concat(this._introductions[index].Interfaces);
-                this._introductions.RemoveAt(index);
-            }
-
             this._introductions.Insert(index, introductionAdvisor);
-            AssignInterfaces(concerned);
+            AssignInterfaces(introductionAdvisor.Interfaces);
         }
     }
 
@@ -881,22 +882,24 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// If this proxy configuration is frozen and the
     /// <paramref name="introductionAdvisor"/> cannot be added.
     /// </exception>
+    /// <remarks>
+    /// It takes the place of the first introduction whose advice has the same type, and goes to the end of the list
+    /// if there is none.
+    /// </remarks>
     public virtual void AddIntroduction(IIntroductionAdvisor introductionAdvisor)
     {
         Type introductionType = introductionAdvisor.Advice.GetType();
         lock (this.SyncRoot)
         {
-            int pos = this._introductions.Count;
-            for (int i = 0; i < pos; i++)
+            int pos = this._introductions.FindIndex(introduction => introduction.Advice.GetType() == introductionType);
+            if (pos < 0)
             {
-                IIntroductionAdvisor introduction = this._introductions[i];
-                if (introduction.Advice.GetType() == introductionType)
-                {
-                    pos = i;
-                }
+                AddIntroduction(this._introductions.Count, introductionAdvisor);
             }
-
-            AddIntroduction(pos, introductionAdvisor);
+            else
+            {
+                ReplaceIntroduction(pos, introductionAdvisor);
+            }
         }
     }
 
@@ -916,7 +919,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// The new (replacement) <see cref="Spring.Aop.IIntroductionAdvisor"/>.
     /// </param>
     /// <exception cref="AopConfigException">
-    /// If the supplied <paramref name="index"/> is out of range.
+    /// If this proxy configuration is frozen; or if the supplied <paramref name="index"/> is out of range.
     /// </exception>
     /// <exception cref="ArgumentException">
     /// If the mixin of the <paramref name="introduction"/> doesn't implement its interfaces.
@@ -927,10 +930,11 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// </remarks>
     public virtual void ReplaceIntroduction(int index, IIntroductionAdvisor introduction)
     {
-        introduction.ValidateInterfaces();
-
         lock (this.SyncRoot)
         {
+            DieIfFrozen("Cannot replace introduction: config is frozen");
+            introduction.ValidateInterfaces();
+
             if (index < 0 || index >= _introductions.Count)
             {
                 throw new AopConfigException(
@@ -941,7 +945,6 @@ public class AdvisedSupport : ProxyConfig, IAdvised
 
             IIntroductionAdvisor replaced = _introductions[index];
             _introductions[index] = introduction;
-            // unlike adding and removing, replacing never refused a frozen configuration
             AssignInterfaces(introduction.Interfaces.Concat(replaced.Interfaces));
         }
     }
@@ -1658,7 +1661,8 @@ public class AdvisedSupport : ProxyConfig, IAdvised
             // TODO (EE): implement
 //			        ValidateIntroductionAdvisor((IIntroductionAdvisor) advisor);
             AssertUtils.ArgumentNotNull(advisor, "IntroductionAdvisor must not be null");
-            AddIntroduction(advisor);
+            // by index, which keeps the list as it is: without one, a mixin of the same type would be replaced
+            AddIntroduction(_introductions.Count, advisor);
         }
 
         UpdateAdvisorsArray();

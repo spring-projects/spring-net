@@ -622,6 +622,13 @@ Changes (3.1 to 4.0)
    - RemoveIntroduction took all interfaces of the introduction away. One that another introduction names, or that you
      named for the proxy, now stays. If your target doesn't implement an interface that you named, a call of it fails.
    - ReplaceIntroduction throws an ArgumentException for a mixin that doesn't implement its interfaces.
+   - AddIntroduction(index, advisor) inserts at the index, as documented. It replaced the introduction there. Use
+     ReplaceIntroduction for that: after an insert, a later introduction that names the same interface still answers it.
+   - ReplaceIntroduction and RemoveAdvice throw an AopConfigException if the configuration is frozen.
+   - A prototype ProxyFactoryObject keeps two introductions whose mixins are of the same type, if you added them by
+     index. Its proxies had only the last one.
+   - An override of AddIntroduction in a derived class no longer sees an introduction that replaces one of the same mixin
+     type, or one that is copied for a prototype.
 
 60. A ProxyFactoryObject with IsSingleton = false and IsFrozen = true gives more than one proxy. The second GetObject
    threw an AopConfigException. The first proxy is frozen now, too: its advice can no longer be changed through

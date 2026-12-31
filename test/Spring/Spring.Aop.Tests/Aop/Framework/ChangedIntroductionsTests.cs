@@ -267,9 +267,71 @@ public class ChangedIntroductionsTests
         Assert.That(reported[0], Is.EquivalentTo(new[] { typeof(IKept) }));
     }
 
+    [Test]
+    public void AnIntroductionAddedAtAnIndexMovesTheLaterOnes()
+    {
+        ProxyFactory factory = FactoryOf(new First());
+        IIntroductionAdvisor first = factory.Introductions[0];
+        DefaultIntroductionAdvisor second = new(new Second());
+
+        factory.AddIntroduction(0, second);
+
+        Assert.That(factory.Introductions, Is.EqualTo(new[] { second, first }));
+        // the last one of the list that names an interface answers it
+        Assert.That(((IFoo) factory.GetProxy()).Foo(), Is.EqualTo("first"));
+    }
+
+    [Test]
+    public void AnIndexOutOfRangeIsRefused([Values(-1, 2)] int index)
+    {
+        ProxyFactory factory = FactoryOf(new First());
+
+        Assert.That(
+            () => factory.AddIntroduction(index, new DefaultIntroductionAdvisor(new Other())),
+            Throws.TypeOf<ArgumentOutOfRangeException>());
+
+        Assert.That(factory.Introductions, Has.Count.EqualTo(1));
+        Assert.That(factory.GetProxy(), Is.Not.InstanceOf<IBar>());
+    }
+
+    // only AddIntroduction without an index replaces by the type of the mixin, so a copy must not use it
+    [Test]
+    public void APrototypeKeepsIntroductionsOfTheSameKind()
+    {
+        ProxyFactoryObject factory = new() { Target = new Plain(), IsSingleton = false };
+        factory.AddIntroduction(0, new DefaultIntroductionAdvisor(new Both(), typeof(IFoo)));
+        factory.AddIntroduction(1, new DefaultIntroductionAdvisor(new Both(), typeof(IBar)));
+
+        object proxy = factory.GetObject();
+
+        Assert.That(proxy, Is.InstanceOf<IFoo>());
+        Assert.That(proxy, Is.InstanceOf<IBar>());
+    }
+
+    [Test]
+    public void AFrozenConfigurationRefusesAReplacement()
+    {
+        ProxyFactory factory = FactoryOf(new First());
+        IIntroductionAdvisor first = factory.Introductions[0];
+        factory.IsFrozen = true;
+
+        Assert.That(
+            () => factory.ReplaceIntroduction(0, new DefaultIntroductionAdvisor(new Other())),
+            Throws.TypeOf<AopConfigException>());
+
+        Assert.That(factory.Introductions, Is.EqualTo(new[] { first }));
+    }
+
+    public enum Change
+    {
+        Add,
+        Remove,
+        Replace
+    }
+
     // ProxyFactoryObject.GetObject freezes while it holds the lock that a change waits for
     [Test]
-    public void AConfigurationThatWasFrozenWhileAChangeWaitedStaysAsItIs([Values] bool add)
+    public void AConfigurationThatWasFrozenWhileAChangeWaitedStaysAsItIs([Values] Change kind)
     {
         ProxyFactory factory = FactoryOf(new First());
         Exception refusal = null;
@@ -277,13 +339,17 @@ public class ChangedIntroductionsTests
         {
             try
             {
-                if (add)
+                if (kind == Change.Add)
                 {
                     factory.AddIntroduction(1, new DefaultIntroductionAdvisor(new Other()));
                 }
-                else
+                else if (kind == Change.Remove)
                 {
                     factory.RemoveIntroduction(0);
+                }
+                else
+                {
+                    factory.ReplaceIntroduction(0, new DefaultIntroductionAdvisor(new Other()));
                 }
             }
             catch (Exception ex)
