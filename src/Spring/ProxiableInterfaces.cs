@@ -72,10 +72,24 @@ internal static class ProxiableInterfaces
     /// </summary>
     internal static bool CanOverride(MethodInfo method)
     {
-        return !(method.IsAssembly || method.IsFamilyAndAssembly)
-               || method.DeclaringType.Assembly.GetCustomAttributes(typeof(InternalsVisibleToAttribute), false)
-                   .Cast<InternalsVisibleToAttribute>()
-                   .Any(friend => friend.AssemblyName.Split(',')[0] == DynamicProxyManager.ASSEMBLY_NAME);
+        return !(method.IsAssembly || method.IsFamilyAndAssembly) || ShowsItsInternals(method.DeclaringType.Assembly);
+    }
+
+    /// <summary>
+    /// Whether a proxy can call the method of an interface on an object that isn't the proxy: a public one, or an
+    /// internal one if its assembly lets the assembly of the proxies. A protected one is out of reach.
+    /// </summary>
+    internal static bool CanCall(MethodInfo method)
+    {
+        return method.IsPublic
+               || (method.IsAssembly || method.IsFamilyOrAssembly) && ShowsItsInternals(method.DeclaringType.Assembly);
+    }
+
+    private static bool ShowsItsInternals(Assembly assembly)
+    {
+        return assembly.GetCustomAttributes(typeof(InternalsVisibleToAttribute), false)
+            .Cast<InternalsVisibleToAttribute>()
+            .Any(friend => friend.AssemblyName.Split(',')[0] == DynamicProxyManager.ASSEMBLY_NAME);
     }
 
     private static bool HasMemberThatAProxyCannotImplement(Type intf)

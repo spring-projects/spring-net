@@ -85,13 +85,29 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
 
         il.Emit(OpCodes.Ret);
 
-        if (explicitImplementation ||
-            (interfaceMethod != null && interfaceMethod.Name != method.Name))
+        // A method of an interface gets an override whatever its name: two public methods of the proxy can have the same
+        // name and signature, and the runtime would take one of them for both interfaces. But an override of an internal
+        // method that its assembly doesn't show is refused, so such a method is implemented by its name.
+        if (interfaceMethod != null && ProxiableInterfaces.CanOverride(interfaceMethod) &&
+            (explicitImplementation || interfaceMethod.Name != method.Name || CanReferTo(interfaceMethod)))
         {
             typeBuilder.DefineMethodOverride(methodBuilder, interfaceMethod);
         }
 
         return methodBuilder;
+    }
+
+    // The Reflection.Emit of .NET Framework leaves the modifiers, such as that of 'in', out of its reference to a
+    // generic method or to a method of a generic type, so an override would name no method.
+    private static bool CanReferTo(MethodInfo interfaceMethod)
+    {
+#if NETFRAMEWORK
+        return !(interfaceMethod.IsGenericMethod || interfaceMethod.DeclaringType.IsGenericType)
+               || interfaceMethod.GetParameters().Append(interfaceMethod.ReturnParameter)
+                   .All(p => p.GetRequiredCustomModifiers().Length == 0 && p.GetOptionalCustomModifiers().Length == 0);
+#else
+        return true;
+#endif
     }
 
     /// <summary>
@@ -147,7 +163,10 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
                          | MethodAttributes.NewSlot | MethodAttributes.Virtual
                          | MethodAttributes.Final;
 
-            if (explicitImplementation || method.Name.IndexOf('.') != -1)
+            // A method that isn't public and has another name than the interface method implements it explicitly. A
+            // public one of the proxy would clash with that of another interface with the same method.
+            if (ProxiableInterfaces.CanOverride(intfMethod) &&
+                (explicitImplementation || !method.IsPublic && method.Name != intfMethod.Name))
             {
                 name = String.Format("{0}.{1}",
                     intfMethod.DeclaringType.FullName, intfMethod.Name);

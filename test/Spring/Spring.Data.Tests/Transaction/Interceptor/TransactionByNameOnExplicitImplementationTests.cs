@@ -1,15 +1,17 @@
 using System.Collections.Specialized;
 using System.Reflection;
+using System.Reflection.Emit;
 using NUnit.Framework;
 using Spring.Context.Support;
 using Spring.Core.IO;
 using Spring.Objects.Factory.Xml;
+using Spring.Util;
 
 namespace Spring.Transaction.Interceptor;
 
 /// <summary>
 /// Transactions by method name for methods that implement an interface explicitly, whose names have the interface
-/// in front.
+/// in front. The classes of F# and Visual Basic are emitted here, as those compilers write them.
 /// </summary>
 [TestFixture]
 public class TransactionByNameOnExplicitImplementationTests
@@ -58,6 +60,63 @@ public class TransactionByNameOnExplicitImplementationTests
         source.AddTransactionMethod("*.Count", s_first);
 
         Assert.That(source.ReturnTransactionAttribute(typeof(Public).GetMethod(nameof(Public.Count)), typeof(Public)), Is.Null);
+    }
+
+    [Test]
+    public void NameSourceMatchesOtherLanguages([Values] Language language, [Values("Count", "Cou*")] string name)
+    {
+        Type type = Compile(language);
+        var source = new NameMatchTransactionAttributeSource();
+        source.AddTransactionMethod(name, s_first);
+
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, "Count"), type), Is.SameAs(s_first));
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, "Add"), type), Is.Null);
+    }
+
+    [Test]
+    public void MethodMapMatchesOtherLanguages(
+        [Values] Language language, [Values("Count", "Cou*")] string name, [Values] bool byInterface)
+    {
+        Type type = Compile(language);
+        var source = new MethodMapTransactionAttributeSource();
+        source.AddTransactionalMethod(byInterface ? typeof(IShelf) : type, name, s_first);
+
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, "Count"), type), Is.SameAs(s_first));
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, "Add"), type), Is.Null);
+    }
+
+    // Visual Basic lets one method implement several
+    [Test]
+    public void AMethodGetsTheAttributeOfEachOfItsNames([Values("Count", "Add")] string name, [Values] bool methodMap)
+    {
+        Type type = Compile(Language.VisualBasic, oneMethod: true);
+        ITransactionAttributeSource source;
+        if (methodMap)
+        {
+            var map = new MethodMapTransactionAttributeSource();
+            map.AddTransactionalMethod(type, name, s_first);
+            source = map;
+        }
+        else
+        {
+            var names = new NameMatchTransactionAttributeSource();
+            names.AddTransactionMethod(name, s_first);
+            source = names;
+        }
+
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, name), type), Is.SameAs(s_first));
+    }
+
+    [Test]
+    public void NameSourceTakesTheExactNameInTheInterfaceBeforeAWildcardOfTheOwnName()
+    {
+        Type type = Compile(Language.VisualBasic);
+        var source = new NameMatchTransactionAttributeSource();
+        source.AddTransactionMethod("Count", s_first);
+        source.AddTransactionMethod("Tally*", s_second);
+
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, "Count"), type), Is.SameAs(s_first));
+        Assert.That(source.ReturnTransactionAttribute(Implementation(type, "Add"), type), Is.SameAs(s_second));
     }
 
     [TestCase(typeof(Shelf), "Count")]
@@ -212,10 +271,48 @@ public class TransactionByNameOnExplicitImplementationTests
         Assert.That(((CallCountingTransactionManager) context.GetObject("transactionManager")).begun, Is.EqualTo(1));
     }
 
-    private static MethodInfo Explicit<T>(string name)
+    private static MethodInfo Explicit<T>(string name) => Implementation(typeof(T), name);
+
+    private static MethodInfo Implementation(Type type, string name)
     {
-        InterfaceMapping map = typeof(T).GetInterfaceMap(typeof(IShelf));
+        InterfaceMapping map = type.GetInterfaceMap(typeof(IShelf));
         return map.TargetMethods[Array.FindIndex(map.InterfaceMethods, m => m.Name == name)];
+    }
+
+    // A class that implements IShelf with virtual methods that aren't public. F# names them with the interface in front
+    // and doesn't always make them final; Visual Basic takes any name, and one method can implement both.
+    private static Type Compile(Language language, bool oneMethod = false)
+    {
+        TypeBuilder type = DynamicCodeManager.GetModuleBuilder("Spring.Data.Tests.OtherLanguages")
+            .DefineType($"Shop{Guid.NewGuid():N}.Shelf", TypeAttributes.Public, typeof(object), [typeof(IShelf)]);
+        MethodAttributes attributes = language == Language.VisualBasicFriend ? MethodAttributes.Assembly : MethodAttributes.Private;
+        attributes |= MethodAttributes.HideBySig | MethodAttributes.NewSlot | MethodAttributes.Virtual;
+
+        MethodBuilder body = null;
+        int number = 0;
+        foreach (MethodInfo method in typeof(IShelf).GetMethods())
+        {
+            if (body == null || !oneMethod)
+            {
+                string name = language == Language.FSharp
+                    ? $"{typeof(IShelf).FullName!.Replace('+', '.')}.{method.Name}"
+                    : $"Tally{number++}";
+                body = type.DefineMethod(name, attributes, typeof(void), Type.EmptyTypes);
+                body.GetILGenerator().Emit(OpCodes.Ret);
+            }
+
+            type.DefineMethodOverride(body, method);
+        }
+
+        type.DefineDefaultConstructor(MethodAttributes.Public);
+        return type.CreateTypeInfo();
+    }
+
+    public enum Language
+    {
+        FSharp,
+        VisualBasic,
+        VisualBasicFriend
     }
 
     public interface IShelf

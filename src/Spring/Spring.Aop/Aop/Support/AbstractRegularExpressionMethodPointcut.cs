@@ -187,9 +187,9 @@ public abstract class AbstractRegularExpressionMethodPointcut
     /// the supplied <paramref name="method"/>.
     /// </p>
     /// <p>
-    /// The name of an explicit interface implementation starts with the name of its interface, as in
-    /// <c>Shop.Shelf.Shop.IShelf.Count</c>. Such a method is tried as <c>Shop.Shelf.Count</c>, too, and a match
-    /// of either name is enough.
+    /// The name of an explicit interface implementation in C# starts with the name of its interface, as in
+    /// <c>Shop.Shelf.Shop.IShelf.Count</c>. Such a method is tried as <c>Shop.Shelf.Count</c>, too, with the name
+    /// that it has in the interface, and a match of either name is enough.
     /// </p>
     /// <p>
     /// Note that the declaring <see cref="System.Type"/> is that
@@ -215,13 +215,9 @@ public abstract class AbstractRegularExpressionMethodPointcut
             ? ReflectionUtils.GetTypeFriendlyName(method.DeclaringType)
             : method.DeclaringType.ToString();
 
-        if (MatchesAnyPattern(declaringType + "." + method.Name))
-        {
-            return true;
-        }
-
-        string nameInInterface = ExplicitImplementation.NameInInterface(method);
-        return nameInInterface != null && MatchesAnyPattern(declaringType + "." + nameInInterface);
+        return MatchesAnyPattern(declaringType + "." + method.Name) ||
+               ExplicitImplementation.NamesInInterfaces(method)
+                   .Any(name => MatchesAnyPattern(declaringType + "." + name));
     }
 
     private bool MatchesAnyPattern(string candidate)

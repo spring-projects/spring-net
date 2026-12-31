@@ -25,7 +25,7 @@ When you can't change the classes, go by the names of the methods:
 
 <<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-name
 
-The `*` can be at the start and at the end, not in the middle: `F*d` matches nothing. A property has the methods `get_Total` and `set_Total`. A method that implements an interface explicitly in C#, such as `decimal IPrices.Total()`, matches by its name in the interface: `Total`.
+The `*` can be at the start and at the end, not in the middle: `F*d` matches nothing. A property has the methods `get_Total` and `set_Total`. A method that implements an interface explicitly, such as `decimal IPrices.Total()` in C#, matches by its name in the interface: `Total`.
 
 Without the `TypeFilter`, the names count in every class of the container.
 
@@ -35,7 +35,7 @@ A regular expression sees the namespace, the class and the method:
 
 - It matches a part of the text, so write `^` and `$`.
 - The class is the one that *declares* the method. A pattern with `DiscountPrices` doesn't find a method that `DiscountPrices` inherits from `Prices`.
-- A method that implements an interface explicitly in C# has two names: `Shop.PriceAudit.Prices.Shop.PriceAudit.IPrices.Total` and `Shop.PriceAudit.Prices.Total`. One match is enough. So `^(?!.*IPrices).*Total$` matches it, by the second name.
+- A method that implements an interface explicitly has two names, in C# `Shop.PriceAudit.Prices.Shop.PriceAudit.IPrices.Total` and `Shop.PriceAudit.Prices.Total`. One match is enough. So `^(?!.*IPrices).*Total$` matches it, by the second name.
 
 A rename makes such a rule miss without an error. Test that the aspect runs.
 
