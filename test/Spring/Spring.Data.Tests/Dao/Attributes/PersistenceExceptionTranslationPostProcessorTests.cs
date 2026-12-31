@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
+using AopAlliance.Aop;
 using NUnit.Framework;
 using Spring.Aop;
 using Spring.Aop.Framework;
+using Spring.Aop.Support;
 using Spring.Context.Support;
 using Spring.Dao.Support;
 using Spring.Objects;
+using Spring.Objects.Factory;
 using Spring.Objects.Factory.Support;
 using Spring.Stereotype;
 
@@ -93,6 +96,82 @@ public class PersistenceExceptionTranslationPostProcessorTests
         Assert.That(AopUtils.IsAopProxy(repository), Is.True);
 
         CheckWillTranslateExceptions(repository);
+    }
+
+    // the post processor can't add its advisor to the frozen proxy that the factory object hands out
+    [Test]
+    public void TranslatesForAFrozenProxy([Values] bool proxyTargetAttributes)
+    {
+        RootObjectDefinition proxied = new(typeof(FrozenRepositoryFactoryObject));
+        proxied.PropertyValues.Add("ProxyTargetAttributes", proxyTargetAttributes);
+
+        object repository = GetFromContext(proxied);
+
+        Assert.That(((IStamped) repository).Stamp(), Is.EqualTo("stamped"));
+        Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
+    }
+
+    // the factory object is IAdvised itself, so it has the advisor already when it makes its frozen proxy
+    [Test]
+    public void TranslatesForAFrozenProxyFactoryObject()
+    {
+        RootObjectDefinition proxied = new(typeof(ProxyFactoryObject));
+        proxied.PropertyValues.Add("IsFrozen", true);
+        proxied.PropertyValues.Add("Target", new ThrowingRepository());
+
+        object repository = GetFromContext(proxied);
+
+        Assert.That(() => ((IRepositoryInterface) repository).Throws(), Throws.InstanceOf<DataAccessException>());
+        Assert.That(((IAdvised) repository).IsFrozen, Is.True);
+    }
+
+    private static object GetFromContext(RootObjectDefinition proxied)
+    {
+        GenericApplicationContext context = new();
+        context.RegisterObjectDefinition("translator", new RootObjectDefinition(typeof(PersistenceExceptionTranslationPostProcessor)));
+        context.RegisterObjectDefinition("exceptionTranslator", new RootObjectDefinition(typeof(TranslatorOfEverything)));
+        context.RegisterObjectDefinition("proxied", proxied);
+        context.Refresh();
+        return context.GetObject("proxied");
+    }
+
+    public class TranslatorOfEverything : IPersistenceExceptionTranslator
+    {
+        public DataAccessException TranslateExceptionIfPossible(Exception ex) => new InvalidDataAccessApiUsageException("translated", ex);
+    }
+
+    [Repository]
+    public class ThrowingRepository : IRepositoryInterface
+    {
+        void IRepositoryInterface.Throws() => throw new PersistenceException();
+    }
+
+    public interface IStamped
+    {
+        string Stamp();
+    }
+
+    public class Stamp : IStamped, IAdvice
+    {
+        string IStamped.Stamp() => "stamped";
+    }
+
+    public class FrozenRepositoryFactoryObject : IFactoryObject
+    {
+        public bool ProxyTargetAttributes { get; set; }
+
+        public Type ObjectType => typeof(IRepositoryInterface);
+
+        public bool IsSingleton => true;
+
+        public object GetObject()
+        {
+            ProxyFactory factory = new(new ThrowingRepository());
+            factory.AddIntroduction(new DefaultIntroductionAdvisor(new Stamp()));
+            factory.ProxyTargetAttributes = ProxyTargetAttributes;
+            factory.IsFrozen = true;
+            return factory.GetProxy();
+        }
     }
 
     [Repository]
