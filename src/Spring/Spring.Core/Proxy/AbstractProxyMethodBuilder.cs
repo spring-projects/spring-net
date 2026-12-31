@@ -85,8 +85,10 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
 
         il.Emit(OpCodes.Ret);
 
-        if (explicitImplementation ||
-            (interfaceMethod != null && interfaceMethod.Name != method.Name))
+        // An override of an internal method that its assembly doesn't show is refused when the type is created. Such a
+        // method of an interface is implemented by its name, see DefineMethod.
+        if (interfaceMethod != null && ProxiableInterfaces.CanOverride(interfaceMethod) &&
+            (explicitImplementation || interfaceMethod.Name != method.Name))
         {
             typeBuilder.DefineMethodOverride(methodBuilder, interfaceMethod);
         }
@@ -147,7 +149,8 @@ public abstract class AbstractProxyMethodBuilder : IProxyMethodBuilder
                          | MethodAttributes.NewSlot | MethodAttributes.Virtual
                          | MethodAttributes.Final;
 
-            if (explicitImplementation || method.Name.IndexOf('.') != -1)
+            if (ProxiableInterfaces.CanOverride(intfMethod) &&
+                (explicitImplementation || method.Name.IndexOf('.') != -1))
             {
                 name = String.Format("{0}.{1}",
                     intfMethod.DeclaringType.FullName, intfMethod.Name);

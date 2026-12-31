@@ -85,6 +85,9 @@ public class BaseAopProxyMethodBuilder : AbstractAopProxyMethodBuilder
         base.GenerateMethod(il, method, interfaceMethod);
     }
 
+    // the base method is called on the proxy itself, which implements the interface
+    internal override bool CanCallDirectly(MethodInfo interfaceMethod) => true;
+
     /// <summary>
     /// Create static field that will cache target method when defined on the proxy.
     /// </summary>

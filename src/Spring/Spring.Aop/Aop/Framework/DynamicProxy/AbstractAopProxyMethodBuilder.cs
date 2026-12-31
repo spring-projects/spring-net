@@ -108,6 +108,12 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     /// </summary>
     private LocalBuilder proxyExposed;
 
+    /// <summary>
+    /// The field to cache the <see cref="System.Reflection.MethodInfo"/> of the interface, for a method that the
+    /// proxy can't call itself; otherwise <see langword="null"/>.
+    /// </summary>
+    private FieldBuilder _interfaceMethodCacheField;
+
     static AbstractAopProxyMethodBuilder()
     {
         ldindOpCodes = new Dictionary<Type, OpCode>();
@@ -198,6 +204,7 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
 
         GenerateTargetMethodCacheField(il, method);
         GenerateOnProxyTargetMethodCacheField(il, method);
+        GenerateInterfaceMethodCacheField(il, interfaceMethod);
 
         BeginMethod(il, method);
 
@@ -249,6 +256,25 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     protected virtual void GenerateOnProxyTargetMethodCacheField(
         ILGenerator il, MethodInfo method)
     {
+    }
+
+    // A method that the proxy can't call is invoked by reflection, on whatever the target is by then: by its
+    // declaration in the interface, not by the method of the first target.
+    private void GenerateInterfaceMethodCacheField(ILGenerator il, MethodInfo interfaceMethod)
+    {
+        _interfaceMethodCacheField = null;
+        if (CanCallDirectly(interfaceMethod))
+        {
+            return;
+        }
+
+        string methodId = GenerateMethodCacheFieldId(interfaceMethod);
+        targetMethods.Add(methodId, interfaceMethod);
+
+        _interfaceMethodCacheField = typeBuilder.DefineField(methodId, typeof(MethodInfo),
+            FieldAttributes.Private | FieldAttributes.Static);
+
+        MakeGenericMethod(il, interfaceMethod, _interfaceMethodCacheField, genericOnProxyTargetMethod);
     }
 
     /// <summary>
@@ -342,7 +368,8 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
     /// <param name="method">The method to proxy.</param>
     protected virtual void PushOnProxyTargetMethodInfo(ILGenerator il, MethodInfo method)
     {
-        if (onProxyTargetMethodCacheField != null)
+        FieldBuilder field = _interfaceMethodCacheField ?? onProxyTargetMethodCacheField;
+        if (field != null)
         {
             if (method.IsGenericMethodDefinition)
             {
@@ -350,7 +377,7 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
                 return;
             }
 
-            il.Emit(OpCodes.Ldsfld, onProxyTargetMethodCacheField);
+            il.Emit(OpCodes.Ldsfld, field);
         }
         else
         {
@@ -470,15 +497,28 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
         Label jmpDirectCall = il.DefineLabel();
         Label jmpEndIf = il.DefineLabel();
 
-        // check if there are any interceptors
-        il.Emit(OpCodes.Ldloc, interceptors);
-        il.EmitCall(OpCodes.Callvirt, References.CountProperty, null);
-        il.Emit(OpCodes.Ldc_I4_0);
-
-        // if not jump to direct call
-        il.Emit(OpCodes.Ble, jmpDirectCall);
-
+        bool canCallDirectly = CanCallDirectly(interfaceMethod);
         string obstacle = GetObstacleToInterception(method);
+        if (obstacle == null && !canCallDirectly && UsesPointers(method))
+        {
+            // an object can't carry a pointer, and the invocation must not get one as if it were an object
+            obstacle = "uses a pointer";
+        }
+
+        // A method that can't be called directly goes through the invocation without interceptors, too: it gets there
+        // by reflection. One that no invocation can carry keeps the direct call, which the runtime refuses.
+        bool invokeAlways = obstacle == null && !canCallDirectly;
+        if (!invokeAlways)
+        {
+            // check if there are any interceptors
+            il.Emit(OpCodes.Ldloc, interceptors);
+            il.EmitCall(OpCodes.Callvirt, References.CountProperty, null);
+            il.Emit(OpCodes.Ldc_I4_0);
+
+            // if not jump to direct call
+            il.Emit(OpCodes.Ble, jmpDirectCall);
+        }
+
         if (obstacle != null)
         {
             EmitThrowException(il, typeof(NotSupportedException),
@@ -492,13 +532,16 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
             il.Emit(OpCodes.Br, jmpEndIf);
         }
 
-        // call method directly
-        il.MarkLabel(jmpDirectCall);
-        CallDirectProxiedMethod(il, method, interfaceMethod);
-        if (methodReturnsValue)
+        if (!invokeAlways)
         {
-            // store return value, unboxing is not necessary because we called method directly
-            il.Emit(OpCodes.Stloc, returnValue);
+            // call method directly
+            il.MarkLabel(jmpDirectCall);
+            CallDirectProxiedMethod(il, method, interfaceMethod);
+            if (methodReturnsValue)
+            {
+                // store return value, unboxing is not necessary because we called method directly
+                il.Emit(OpCodes.Stloc, returnValue);
+            }
         }
 
         il.MarkLabel(jmpEndIf);
@@ -510,6 +553,12 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
                 ProcessReturnValue(il, returnValue);
             }
         }
+    }
+
+    // whether the proxy can call the method itself where no interceptor applies
+    internal virtual bool CanCallDirectly(MethodInfo interfaceMethod)
+    {
+        return interfaceMethod == null || ProxiableInterfaces.CanCall(interfaceMethod);
     }
 
     // why no interceptor, which gets and returns objects, can be around the method; null if one can
@@ -527,6 +576,13 @@ public abstract class AbstractAopProxyMethodBuilder : AbstractProxyMethodBuilder
 
         ParameterInfo parameter = Array.Find(method.GetParameters(), p => IsByRefLike(p.ParameterType));
         return parameter == null ? null : $"has the parameter '{parameter.Name}' of a by-ref-like type";
+    }
+
+    private static bool UsesPointers(MethodInfo method)
+    {
+        return method.ReturnType.IsPointer || Array.Exists(method.GetParameters(), p => IsPointer(p.ParameterType));
+
+        static bool IsPointer(Type type) => (type.IsByRef ? type.GetElementType() : type).IsPointer;
     }
 
     private static bool IsByRefLike(Type type)

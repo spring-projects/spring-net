@@ -1,8 +1,11 @@
 #if NET
+using System.Reflection;
 using NUnit.Framework;
+using NUnit.Framework.Constraints;
 using Spring.Aop.Framework.AutoProxy;
 using Spring.Aop.Interceptor;
 using Spring.Aop.Support;
+using Spring.Aop.Target;
 using Spring.Expressions;
 using Spring.Objects.Factory.Support;
 
@@ -222,6 +225,59 @@ public class StaticInterfaceMemberProxyTests
         string IWithDefault.Secret() => "own";
     }
 
+    public interface IHiddenMembers
+    {
+        string Name() => "name";
+        internal string Secret() => "default";
+        internal int Add(ref int total) => ++total;
+        internal T Echo<T>(T value) => value;
+        protected string Guarded() => "guarded";
+    }
+
+    public class HiddenMembers : IHiddenMembers
+    {
+        public string Name() => "own";
+        string IHiddenMembers.Secret() => "own";
+        int IHiddenMembers.Add(ref int total) => total += 2;
+    }
+
+    public class OtherHiddenMembers : IHiddenMembers
+    {
+        string IHiddenMembers.Secret() => "other";
+    }
+
+    public unsafe interface IPointing
+    {
+        internal int Read(int* value) => *value;
+    }
+
+    public class Pointing : IPointing;
+
+    public class DefaultingMixin : IWithDefault, AopAlliance.Aop.IAdvice
+    {
+        public string Name() => "mixin";
+        string IWithDefault.Secret() => "mixed in";
+    }
+
+    public interface IBaseNamed
+    {
+        string Name() => "base";
+    }
+
+    // gives a member of its base interface a body, which is a method of its own that nothing can implement
+    public interface IDerivedNamed : IBaseNamed
+    {
+        string IBaseNamed.Name() => "derived";
+        string Show();
+    }
+
+    public class Renamed : IDerivedNamed
+    {
+        public string Show() => "shown";
+    }
+
+    public class RenamedMixin : Renamed, AopAlliance.Aop.IAdvice;
+
     public enum ProxyKind
     {
         Composition,
@@ -338,6 +394,94 @@ public class StaticInterfaceMemberProxyTests
         Assert.That(interceptor.Count, Is.EqualTo(1));
     }
 
+    // a proxy of interfaces may not call such a member of its target, so it gets there as an advised call does
+    [Test]
+    public void AProxyOfInterfacesReachesAMemberThatIsNotPublicWithoutAdvice(
+        [Values(ProxyKind.Composition, ProxyKind.AutoProxy)] ProxyKind kind)
+    {
+        NopInterceptor interceptor = new();
+        NameMatchMethodPointcutAdvisor advisor = new(interceptor) { MappedName = "Name" };
+        object created;
+        if (kind == ProxyKind.AutoProxy)
+        {
+            created = AutoProxy(new HiddenMembers(), advisor);
+        }
+        else
+        {
+            ProxyFactory factory = new(new HiddenMembers());
+            factory.AddAdvisor(advisor);
+            created = factory.GetProxy();
+        }
+
+        Assert.That(AopUtils.IsAopProxy(created), Is.True);
+        IHiddenMembers proxy = (IHiddenMembers) created;
+        int total = 1;
+
+        Assert.That(proxy.Secret(), Is.EqualTo("own"));
+        Assert.That(proxy.Add(ref total), Is.EqualTo(3));
+        Assert.That(total, Is.EqualTo(3));
+        Assert.That(proxy.Echo("echo"), Is.EqualTo("echo"));
+        Assert.That(proxy.Echo(5), Is.EqualTo(5));
+        MethodInfo guarded = typeof(IHiddenMembers).GetMethod("Guarded", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(guarded!.Invoke(proxy, null), Is.EqualTo("guarded"));
+        Assert.That(interceptor.Count, Is.Zero);
+
+        Assert.That(proxy.Name(), Is.EqualTo("own"));
+        Assert.That(interceptor.Count, Is.EqualTo(1));
+    }
+
+    // by the interface, not by the method of the class of the first target
+    [Test]
+    public void AMemberThatIsNotPublicIsReachedOnWhateverTheTargetIsByThen([Values] bool advised)
+    {
+        HotSwappableTargetSource targetSource = new(new HiddenMembers());
+        ProxyFactory factory = new() { TargetSource = targetSource };
+        factory.AddInterface(typeof(IHiddenMembers));
+        if (advised)
+        {
+            factory.AddAdvice(new NopInterceptor());
+        }
+
+        IHiddenMembers proxy = (IHiddenMembers) factory.GetProxy();
+
+        targetSource.Swap(new OtherHiddenMembers());
+
+        Assert.That(proxy.Secret(), Is.EqualTo("other"));
+    }
+
+    // no invocation can carry a pointer
+    [Test]
+    public void AMemberThatIsNotPublicAndUsesAPointerIsNotInvoked([Values] bool advised)
+    {
+        ProxyFactory factory = new(new Pointing());
+        if (advised)
+        {
+            factory.AddAdvice(new NopInterceptor());
+        }
+
+        IPointing proxy = (IPointing) factory.GetProxy();
+        Constraint refused = advised
+            ? Throws.TypeOf<NotSupportedException>().With.Message.Contains("pointer")
+            : Throws.TypeOf<MethodAccessException>();
+
+        Assert.That(() => Read(proxy), refused);
+    }
+
+    private static unsafe int Read(IPointing pointing)
+    {
+        int value = 5;
+        return pointing.Read(&value);
+    }
+
+    [Test]
+    public void AnIntroducedMemberThatIsNotPublicIsReachedWithoutAdvice()
+    {
+        ProxyFactory factory = new(new Parsed());
+        factory.AddIntroduction(new DefaultIntroductionAdvisor(new DefaultingMixin(), typeof(IWithDefault)));
+
+        Assert.That(((IWithDefault) factory.GetProxy()).Secret(), Is.EqualTo("mixed in"));
+    }
+
     [Test]
     public void ANamedInterfaceWithAnInternalMemberIsAnError()
     {
@@ -421,17 +565,53 @@ public class StaticInterfaceMemberProxyTests
         Assert.That(interceptor.Count, Is.EqualTo(1));
     }
 
+    [Test]
+    public void AMemberThatAnInterfaceGivesABodyIsReachedThroughItsBaseInterface([Values] ProxyKind kind, [Values] bool advised)
+    {
+        NopInterceptor interceptor = new();
+        // the other name is for a proxy that auto proxying makes without advice on the member
+        NameMatchMethodPointcutAdvisor advisor = new(interceptor) { MappedName = advised ? "Name" : "Show" };
+
+        object proxy = CreateProxy(kind, new Renamed(), advisor);
+
+        Assert.That(AopUtils.IsAopProxy(proxy), Is.True);
+        Assert.That(((IBaseNamed) proxy).Name(), Is.EqualTo("derived"));
+        Assert.That(interceptor.Count, Is.EqualTo(advised ? 1 : 0));
+        Assert.That(((IDerivedNamed) proxy).Show(), Is.EqualTo("shown"));
+    }
+
+    [Test]
+    public void AnIntroducedInterfaceThatGivesAMemberOfItsBaseInterfaceABodyIsImplemented([Values] bool advised)
+    {
+        NopInterceptor interceptor = new();
+        ProxyFactory factory = new(new Parsed());
+        factory.AddIntroduction(new DefaultIntroductionAdvisor(new RenamedMixin()));
+        if (advised)
+        {
+            factory.AddAdvisor(new NameMatchMethodPointcutAdvisor(interceptor) { MappedName = "Name" });
+        }
+
+        object proxy = factory.GetProxy();
+
+        Assert.That(((IBaseNamed) proxy).Name(), Is.EqualTo("derived"));
+        Assert.That(interceptor.Count, Is.EqualTo(advised ? 1 : 0));
+        Assert.That(((IDerivedNamed) proxy).Show(), Is.EqualTo("shown"));
+    }
+
     private static bool Derives(ProxyKind kind) => kind is ProxyKind.Decorator or ProxyKind.Inheritance;
 
-    private static object CreateProxy(ProxyKind kind, object target, NopInterceptor interceptor)
+    private static object CreateProxy(ProxyKind kind, object target, NopInterceptor interceptor) =>
+        CreateProxy(kind, target, new DefaultPointcutAdvisor(TruePointcut.True, interceptor));
+
+    private static object CreateProxy(ProxyKind kind, object target, IAdvisor advisor)
     {
         if (kind == ProxyKind.AutoProxy)
         {
-            return AutoProxy(target, new DefaultPointcutAdvisor(TruePointcut.True, interceptor));
+            return AutoProxy(target, advisor);
         }
 
         ProxyFactory factory = new(target) { ProxyTargetType = kind == ProxyKind.Decorator };
-        factory.AddAdvice(interceptor);
+        factory.AddAdvisor(advisor);
         if (kind != ProxyKind.Inheritance)
         {
             return factory.GetProxy();
