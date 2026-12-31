@@ -96,12 +96,10 @@ them.
 
 ### Spring transactions and the job store
 
-TODO (Quartz.NET 4.8): in Quartz 3, `LocalDataSourceJobStore` made the job store take part in a Spring transaction. The
-job stores of Quartz 4 cannot be subclassed, so that is not available in this release. The store that `DbProvider`
-configures already accepts a transaction that the application enlists with the scheduler
-(`AcceptEnlistedTransactions`); the Spring side that enlists the current Spring transaction arrives with the enlistment
-hook of Quartz.NET 4.8. Until then, `SchedulerAccessor.TransactionManager` runs the registration of jobs and triggers
-between the begin and the commit of a transaction, on one thread, but the writes of the job store are not part of it.
+In Quartz 3, `LocalDataSourceJobStore` made the job store take part in a Spring transaction. The job stores of Quartz 4
+cannot be subclassed, and this package does not enlist the current Spring transaction with the scheduler yet.
+`SchedulerAccessor.TransactionManager` runs the registration of jobs and triggers between the begin and the commit of a
+transaction, on one thread, but the writes of the job store are not part of it.
 
 ## Moving from Spring.Scheduling.Quartz3
 

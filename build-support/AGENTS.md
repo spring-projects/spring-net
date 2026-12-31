@@ -17,6 +17,7 @@ The git tag is the version authority (`v3.1.0` gives 3.1.0). `DetermineVersion()
 ## Publishing
 
 - `publish.yml`, started by a `v*.*.*` tag, is the only workflow that pushes to nuget.org. It uses trusted publishing: the `Publish` target exchanges the job's OIDC token for a short-lived API key (`build/Build.Publish.cs`).
+- The tag has to be a lightweight one (`git tag v<version> <sha>`). Fallout doesn't recognize an annotated tag: the run then builds a preview version, skips `Publish` and is green.
 - The nuget.org policy is keyed to the file name `publish.yml` and to the `nuget` environment. Renaming or splitting that workflow, or changing its `EnvironmentName`, breaks publishing until the policy is updated. Without the `id-token: write` permission there is no OIDC token to exchange.
 - The `NuGetApiKey` parameter is a manual override only. Don't bring back a `NUGET_API_KEY` secret.
 
