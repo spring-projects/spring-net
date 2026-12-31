@@ -77,7 +77,7 @@ With `PubSubDomain = true`, the destination is a topic. A subscriber misses what
 
 <<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#receive-messages-durable[TopicConfiguration.cs]
 
-The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts. If the listener container shares a `CachingConnectionFactory`, set `ClientId` on the factory instead, because a connection has only one.
+The broker knows the subscriber by `ClientId` and `SubscriptionName`, so keep both the same between restarts. If the listener container shares a `CachingConnectionFactory`, set `ClientId` on the factory instead, because a connection has only one. While the factory closes a connection, the broker refuses another with the same `ClientId`: a caller that asks the factory for a connection at that time gets an `InvalidClientIDException`.
 
 In XML, set `destination-type="topic"` on the `<nms:listener-container>`. For a durable subscription, set `destination-type="durableTopic"` and `client-id` there, and `subscription` on the `<nms:listener>`.
 

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Runtime.CompilerServices;
 using Apache.NMS;
 using Microsoft.Extensions.Logging;
 using Spring.Messaging.Nms.Core;
@@ -73,10 +74,12 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     /// </summary>
     private IConnection connection;
 
-    /// <summary>
-    /// Whether the shared Connection has been started
-    /// </summary>
-    private bool started = false;
+    // The connections that have been started, to be stopped before they are closed. An old one can still be closing
+    // while a new one is in use.
+    private readonly ConditionalWeakTable<IConnection, object> startedConnections = new ConditionalWeakTable<IConnection, object>();
+
+    // The connection whose error the current thread is resetting for.
+    private readonly ThreadLocal<IConnection> failedConnection = new ThreadLocal<IConnection>();
 
     /// <summary>
     /// Synchronization monitor for the shared Connection
@@ -249,25 +252,17 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     }
 
     /// <summary>
-    /// Gets the connection monitor.
+    /// Notes that the given connection has been started.
     /// </summary>
-    /// <value>The connection monitor.</value>
-    internal SemaphoreSlimLock ConnectionMonitor
+    internal void NoteStarted(IConnection con)
     {
-        get { return connectionMonitor; }
+        startedConnections.GetValue(con, _ => new object());
     }
 
     /// <summary>
-    /// Gets a value indicating whether this instance is started.
+    /// The connection that is shared now, or <c>null</c>.
     /// </summary>
-    /// <value>
-    /// 	<c>true</c> if this instance is started; otherwise, <c>false</c>.
-    /// </value>
-    internal bool IsStarted
-    {
-        get { return started; }
-        set { started = value; }
-    }
+    private protected IConnection CurrentTarget => target;
 
     /// <summary>
     /// Creates the connection.
@@ -324,7 +319,8 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
 
     /// <summary>
     /// Initialize the underlying shared Connection. Closes and reinitializes the Connection if an underlying
-    /// Connection is present already.
+    /// Connection is present already. The old one is closed first; if another caller connects meanwhile, that
+    /// Connection is kept.
     /// </summary>
     public async Task InitConnectionAsync(bool acquireLock = true)
     {
@@ -334,8 +330,27 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
                 "'TargetConnectionFactory' is required for lazily initializing a Connection");
         }
 
+        if (acquireLock)
+        {
+            // The old connection is closed before the new one is created, as both have the same client id.
+            Action closeOld;
+            using (await connectionMonitor.LockAsync().Awaiter())
+            {
+                closeOld = DetachConnection();
+            }
+
+            closeOld();
+        }
+
         using (await connectionMonitor.LockAsync(acquireLock).Awaiter())
         {
+            // Another caller can have connected while the old connection was closing.
+            if (acquireLock && connection != null)
+            {
+                return;
+            }
+
+            // One that was never handed out, because preparing it failed.
             if (this.target != null)
             {
                 CloseConnection(this.target);
@@ -348,7 +363,8 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
                 LOG.LogInformation("Established shared NMS Connection: {Connection}", this.target);
             }
 
-            this.connection = GetSharedConnection(target, acquireLock);
+            // The lock is held here, whoever has taken it, and it is not reentrant.
+            this.connection = GetSharedConnection(target, false);
         }
     }
 
@@ -359,6 +375,26 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     public void OnException(Exception exception)
     {
         ResetConnection();
+    }
+
+    // Resets for an error of the given connection, unless it is no longer the shared one: an old connection can report
+    // errors while a new one is in use. ResetConnection() is called, as subclasses override it.
+    private void ResetFailedConnection(IConnection failed)
+    {
+        if (!ReferenceEquals(failed, target))
+        {
+            return;
+        }
+
+        failedConnection.Value = failed;
+        try
+        {
+            ResetConnection();
+        }
+        finally
+        {
+            failedConnection.Value = null;
+        }
     }
 
     /// <summary>
@@ -378,7 +414,9 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
         if (reconnectOnException)
         {
             //add reconnect exception handler first to exception chain.
-            con.ExceptionListener += this.OnException;
+            // It knows its connection: the shared one, also if a subclass hands a decorator of it to this method.
+            IConnection failing = target ?? con;
+            con.ExceptionListener += _ => ResetFailedConnection(failing);
         }
 
         if (ExceptionListener != null)
@@ -419,15 +457,14 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     /// <param name="con">The connection.</param>
     protected virtual void CloseConnection(IConnection con)
     {
-        LOG.LogDebug("Closing shared NMS Connection: {Connection}", this.target);
+        LOG.LogDebug("Closing shared NMS Connection: {Connection}", con);
 
         try
         {
             try
             {
-                if (this.started)
+                if (startedConnections.Remove(con))
                 {
-                    this.started = false;
                     con.Stop();
                 }
             }
@@ -460,25 +497,67 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     /// </summary>
     public void Dispose()
     {
-        ResetConnection();
+        try
+        {
+            ResetConnection();
+        }
+        finally
+        {
+            // A message handler can have asked for a connection while the old one was closing. It may still be in the
+            // making, which only a reset that takes the lock sees.
+            ResetConnection();
+        }
     }
 
     /// <summary>
     /// Resets the underlying shared Connection, to be reinitialized on next access.
     /// </summary>
+    /// <remarks>
+    /// Closing a connection waits for the message handlers that are at work on it. A handler that asks for a
+    /// connection meanwhile gets a new one. With a <see cref="ClientId"/>, the provider refuses that new connection
+    /// as long as the old one is open, and the handler gets an <c>InvalidClientIDException</c>.
+    /// </remarks>
     public virtual void ResetConnection()
     {
+        // Read once: it is for this call only.
+        IConnection failed = failedConnection.Value;
+        failedConnection.Value = null;
+
+        Action close;
         using (connectionMonitor.Lock())
         {
-            if (this.target != null)
+            // Another connection can have taken the place of the failed one while this call waited for the lock.
+            if (failed != null && !ReferenceEquals(failed, target))
             {
-                CloseConnection(this.target);
+                return;
             }
 
-            this.target = null;
-            this.connection = null;
+            close = DetachConnection();
         }
+
+        close();
     }
+
+    // Call with connectionMonitor held. Returns what closes the connection that is no longer shared, to be called without
+    // the lock: closing waits for the message handlers, and those may ask for a connection.
+    private Action DetachConnection()
+    {
+        IConnection detached = target;
+        target = null;
+        connection = null;
+        Action closeSessions = DetachSessions(detached);
+        return () =>
+        {
+            closeSessions?.Invoke();
+            if (detached != null)
+            {
+                CloseConnection(detached);
+            }
+        };
+    }
+
+    // Call with connectionMonitor held. Returns what closes the sessions that are kept for the given connection, if any.
+    private protected virtual Action DetachSessions(IConnection detached) => null;
 
     /// <summary>
     /// Wrap the given Connection with a proxy that delegates every method call to it
@@ -561,19 +640,13 @@ internal class CloseSupressingConnection : IConnection
     {
         // Handle start method: track started state.
         target.Start();
-        using (singleConnectionFactory.ConnectionMonitor.Lock())
-        {
-            singleConnectionFactory.IsStarted = true;
-        }
+        singleConnectionFactory.NoteStarted(target);
     }
 
     public async Task StartAsync()
     {
         await target.StartAsync().Awaiter();
-        using (await singleConnectionFactory.ConnectionMonitor.LockAsync().Awaiter())
-        {
-            singleConnectionFactory.IsStarted = true;
-        }
+        singleConnectionFactory.NoteStarted(target);
     }
 
     public void Stop()

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+using System.Runtime.CompilerServices;
 using Apache.NMS;
 using Microsoft.Extensions.Logging;
 using Spring.Messaging.Nms.Support;
@@ -58,8 +59,11 @@ public class CachingConnectionFactory : SingleConnectionFactory
 
     private volatile bool active = true;
 
-    private readonly Dictionary<AcknowledgementMode, List<ISession>> cachedSessions =
-        new Dictionary<AcknowledgementMode, List<ISession>>();
+    private readonly Dictionary<AcknowledgementMode, SessionList> cachedSessions =
+        new Dictionary<AcknowledgementMode, SessionList>();
+
+    // The connections that have been reset. Guarded by cachedSessions.
+    private readonly ConditionalWeakTable<IConnection, object> resetConnections = new ConditionalWeakTable<IConnection, object>();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CachingConnectionFactory"/> class.
@@ -150,34 +154,47 @@ public class CachingConnectionFactory : SingleConnectionFactory
     /// </summary>
     public override void ResetConnection()
     {
-        this.active = false;
+        base.ResetConnection();
+    }
+
+    // Retires the lists of the cache, so that no session of the old connection can return to one of them.
+    private protected override Action DetachSessions(IConnection detached)
+    {
+        List<ISession> idle = new List<ISession>();
         lock (cachedSessions)
         {
-            foreach (var pair in cachedSessions)
+            if (detached != null)
             {
-                var sessionList = pair.Value;
+                resetConnections.GetValue(detached, _ => new object());
+            }
+
+            foreach (SessionList sessionList in cachedSessions.Values)
+            {
                 lock (sessionList)
                 {
-                    foreach (ISession session in sessionList)
-                    {
-                        try
-                        {
-                            session.Close();
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.LogTrace(ex, "Could not close cached NMS Session");
-                        }
-                    }
+                    sessionList.Retired = true;
+                    idle.AddRange(sessionList);
+                    sessionList.Clear();
                 }
             }
 
             cachedSessions.Clear();
         }
 
-        this.active = true;
-        // Now proceed with actual closing of the shared Connection...
-        base.ResetConnection();
+        return () =>
+        {
+            foreach (ISession session in idle)
+            {
+                try
+                {
+                    session.Close();
+                }
+                catch (Exception ex)
+                {
+                    Log.LogTrace(ex, "Could not close cached NMS Session");
+                }
+            }
+        };
     }
 
     /// <summary>
@@ -194,12 +211,17 @@ public class CachingConnectionFactory : SingleConnectionFactory
 
     public override async Task<ISession> GetSessionAsync(IConnection con, AcknowledgementMode mode)
     {
-        List<ISession> sessionList;
+        SessionList sessionList;
         lock (cachedSessions)
         {
-            if (!cachedSessions.TryGetValue(mode, out sessionList))
+            if (resetConnections.TryGetValue(con, out _) && !ReferenceEquals(con, CurrentTarget))
             {
-                sessionList = new List<ISession>();
+                // A handler can still have a connection that is closing. Its sessions are not cached.
+                sessionList = new SessionList { Retired = true };
+            }
+            else if (!cachedSessions.TryGetValue(mode, out sessionList))
+            {
+                sessionList = new SessionList();
                 cachedSessions[mode] = sessionList;
             }
         }

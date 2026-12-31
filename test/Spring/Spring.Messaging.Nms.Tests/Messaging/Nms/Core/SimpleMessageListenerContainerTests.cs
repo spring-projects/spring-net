@@ -816,6 +816,7 @@ public class SimpleMessageListenerContainerTests
         Assert.That(Task.WaitAll(new[] { starting, disposing }, TimeSpan.FromSeconds(30)), Is.True);
         Assert.That(provider.Sessions, Is.Empty);
         Assert.That(container.IsRunning, Is.False);
+        Assert.That(container.Active, Is.False);
     }
 
     // A shared connection isn't closed by Shutdown(), so the container can go on with it.
@@ -841,6 +842,47 @@ public class SimpleMessageListenerContainerTests
         A.CallTo(() => listener.OnMessage(A<IMessage>._)).MustHaveHappenedOnceExactly();
         Assert.That(container.IsRunning, Is.True);
         A.CallTo(() => provider.Sessions[1].Close()).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void TheErrorHandlerIsCalledAfterAShutdownAndAStart()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        IErrorHandler errorHandler = A.Fake<IErrorHandler>();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        InvalidOperationException failure = new InvalidOperationException("Cannot handle the message");
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Throws(failure);
+        container.ErrorHandler = errorHandler;
+        Listen(connectionFactory, listener);
+        container.Shutdown();
+        Assert.That(container.Active, Is.False);
+
+        container.Start();
+        provider.Consumers[1].SendMessage(A.Fake<IMessage>());
+
+        Assert.That(container.Active, Is.True);
+        A.CallTo(() => errorHandler.HandleError(failure)).MustHaveHappenedOnceExactly();
+    }
+
+    // A listener's Start() takes no shutdown back.
+    [Test]
+    public void AHandlersStartAfterItsShutdownLeavesTheContainerInactive()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() =>
+        {
+            container.Shutdown();
+            container.Start();
+        });
+        Listen(connectionFactory, listener);
+
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+
+        Assert.That(container.Active, Is.False);
+        Assert.That(container.IsRunning, Is.False);
     }
 
     [Test]
@@ -877,6 +919,7 @@ public class SimpleMessageListenerContainerTests
 
         Assert.That(disposing.Wait(TimeSpan.FromSeconds(30)), Is.True);
         Assert.That(container.IsRunning, Is.False);
+        Assert.That(container.Active, Is.False);
         Assert.That(provider.Sessions, Has.Count.EqualTo(1));
     }
 

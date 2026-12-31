@@ -174,7 +174,12 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
                 return false;
             }
 
-            shutDown = false;
+            if (shutDown)
+            {
+                shutDown = false;
+                active = true;
+            }
+
             return true;
         }
     }

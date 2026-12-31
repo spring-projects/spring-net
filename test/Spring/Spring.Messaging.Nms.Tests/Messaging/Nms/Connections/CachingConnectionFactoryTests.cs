@@ -95,7 +95,8 @@ public class CachingConnectionFactoryTests
         ISession session3 = con1.CreateSession(AcknowledgementMode.Transactional);
         TestSession testSession3 = GetTestSession(session3);
         Assert.That(testSession3, Is.SameAs(testSession1));
-        Assert.That(session3, Is.SameAs(session1));
+        // An object of its own, which closing the first one again doesn't reach.
+        Assert.That(session3, Is.Not.SameAs(session1));
         Assert.That(testSession1.CreatedCount, Is.EqualTo(1));
         Assert.That(testSession1.CloseCount, Is.EqualTo(0));
     }
@@ -184,6 +185,214 @@ public class CachingConnectionFactoryTests
         Assert.That(tmpB, Is.SameAs(tmpA));
     }
 #endif
+
+    [Test]
+    public void ASessionCanBeHadWhileACachedOneCloses()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection connection = A.Fake<IConnection>();
+        ISession first = A.Fake<ISession>();
+        ISession second = A.Fake<ISession>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
+        A.CallTo(() => connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge))
+            .ReturnsNextFromSequence(Task.FromResult(first), Task.FromResult(second));
+        CachingConnectionFactory cachingConnectionFactory = new CachingConnectionFactory(connectionFactory);
+        cachingConnectionFactory.CreateConnection().CreateSession().Close();
+        bool answered = false;
+        // A message handler that the close of the session waits for.
+        A.CallTo(() => first.CloseAsync()).Invokes(() => answered = Task
+            .Run(() => cachingConnectionFactory.CreateConnection().CreateSession())
+            .Wait(TimeSpan.FromSeconds(10)));
+
+        // On a thread pool thread, which doesn't keep the test run alive if it hangs.
+        Task resetting = Task.Run(cachingConnectionFactory.ResetConnection);
+
+        Assert.That(resetting.Wait(TimeSpan.FromSeconds(30)), Is.True, "ResetConnection() hangs");
+        Assert.That(answered, Is.True, "the close and the handler wait for each other");
+    }
+
+    [Test]
+    public void NoNewSessionOfAClosingConnectionGetsIntoTheCache()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection first = A.Fake<IConnection>();
+        IConnection second = A.Fake<IConnection>();
+        ISession stale = A.Fake<ISession>();
+        ISession fresh = A.Fake<ISession>();
+        A.CallTo(() => connectionFactory.CreateConnection()).ReturnsNextFromSequence(first, second);
+        A.CallTo(() => first.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge)).Returns(stale);
+        A.CallTo(() => second.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge)).Returns(fresh);
+        CachingConnectionFactory cachingConnectionFactory = new CachingConnectionFactory(connectionFactory);
+        IConnection old = cachingConnectionFactory.CreateConnection();
+        // A message handler that still has the old connection, while that one closes.
+        A.CallTo(() => first.Close()).Invokes(() => old.CreateSession().Close());
+
+        Assert.That(Task.Run(cachingConnectionFactory.ResetConnection).Wait(TimeSpan.FromSeconds(30)), Is.True,
+            "ResetConnection() hangs");
+        ISession session = cachingConnectionFactory.CreateConnection().CreateSession();
+
+        Assert.That(((IDecoratorSession) session).TargetSession, Is.SameAs(fresh));
+        A.CallTo(() => stale.CloseAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ASessionThatIsClosedAfterAResetIsNotCached()
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection connection = A.Fake<IConnection>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
+        A.CallTo(() => connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge)).Returns(target);
+        CachingConnectionFactory cachingConnectionFactory = new CachingConnectionFactory(connectionFactory);
+        ISession session = cachingConnectionFactory.CreateConnection().CreateSession();
+
+        cachingConnectionFactory.ResetConnection();
+        session.Close();
+
+        A.CallTo(() => target.CloseAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ASessionThatIsClosedTwiceStaysOpenInTheCache([Values] bool inUsing)
+    {
+        ISession target = A.Fake<ISession>();
+        IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, target, A.Fake<ISession>());
+        ISession session = connection.CreateSession();
+
+        if (inUsing)
+        {
+            using (session)
+            {
+                session.Close();
+            }
+        }
+        else
+        {
+            session.Close();
+            session.Close();
+        }
+
+        ISession next = connection.CreateSession();
+        next.CreateTextMessage();
+
+        Assert.That(((IDecoratorSession) next).TargetSession, Is.SameAs(target));
+        A.CallTo(() => target.CloseAsync()).MustNotHaveHappened();
+        A.CallTo(() => target.Dispose()).MustNotHaveHappened();
+    }
+
+    [Test]
+    public void ASecondCloseLeavesTheNextUseOfTheSessionAlone([Values] bool dispose)
+    {
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.Transacted).Returns(true);
+        ISession other = A.Fake<ISession>();
+        IConnection connection = CachingConnection(AcknowledgementMode.Transactional, target, other);
+        ISession first = connection.CreateSession(AcknowledgementMode.Transactional);
+        first.Close();
+        ISession second = connection.CreateSession(AcknowledgementMode.Transactional);
+        second.CreateTextMessage();
+
+        if (dispose)
+        {
+            first.Dispose();
+        }
+        else
+        {
+            first.Close();
+        }
+
+        A.CallTo(() => target.RollbackAsync()).MustNotHaveHappened();
+        A.CallTo(() => target.Dispose()).MustNotHaveHappened();
+        ISession third = connection.CreateSession(AcknowledgementMode.Transactional);
+        Assert.That(((IDecoratorSession) third).TargetSession, Is.SameAs(other), "the session is still in use");
+    }
+
+    [Test]
+    public void ASecondCloseDoesNotCacheASessionThatWasClosed()
+    {
+        ISession cached = A.Fake<ISession>();
+        ISession closed = A.Fake<ISession>();
+        IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, cached, closed, A.Fake<ISession>());
+        ISession first = connection.CreateSession();
+        ISession second = connection.CreateSession();
+        first.Close();
+        second.Close(); // the cache is full
+        connection.CreateSession(); // takes the cached one
+
+        second.Close();
+
+        ISession next = connection.CreateSession();
+        Assert.That(((IDecoratorSession) next).TargetSession, Is.Not.SameAs(closed));
+        A.CallTo(() => closed.CloseAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void SessionsThatCloseAtOnceDoNotOverfillTheCache()
+    {
+        ISession slow = A.Fake<ISession>();
+        ISession quick = A.Fake<ISession>();
+        TaskCompletionSource<bool> rollback = new TaskCompletionSource<bool>();
+        A.CallTo(() => slow.Transacted).Returns(true);
+        A.CallTo(() => slow.RollbackAsync()).Returns(rollback.Task);
+        IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, slow, quick);
+        ISession first = connection.CreateSession();
+        ISession second = connection.CreateSession();
+        first.CreateTextMessage();
+
+        Task closing = first.CloseAsync(); // waits for the rollback, having found room
+        second.Close();
+        rollback.SetResult(true);
+
+        Assert.That(closing.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        A.CallTo(() => slow.CloseAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void ADisposedProducerIsNotUsedAgain()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, A.Fake<ISession>(), A.Fake<ISession>());
+        IMessageProducer disposed;
+        using (ISession session = connection.CreateSession())
+        using (IMessageProducer producer = session.CreateProducer(queue))
+        {
+            disposed = ((CachedMessageProducer) producer).Target;
+        }
+
+        ISession next = connection.CreateSession();
+
+        Assert.That(((CachedMessageProducer) next.CreateProducer(queue)).Target, Is.Not.SameAs(disposed));
+    }
+
+    [Test]
+    public void ASessionWhoseRollbackFailedIsNotCachedWithoutOne()
+    {
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.Transacted).Returns(true);
+        A.CallTo(() => target.RollbackAsync())
+            .ReturnsNextFromSequence(Task.FromException(new NMSException("rollback")), Task.CompletedTask);
+        IConnection connection = CachingConnection(AcknowledgementMode.Transactional, target, A.Fake<ISession>());
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        session.CreateTextMessage();
+
+        Assert.That(() => session.Close(), Throws.InstanceOf<NMSException>());
+        session.Close();
+
+        A.CallTo(() => target.RollbackAsync()).MustHaveHappenedTwiceExactly();
+        ISession next = connection.CreateSession(AcknowledgementMode.Transactional);
+        Assert.That(((IDecoratorSession) next).TargetSession, Is.SameAs(target), "cached once rolled back");
+    }
+
+    // A connection of a CachingConnectionFactory that caches one session, whose sessions are the given ones.
+    private static IConnection CachingConnection(AcknowledgementMode mode, params ISession[] sessions)
+    {
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection connection = A.Fake<IConnection>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(connection);
+        A.CallTo(() => connection.CreateSessionAsync(mode))
+            .ReturnsNextFromSequence(sessions.Select(session => Task.FromResult(session)).ToArray());
+        return new CachingConnectionFactory(connectionFactory) { SessionCacheSize = 1 }.CreateConnection();
+    }
 
     private IConnectionFactory CreateConnectionFactory()
     {
