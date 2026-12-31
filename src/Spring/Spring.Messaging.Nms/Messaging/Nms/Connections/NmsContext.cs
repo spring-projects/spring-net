@@ -15,17 +15,34 @@
 //  */
 
 using Apache.NMS;
+using Microsoft.Extensions.Logging;
 using Spring.Messaging.Nms.Support;
 
 namespace Spring.Messaging.Nms.Connections;
 
 internal class NmsContext : INMSContext
 {
+    private static readonly ILogger<NmsContext> Log = LogManager.GetLogger<NmsContext>();
+
     private readonly IConnection connection;
-    private ISession session;
-    private readonly SemaphoreSlimLock lockRoot = new SemaphoreSlimLock();
     private readonly AcknowledgementMode acknowledgementMode;
     private bool autoStart = true;
+    private ISession session;
+
+    // Held while the session or a consumer is created, so that a close waits for it and nothing is created after.
+    private readonly SemaphoreSlimLock lockRoot = new SemaphoreSlimLock();
+
+    // How far the context is closed, guarded by ownLock. A close can fail, and the next one then tries again.
+    private bool closing; // nothing new is made
+    private bool closeUnderWay; // a call is closing the session
+    private bool sessionEnded; // the session is not given out any more, also if it is still to be closed
+
+    // What the context gives back when it is closed, guarded by ownLock. The connection is shared and outlives it.
+    private readonly object ownLock = new object();
+    private readonly HashSet<NmsConsumer> consumers = new HashSet<NmsConsumer>();
+    private ExceptionListener exceptionListeners;
+    private ConnectionInterruptedListener interruptedListeners;
+    private ConnectionResumedListener resumedListeners;
 
     public NmsContext(IConnection connection, AcknowledgementMode acknowledgementMode)
     {
@@ -35,7 +52,14 @@ internal class NmsContext : INMSContext
 
     public void Dispose()
     {
-        connection.Dispose();
+        try
+        {
+            Close();
+        }
+        catch (Exception ex)
+        {
+            Log.LogDebug(ex, "Could not close NMS context");
+        }
     }
 
     public void Start()
@@ -67,112 +91,114 @@ internal class NmsContext : INMSContext
 
     public INMSProducer CreateProducer()
     {
-        return CreateProducerAsync().GetAsyncResult();
+        ISession current = GetSession();
+        return new NmsProducer(current, current.CreateProducer(), ThrowIfSessionEnded);
     }
 
     public async Task<INMSProducer> CreateProducerAsync()
     {
-        return new NmsProducer(await GetSessionAsync().Awaiter());
+        ISession current = await GetSessionAsync().Awaiter();
+        return new NmsProducer(current, await current.CreateProducerAsync().Awaiter(), ThrowIfSessionEnded);
     }
 
     public INMSConsumer CreateConsumer(IDestination destination)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateConsumer(destination)));
+        return PrepareConsumer(NewConsumer(s => s.CreateConsumer(destination)));
     }
 
     public INMSConsumer CreateConsumer(IDestination destination, string selector)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateConsumer(destination, selector)));
+        return PrepareConsumer(NewConsumer(s => s.CreateConsumer(destination, selector)));
     }
 
     public INMSConsumer CreateConsumer(IDestination destination, string selector, bool noLocal)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateConsumer(destination, selector, noLocal)));
+        return PrepareConsumer(NewConsumer(s => s.CreateConsumer(destination, selector, noLocal)));
     }
 
     public INMSConsumer CreateDurableConsumer(ITopic destination, string subscriptionName)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateDurableConsumer(destination, subscriptionName)));
+        return PrepareConsumer(NewConsumer(s => s.CreateDurableConsumer(destination, subscriptionName)));
     }
 
     public INMSConsumer CreateDurableConsumer(ITopic destination, string subscriptionName, string selector)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateDurableConsumer(destination, subscriptionName, selector)));
+        return PrepareConsumer(NewConsumer(s => s.CreateDurableConsumer(destination, subscriptionName, selector)));
     }
 
     public INMSConsumer CreateDurableConsumer(ITopic destination, string subscriptionName, string selector, bool noLocal)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateDurableConsumer(destination, subscriptionName, selector, noLocal)));
+        return PrepareConsumer(NewConsumer(s => s.CreateDurableConsumer(destination, subscriptionName, selector, noLocal)));
     }
 
     public INMSConsumer CreateSharedConsumer(ITopic destination, string subscriptionName)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateSharedConsumer(destination, subscriptionName)));
+        return PrepareConsumer(NewConsumer(s => s.CreateSharedConsumer(destination, subscriptionName)));
     }
 
     public INMSConsumer CreateSharedConsumer(ITopic destination, string subscriptionName, string selector)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateSharedConsumer(destination, subscriptionName, selector)));
+        return PrepareConsumer(NewConsumer(s => s.CreateSharedConsumer(destination, subscriptionName, selector)));
     }
 
     public INMSConsumer CreateSharedDurableConsumer(ITopic destination, string subscriptionName)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateSharedDurableConsumer(destination, subscriptionName)));
+        return PrepareConsumer(NewConsumer(s => s.CreateSharedDurableConsumer(destination, subscriptionName)));
     }
 
     public INMSConsumer CreateSharedDurableConsumer(ITopic destination, string subscriptionName, string selector)
     {
-        return PrepareConsumer(new NmsConsumer(session.CreateSharedDurableConsumer(destination, subscriptionName, selector)));
+        return PrepareConsumer(NewConsumer(s => s.CreateSharedDurableConsumer(destination, subscriptionName, selector)));
     }
 
-    public async Task<INMSConsumer> CreateConsumerAsync(IDestination destination)
+    public Task<INMSConsumer> CreateConsumerAsync(IDestination destination)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateConsumerAsync(destination).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateConsumerAsync(destination));
     }
 
-    public async Task<INMSConsumer> CreateConsumerAsync(IDestination destination, string selector)
+    public Task<INMSConsumer> CreateConsumerAsync(IDestination destination, string selector)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateConsumerAsync(destination, selector).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateConsumerAsync(destination, selector));
     }
 
-    public async Task<INMSConsumer> CreateConsumerAsync(IDestination destination, string selector, bool noLocal)
+    public Task<INMSConsumer> CreateConsumerAsync(IDestination destination, string selector, bool noLocal)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateConsumerAsync(destination, selector, noLocal).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateConsumerAsync(destination, selector, noLocal));
     }
 
-    public async Task<INMSConsumer> CreateDurableConsumerAsync(ITopic destination, string subscriptionName)
+    public Task<INMSConsumer> CreateDurableConsumerAsync(ITopic destination, string subscriptionName)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateDurableConsumerAsync(destination, subscriptionName).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateDurableConsumerAsync(destination, subscriptionName));
     }
 
-    public async Task<INMSConsumer> CreateDurableConsumerAsync(ITopic destination, string subscriptionName, string selector)
+    public Task<INMSConsumer> CreateDurableConsumerAsync(ITopic destination, string subscriptionName, string selector)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateDurableConsumerAsync(destination, subscriptionName, selector).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateDurableConsumerAsync(destination, subscriptionName, selector));
     }
 
-    public async Task<INMSConsumer> CreateDurableConsumerAsync(ITopic destination, string subscriptionName, string selector, bool noLocal)
+    public Task<INMSConsumer> CreateDurableConsumerAsync(ITopic destination, string subscriptionName, string selector, bool noLocal)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateDurableConsumerAsync(destination, subscriptionName, selector, noLocal).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateDurableConsumerAsync(destination, subscriptionName, selector, noLocal));
     }
 
-    public async Task<INMSConsumer> CreateSharedConsumerAsync(ITopic destination, string subscriptionName)
+    public Task<INMSConsumer> CreateSharedConsumerAsync(ITopic destination, string subscriptionName)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateSharedConsumerAsync(destination, subscriptionName).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateSharedConsumerAsync(destination, subscriptionName));
     }
 
-    public async Task<INMSConsumer> CreateSharedConsumerAsync(ITopic destination, string subscriptionName, string selector)
+    public Task<INMSConsumer> CreateSharedConsumerAsync(ITopic destination, string subscriptionName, string selector)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateSharedConsumerAsync(destination, subscriptionName, selector).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateSharedConsumerAsync(destination, subscriptionName, selector));
     }
 
-    public async Task<INMSConsumer> CreateSharedDurableConsumerAsync(ITopic destination, string subscriptionName)
+    public Task<INMSConsumer> CreateSharedDurableConsumerAsync(ITopic destination, string subscriptionName)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateSharedDurableConsumerAsync(destination, subscriptionName).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateSharedDurableConsumerAsync(destination, subscriptionName));
     }
 
-    public async Task<INMSConsumer> CreateSharedDurableConsumerAsync(ITopic destination, string subscriptionName, string selector)
+    public Task<INMSConsumer> CreateSharedDurableConsumerAsync(ITopic destination, string subscriptionName, string selector)
     {
-        return await PrepareConsumerAsync(new NmsConsumer(await session.CreateSharedDurableConsumerAsync(destination, subscriptionName, selector).Awaiter())).Awaiter();
+        return NewConsumerAsync(s => s.CreateSharedDurableConsumerAsync(destination, subscriptionName, selector));
     }
 
     public void Unsubscribe(string name)
@@ -182,7 +208,7 @@ internal class NmsContext : INMSContext
 
     public Task UnsubscribeAsync(string name)
     {
-        return GetSession().UnsubscribeAsync(name);
+        return WithSessionAsync(s => s.UnsubscribeAsync(name));
     }
 
     public IQueueBrowser CreateBrowser(IQueue queue)
@@ -192,7 +218,7 @@ internal class NmsContext : INMSContext
 
     public Task<IQueueBrowser> CreateBrowserAsync(IQueue queue)
     {
-        return GetSession().CreateBrowserAsync(queue);
+        return WithSessionAsync(s => s.CreateBrowserAsync(queue));
     }
 
     public IQueueBrowser CreateBrowser(IQueue queue, string selector)
@@ -202,7 +228,7 @@ internal class NmsContext : INMSContext
 
     public Task<IQueueBrowser> CreateBrowserAsync(IQueue queue, string selector)
     {
-        return GetSession().CreateBrowserAsync(queue, selector);
+        return WithSessionAsync(s => s.CreateBrowserAsync(queue, selector));
     }
 
     public IQueue GetQueue(string name)
@@ -212,7 +238,7 @@ internal class NmsContext : INMSContext
 
     public Task<IQueue> GetQueueAsync(string name)
     {
-        return GetSession().GetQueueAsync(name);
+        return WithSessionAsync(s => s.GetQueueAsync(name));
     }
 
     public ITopic GetTopic(string name)
@@ -222,7 +248,7 @@ internal class NmsContext : INMSContext
 
     public Task<ITopic> GetTopicAsync(string name)
     {
-        return GetSession().GetTopicAsync(name);
+        return WithSessionAsync(s => s.GetTopicAsync(name));
     }
 
     public ITemporaryQueue CreateTemporaryQueue()
@@ -232,7 +258,7 @@ internal class NmsContext : INMSContext
 
     public Task<ITemporaryQueue> CreateTemporaryQueueAsync()
     {
-        return GetSession().CreateTemporaryQueueAsync();
+        return WithSessionAsync(s => s.CreateTemporaryQueueAsync());
     }
 
     public ITemporaryTopic CreateTemporaryTopic()
@@ -242,7 +268,7 @@ internal class NmsContext : INMSContext
 
     public Task<ITemporaryTopic> CreateTemporaryTopicAsync()
     {
-        return GetSession().CreateTemporaryTopicAsync();
+        return WithSessionAsync(s => s.CreateTemporaryTopicAsync());
     }
 
     public IMessage CreateMessage()
@@ -252,7 +278,7 @@ internal class NmsContext : INMSContext
 
     public Task<IMessage> CreateMessageAsync()
     {
-        return GetSession().CreateMessageAsync();
+        return WithSessionAsync(s => s.CreateMessageAsync());
     }
 
     public ITextMessage CreateTextMessage()
@@ -262,7 +288,7 @@ internal class NmsContext : INMSContext
 
     public Task<ITextMessage> CreateTextMessageAsync()
     {
-        return GetSession().CreateTextMessageAsync();
+        return WithSessionAsync(s => s.CreateTextMessageAsync());
     }
 
     public ITextMessage CreateTextMessage(string text)
@@ -272,7 +298,7 @@ internal class NmsContext : INMSContext
 
     public Task<ITextMessage> CreateTextMessageAsync(string text)
     {
-        return GetSession().CreateTextMessageAsync(text);
+        return WithSessionAsync(s => s.CreateTextMessageAsync(text));
     }
 
     public IMapMessage CreateMapMessage()
@@ -282,7 +308,7 @@ internal class NmsContext : INMSContext
 
     public Task<IMapMessage> CreateMapMessageAsync()
     {
-        return GetSession().CreateMapMessageAsync();
+        return WithSessionAsync(s => s.CreateMapMessageAsync());
     }
 
     public IObjectMessage CreateObjectMessage(object body)
@@ -292,7 +318,7 @@ internal class NmsContext : INMSContext
 
     public Task<IObjectMessage> CreateObjectMessageAsync(object body)
     {
-        return GetSession().CreateObjectMessageAsync(body);
+        return WithSessionAsync(s => s.CreateObjectMessageAsync(body));
     }
 
     public IBytesMessage CreateBytesMessage()
@@ -302,7 +328,7 @@ internal class NmsContext : INMSContext
 
     public Task<IBytesMessage> CreateBytesMessageAsync()
     {
-        return GetSession().CreateBytesMessageAsync();
+        return WithSessionAsync(s => s.CreateBytesMessageAsync());
     }
 
     public IBytesMessage CreateBytesMessage(byte[] body)
@@ -312,7 +338,7 @@ internal class NmsContext : INMSContext
 
     public Task<IBytesMessage> CreateBytesMessageAsync(byte[] body)
     {
-        return GetSession().CreateBytesMessageAsync(body);
+        return WithSessionAsync(s => s.CreateBytesMessageAsync(body));
     }
 
     public IStreamMessage CreateStreamMessage()
@@ -322,19 +348,79 @@ internal class NmsContext : INMSContext
 
     public Task<IStreamMessage> CreateStreamMessageAsync()
     {
-        return GetSession().CreateStreamMessageAsync();
+        return WithSessionAsync(s => s.CreateStreamMessageAsync());
     }
 
     public void Close()
     {
-        session?.Close();
+        // Only what this context made is its own: it shares the connection, which the factory closes.
+        NmsConsumer[] open;
+        ISession ending;
+        using (lockRoot.Lock())
+        {
+            (open, ending) = BeginClose();
+        }
+
+        if (ending == null)
+        {
+            return;
+        }
+
+        try
+        {
+            ending = PrepareClose(open, ending);
+            try
+            {
+                ending.Close();
+                SessionClosed();
+            }
+            catch when (ending is IDecoratorSession)
+            {
+                // It couldn't go back to its cache, so what it wraps is closed.
+                KeepTarget(ending).Close();
+                SessionClosed();
+                throw;
+            }
+        }
+        finally
+        {
+            EndCloseAttempt();
+        }
     }
 
     public async Task CloseAsync()
     {
-        if (session != null)
+        NmsConsumer[] open;
+        ISession ending;
+        using (await lockRoot.LockAsync().Awaiter())
         {
-            await session.CloseAsync().Awaiter();
+            (open, ending) = BeginClose();
+        }
+
+        if (ending == null)
+        {
+            return;
+        }
+
+        try
+        {
+            ending = PrepareClose(open, ending);
+            try
+            {
+                await ending.CloseAsync().Awaiter();
+                SessionClosed();
+            }
+            catch when (ending is IDecoratorSession)
+            {
+                // It couldn't go back to its cache, so what it wraps is closed.
+                await KeepTarget(ending).CloseAsync().Awaiter();
+                SessionClosed();
+                throw;
+            }
+        }
+        finally
+        {
+            EndCloseAttempt();
         }
     }
 
@@ -345,7 +431,7 @@ internal class NmsContext : INMSContext
 
     public Task RecoverAsync()
     {
-        return GetSession().RecoverAsync();
+        return WithSessionAsync(s => s.RecoverAsync());
     }
 
     public void Acknowledge()
@@ -355,7 +441,7 @@ internal class NmsContext : INMSContext
 
     public Task AcknowledgeAsync()
     {
-        return GetSession().AcknowledgeAsync();
+        return WithSessionAsync(s => s.AcknowledgeAsync());
     }
 
     public void Commit()
@@ -365,7 +451,7 @@ internal class NmsContext : INMSContext
 
     public Task CommitAsync()
     {
-        return GetSession().CommitAsync();
+        return WithSessionAsync(s => s.CommitAsync());
     }
 
     public void Rollback()
@@ -375,7 +461,7 @@ internal class NmsContext : INMSContext
 
     public Task RollbackAsync()
     {
-        return GetSession().RollbackAsync();
+        return WithSessionAsync(s => s.RollbackAsync());
     }
 
     public void PurgeTempDestinations()
@@ -437,20 +523,77 @@ internal class NmsContext : INMSContext
 
     public event ExceptionListener ExceptionListener
     {
-        add => connection.ExceptionListener += value;
-        remove => connection.ExceptionListener -= value;
+        add
+        {
+            lock (ownLock)
+            {
+                ThrowIfClosing();
+                connection.ExceptionListener += value;
+                exceptionListeners += value;
+            }
+        }
+        remove
+        {
+            lock (ownLock)
+            {
+                // Once closing, the handlers are off, and another user of the connection may have added the same one.
+                if (!closing)
+                {
+                    connection.ExceptionListener -= value;
+                    exceptionListeners -= value;
+                }
+            }
+        }
     }
 
     public event ConnectionInterruptedListener ConnectionInterruptedListener
     {
-        add => connection.ConnectionInterruptedListener += value;
-        remove => connection.ConnectionInterruptedListener -= value;
+        add
+        {
+            lock (ownLock)
+            {
+                ThrowIfClosing();
+                connection.ConnectionInterruptedListener += value;
+                interruptedListeners += value;
+            }
+        }
+        remove
+        {
+            lock (ownLock)
+            {
+                // Once closing, the handlers are off, and another user of the connection may have added the same one.
+                if (!closing)
+                {
+                    connection.ConnectionInterruptedListener -= value;
+                    interruptedListeners -= value;
+                }
+            }
+        }
     }
 
     public event ConnectionResumedListener ConnectionResumedListener
     {
-        add => connection.ConnectionResumedListener += value;
-        remove => connection.ConnectionResumedListener -= value;
+        add
+        {
+            lock (ownLock)
+            {
+                ThrowIfClosing();
+                connection.ConnectionResumedListener += value;
+                resumedListeners += value;
+            }
+        }
+        remove
+        {
+            lock (ownLock)
+            {
+                // Once closing, the handlers are off, and another user of the connection may have added the same one.
+                if (!closing)
+                {
+                    connection.ConnectionResumedListener -= value;
+                    resumedListeners -= value;
+                }
+            }
+        }
     }
 
     private INMSConsumer PrepareConsumer(INMSConsumer consumer)
@@ -468,6 +611,200 @@ internal class NmsContext : INMSContext
         return consumer;
     }
 
+    private NmsConsumer NewConsumer(Func<ISession, IMessageConsumer> create)
+    {
+        using (lockRoot.Lock())
+        {
+            ThrowIfClosing();
+            return Track(create(OpenSessionAsync().GetAsyncResult()));
+        }
+    }
+
+    private async Task<INMSConsumer> NewConsumerAsync(Func<ISession, Task<IMessageConsumer>> create)
+    {
+        NmsConsumer consumer;
+        using (await lockRoot.LockAsync().Awaiter())
+        {
+            ThrowIfClosing();
+            ISession current = await OpenSessionAsync().Awaiter();
+            consumer = Track(await create(current).Awaiter());
+        }
+
+        return await PrepareConsumerAsync(consumer).Awaiter();
+    }
+
+    private NmsConsumer Track(IMessageConsumer target)
+    {
+        NmsConsumer consumer = new NmsConsumer(target, Forget);
+        lock (ownLock)
+        {
+            consumers.Add(consumer);
+        }
+
+        return consumer;
+    }
+
+    private void Forget(NmsConsumer consumer)
+    {
+        lock (ownLock)
+        {
+            consumers.Remove(consumer);
+        }
+    }
+
+    // The caller holds lockRoot. From here on the context makes nothing new. Returns what this call has to close:
+    // nothing if there is no session left, or if another call is at it.
+    private (NmsConsumer[] Consumers, ISession Session) BeginClose()
+    {
+        lock (ownLock)
+        {
+            if (!closing)
+            {
+                closing = true;
+
+                // One at a time: a combined delegate is only removed where the connection has it in one piece.
+                foreach (ExceptionListener listener in Each(exceptionListeners))
+                {
+                    connection.ExceptionListener -= listener;
+                }
+
+                foreach (ConnectionInterruptedListener listener in Each(interruptedListeners))
+                {
+                    connection.ConnectionInterruptedListener -= listener;
+                }
+
+                foreach (ConnectionResumedListener listener in Each(resumedListeners))
+                {
+                    connection.ConnectionResumedListener -= listener;
+                }
+            }
+
+            if (closeUnderWay || session == null)
+            {
+                return (Array.Empty<NmsConsumer>(), null);
+            }
+
+            closeUnderWay = true;
+            NmsConsumer[] open = consumers.ToArray();
+            consumers.Clear();
+            return (open, session);
+        }
+    }
+
+    private void SessionClosed()
+    {
+        lock (ownLock)
+        {
+            session = null;
+        }
+    }
+
+    private void EndCloseAttempt()
+    {
+        lock (ownLock)
+        {
+            closeUnderWay = false;
+        }
+    }
+
+    // Keeps the session that the given one wraps, as what is left to close.
+    private ISession KeepTarget(ISession wrapper)
+    {
+        ISession target = ConnectionFactoryUtils.GetTargetSession(wrapper);
+        lock (ownLock)
+        {
+            sessionEnded = true;
+            return session = target;
+        }
+    }
+
+    private static IEnumerable<Delegate> Each(Delegate combined)
+    {
+        return combined?.GetInvocationList() ?? Array.Empty<Delegate>();
+    }
+
+    // Returns what to close for the given session. Outside the locks: a message handler that the close of a consumer
+    // or of the session waits for may use the context.
+    private ISession PrepareClose(NmsConsumer[] open, ISession ending)
+    {
+        // ActiveMQ acknowledges a message when its consumer is closed just before the listener gets it, while closing the
+        // session lets it finish that message first. So a cached session with a listener does not go back to its cache.
+        if (ending is CachedSession && open.Any(consumer => consumer.HasListener))
+        {
+            ISession target = ConnectionFactoryUtils.GetTargetSession(ending);
+            lock (ownLock)
+            {
+                return session = target;
+            }
+        }
+
+        // A wrapper, such as a cached session, keeps the consumers that are not disposed, and can give its session to
+        // another caller once it is closed.
+        if (ending is IDecoratorSession)
+        {
+            lock (ownLock)
+            {
+                sessionEnded = true;
+            }
+
+            DisposeConsumers(open);
+        }
+
+        // Closing any other session closes its consumers.
+        return ending;
+    }
+
+    private static void DisposeConsumers(NmsConsumer[] open)
+    {
+        foreach (NmsConsumer consumer in open)
+        {
+            try
+            {
+                consumer.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Log.LogDebug(ex, "Could not close NMS consumer");
+            }
+        }
+    }
+
+    private void ThrowIfClosing()
+    {
+        lock (ownLock)
+        {
+            if (closing)
+            {
+                throw new IllegalStateException("The NMSContext is closed.");
+            }
+        }
+    }
+
+    // While a session closes, the handlers that it waits for can still use it, unless it goes back to a cache.
+    private void ThrowIfSessionEnded()
+    {
+        lock (ownLock)
+        {
+            if (sessionEnded || (closing && session == null))
+            {
+                throw new IllegalStateException("The NMSContext is closed.");
+            }
+        }
+    }
+
+    // For the methods that return a task: they don't block while the session is opened.
+    private async Task<T> WithSessionAsync<T>(Func<ISession, Task<T>> action)
+    {
+        ISession current = await GetSessionAsync().Awaiter();
+        return await action(current).Awaiter();
+    }
+
+    private async Task WithSessionAsync(Func<ISession, Task> action)
+    {
+        ISession current = await GetSessionAsync().Awaiter();
+        await action(current).Awaiter();
+    }
+
     private ISession GetSession()
     {
         return GetSessionAsync().GetAsyncResult();
@@ -475,17 +812,24 @@ internal class NmsContext : INMSContext
 
     private async Task<ISession> GetSessionAsync()
     {
-        if (session == null)
+        using (await lockRoot.LockAsync().Awaiter())
         {
-            using (await lockRoot.LockAsync().Awaiter())
+            return await OpenSessionAsync().Awaiter();
+        }
+    }
+
+    // The caller holds lockRoot.
+    private async Task<ISession> OpenSessionAsync()
+    {
+        lock (ownLock)
+        {
+            ThrowIfSessionEnded();
+            if (session != null)
             {
-                if (session == null)
-                {
-                    session = await connection.CreateSessionAsync(acknowledgementMode).Awaiter();
-                }
+                return session;
             }
         }
 
-        return session;
+        return session = await connection.CreateSessionAsync(acknowledgementMode).Awaiter();
     }
 }

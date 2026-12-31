@@ -56,6 +56,22 @@ public class SingleConnectionFactoryTests
     }
 
     [Test]
+    public void DisposingTheSharedConnectionLeavesItOpen()
+    {
+        IConnection connection = A.Fake<IConnection>();
+        SingleConnectionFactory scf = new SingleConnectionFactory(connection);
+
+        using (scf.CreateConnection())
+        {
+        }
+
+        A.CallTo(() => connection.Dispose()).MustNotHaveHappened();
+        A.CallTo(() => connection.Close()).MustNotHaveHappened();
+        scf.Dispose();
+        A.CallTo(() => connection.Close()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
     public void UsingConnectionFactory()
     {
         IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();

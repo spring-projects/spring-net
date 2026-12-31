@@ -49,6 +49,9 @@ public class CachedMessageProducer : IMessageProducer
 
     private bool disableMessageTimestamp;
 
+    // The session that handed this out, which is told of each send. Null for a producer that a caller made.
+    private CachedSession session;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="CachedMessageProducer"/> class,
     /// with the settings that the target has now.
@@ -76,7 +79,12 @@ public class CachedMessageProducer : IMessageProducer
 
     // The session keeps a producer that it never hands out, so a copy of it has the settings that the shared producer
     // was created with.
-    internal CachedMessageProducer Copy() => (CachedMessageProducer) MemberwiseClone();
+    internal CachedMessageProducer Copy(CachedSession owner)
+    {
+        CachedMessageProducer copy = (CachedMessageProducer) MemberwiseClone();
+        copy.session = owner;
+        return copy;
+    }
 
     /// <summary>
     /// Gets the target MessageProducer, the producer we are 'wrapping'
@@ -198,6 +206,8 @@ public class CachedMessageProducer : IMessageProducer
     // Before a send: the target is shared, and may have the settings of another producer.
     private void PrepareTarget()
     {
+        session?.MarkTransactionOpen();
+
         if (target.DeliveryMode != msgDeliveryMode)
         {
             target.DeliveryMode = msgDeliveryMode;

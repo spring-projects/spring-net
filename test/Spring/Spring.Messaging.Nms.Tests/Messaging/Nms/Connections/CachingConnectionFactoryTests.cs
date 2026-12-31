@@ -766,6 +766,266 @@ public class CachingConnectionFactoryTests
     }
 
     // A connection of a CachingConnectionFactory that caches one session, whose sessions are the given ones.
+    // The next user of the session commits: what the one before did since its last commit must be gone by then.
+    [Test]
+    public async Task WhatIsSentAfterACommitIsRolledBack(
+        [Values] bool withDestination, [Values] bool explicitQos, [Values] bool asynchronous)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessage message = A.Fake<IMessage>();
+        var (connection, target, done) = TransactedSession();
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        IMessageProducer producer = session.CreateProducer(queue);
+        producer.Send(message);
+        session.Commit();
+
+        const MsgDeliveryMode mode = MsgDeliveryMode.Persistent;
+        const MsgPriority priority = MsgPriority.Normal;
+        TimeSpan timeToLive = TimeSpan.Zero;
+        switch (withDestination, explicitQos, asynchronous)
+        {
+            case (false, false, false): producer.Send(message); break;
+            case (false, true, false): producer.Send(message, mode, priority, timeToLive); break;
+            case (true, false, false): producer.Send(queue, message); break;
+            case (true, true, false): producer.Send(queue, message, mode, priority, timeToLive); break;
+            case (false, false, true): await producer.SendAsync(message); break;
+            case (false, true, true): await producer.SendAsync(message, mode, priority, timeToLive); break;
+            case (true, false, true): await producer.SendAsync(queue, message); break;
+            case (true, true, true): await producer.SendAsync(queue, message, mode, priority, timeToLive); break;
+        }
+
+        session.Close();
+        connection.CreateSession(AcknowledgementMode.Transactional).Commit();
+
+        Assert.That(done, Is.EqualTo(new[] { "commit", "rollback", "commit" }));
+    }
+
+    [Test]
+    public async Task WhatIsReceivedAfterACommitIsRolledBack(
+        [Values("Receive", "ReceiveWithTimeout", "ReceiveNoWait", "ReceiveAsync", "ReceiveAsyncWithTimeout")] string receive)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        var (connection, target, done) = TransactedSession();
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        IMessageConsumer consumer = session.CreateConsumer(queue);
+        session.Commit();
+
+        switch (receive)
+        {
+            case "Receive": consumer.Receive(); break;
+            case "ReceiveWithTimeout": consumer.Receive(TimeSpan.FromSeconds(1)); break;
+            case "ReceiveNoWait": consumer.ReceiveNoWait(); break;
+            case "ReceiveAsync": await consumer.ReceiveAsync(); break;
+            default: await consumer.ReceiveAsync(TimeSpan.FromSeconds(1)); break;
+        }
+
+        session.Close();
+        connection.CreateSession(AcknowledgementMode.Transactional).Commit();
+
+        Assert.That(done, Is.EqualTo(new[] { "commit", "rollback", "commit" }));
+    }
+
+    // What its listener would get once the session is in the cache could only end in the next user's transaction.
+    [Test]
+    public void AListeningConsumerOfATransactedSessionIsClosedBeforeTheRollback([Values] bool asynchronous)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageConsumer listening = A.Fake<IMessageConsumer>();
+        var (connection, target, done) = TransactedSession();
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).Returns(listening);
+        A.CallTo(() => listening.CloseAsync()).Invokes(() => done.Add("close consumer"));
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        IMessageConsumer consumer = session.CreateConsumer(queue);
+        if (asynchronous)
+        {
+            consumer.AsyncListener += delegate { return Task.CompletedTask; };
+        }
+        else
+        {
+            consumer.Listener += delegate { };
+        }
+
+        session.Commit();
+        session.Close();
+
+        ISession next = connection.CreateSession(AcknowledgementMode.Transactional);
+        next.CreateConsumer(queue);
+        next.Commit();
+        next.Close();
+
+        Assert.That(done, Is.EqualTo(new[] { "commit", "close consumer", "rollback", "commit" }));
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).MustHaveHappenedTwiceExactly();
+    }
+
+    [Test]
+    public void AListeningConsumerOfASessionThatIsNotTransactedStaysInTheCache()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IMessageConsumer listening = A.Fake<IMessageConsumer>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).Returns(listening);
+        IConnection connection = CachingConnection(AcknowledgementMode.AutoAcknowledge, target);
+        ISession session = connection.CreateSession(AcknowledgementMode.AutoAcknowledge);
+        session.CreateConsumer(queue).Listener += delegate { };
+
+        session.Close();
+        connection.CreateSession(AcknowledgementMode.AutoAcknowledge).CreateConsumer(queue);
+
+        A.CallTo(() => listening.CloseAsync()).MustNotHaveHappened();
+        A.CallTo(() => target.CreateConsumerAsync(queue, null, false)).MustHaveHappenedOnceExactly();
+    }
+
+    // A disposed session doesn't go back to the cache: the provider rolls back what it had not committed.
+    [Test]
+    public void ADisposedSessionIsNotCommittedByTheNextUser([Values("Send", "Receive", "Listen")] string use)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        var (connection, target, done) = TransactedSession();
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        IMessageProducer producer = session.CreateProducer(queue);
+        IMessageConsumer consumer = session.CreateConsumer(queue);
+        session.Commit();
+        switch (use)
+        {
+            case "Send": producer.Send(A.Fake<IMessage>()); break;
+            case "Receive": consumer.Receive(); break;
+            default: consumer.Listener += delegate { }; break;
+        }
+
+        session.Dispose();
+        connection.CreateSession(AcknowledgementMode.Transactional).Commit();
+
+        Assert.That(done, Is.EqualTo(new[] { "commit", "dispose" }));
+    }
+
+    [Test]
+    public void ACommitLeavesNothingToRollBack()
+    {
+        IQueue queue = A.Fake<IQueue>();
+        var (connection, target, done) = TransactedSession();
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        IMessageProducer producer = session.CreateProducer(queue);
+        IMessageConsumer consumer = session.CreateConsumer(queue);
+        producer.Send(A.Fake<IMessage>());
+        consumer.Receive();
+        session.Commit();
+
+        session.Close();
+
+        Assert.That(done, Is.EqualTo(new[] { "commit" }));
+    }
+
+    [Test]
+    public void ACommitOrRollbackThatFailedIsRolledBackAtClose([Values("Commit", "CommitAsync", "Rollback")] string end)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        var (connection, target, done) = TransactedSession();
+        A.CallTo(() => target.Commit()).Throws(new NMSException("commit"));
+        A.CallTo(() => target.CommitAsync()).Returns(Task.FromException(new NMSException("commit")));
+        A.CallTo(() => target.Rollback()).Throws(new NMSException("rollback"));
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        session.CreateProducer(queue).Send(A.Fake<IMessage>());
+
+        Assert.That(async () =>
+        {
+            switch (end)
+            {
+                case "Commit": session.Commit(); break;
+                case "CommitAsync": await session.CommitAsync(); break;
+                default: session.Rollback(); break;
+            }
+        }, Throws.InstanceOf<NMSException>());
+        session.Close();
+
+        A.CallTo(() => target.RollbackAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public void WhatADisposedListeningConsumerHadReceivedIsRolledBack([Values] bool commitAfterDispose)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        var (connection, target, done) = TransactedSession();
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        IMessageConsumer consumer = session.CreateConsumer(queue);
+        consumer.Listener += delegate { };
+        session.Commit();
+
+        consumer.Dispose();
+        if (commitAfterDispose)
+        {
+            session.Commit();
+        }
+
+        session.Close();
+
+        Assert.That(done, Is.EqualTo(commitAfterDispose ? new[] { "commit", "commit" } : new[] { "commit", "rollback" }));
+    }
+
+    // What it receives until it is closed is rolled back too.
+    [Test]
+    public void ASubscriberIsClosedBeforeTheRollback()
+    {
+        ITopic topic = A.Fake<ITopic>();
+        IMessageConsumer subscriber = A.Fake<IMessageConsumer>();
+        var (connection, target, done) = TransactedSession();
+        A.CallTo(() => target.CreateDurableConsumerAsync(topic, "name", null, false)).Returns(subscriber);
+        A.CallTo(() => subscriber.CloseAsync()).Invokes(() => done.Add("close subscriber"));
+        ISession session = connection.CreateSession(AcknowledgementMode.Transactional);
+        session.CreateDurableConsumer(topic, "name").Listener += delegate { };
+
+        session.Close();
+
+        Assert.That(done, Is.EqualTo(new[] { "close subscriber", "rollback" }));
+    }
+
+    // The session hands out the target's own producer or consumer then, and doesn't see what it does.
+    [Test]
+    public void WhatIsNotCachedIsRolledBackAfterACommit([Values] bool producer)
+    {
+        IQueue queue = A.Fake<IQueue>();
+        IConnectionFactory connectionFactory = A.Fake<IConnectionFactory>();
+        IConnection targetConnection = A.Fake<IConnection>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => connectionFactory.CreateConnection()).Returns(targetConnection);
+        A.CallTo(() => targetConnection.CreateSessionAsync(AcknowledgementMode.Transactional)).Returns(target);
+        A.CallTo(() => target.Transacted).Returns(true);
+        CachingConnectionFactory ccf = new CachingConnectionFactory(connectionFactory)
+        {
+            CacheProducers = false,
+            CacheConsumers = false
+        };
+        ISession session = ccf.CreateConnection().CreateSession(AcknowledgementMode.Transactional);
+        if (producer)
+        {
+            IMessageProducer uncached = session.CreateProducer(queue);
+            session.Commit();
+            uncached.Send(A.Fake<IMessage>());
+        }
+        else
+        {
+            IMessageConsumer uncached = session.CreateConsumer(queue);
+            session.Commit();
+            uncached.Receive();
+        }
+
+        session.Close();
+
+        A.CallTo(() => target.RollbackAsync()).MustHaveHappenedOnceExactly();
+    }
+
+    // A transacted session and what is done with it, in order. There is a second one to give out once it is gone.
+    private static (IConnection, ISession, List<string>) TransactedSession()
+    {
+        List<string> done = new List<string>();
+        ISession target = A.Fake<ISession>();
+        A.CallTo(() => target.Transacted).Returns(true);
+        A.CallTo(() => target.Commit()).Invokes(() => done.Add("commit"));
+        A.CallTo(() => target.RollbackAsync()).Invokes(() => done.Add("rollback"));
+        A.CallTo(() => target.Dispose()).Invokes(() => done.Add("dispose"));
+        IConnection connection = CachingConnection(AcknowledgementMode.Transactional, target, A.Fake<ISession>());
+        return (connection, target, done);
+    }
+
     private static IConnection CachingConnection(AcknowledgementMode mode, params ISession[] sessions)
     {
         return CachingConnection(false, mode, sessions);

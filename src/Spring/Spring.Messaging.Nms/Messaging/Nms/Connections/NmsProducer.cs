@@ -25,15 +25,32 @@ public class NmsProducer : INMSProducer
 {
     private readonly IMessageProducer producer;
     private readonly ISession session;
+
+    // Throws once the session must not be used any more.
+    private readonly Action ensureOpen;
     private String correlationId;
     private String type;
     private IDestination replyTo;
     private readonly IPrimitiveMap messageProperties = new PrimitiveMap();
 
-    public NmsProducer(ISession session)
+    public NmsProducer(ISession session) : this(session, session.CreateProducer(), null)
+    {
+    }
+
+    internal NmsProducer(ISession session, IMessageProducer producer, Action ensureOpen)
     {
         this.session = session;
-        this.producer = session.CreateProducer();
+        this.producer = producer;
+        this.ensureOpen = ensureOpen;
+    }
+
+    private ISession Session
+    {
+        get
+        {
+            ensureOpen?.Invoke();
+            return session;
+        }
     }
 
     public void Dispose()
@@ -68,6 +85,7 @@ public class NmsProducer : INMSProducer
 
     public async Task<INMSProducer> SendAsync(IDestination destination, IMessage message)
     {
+        ensureOpen?.Invoke();
         CopyMap(messageProperties, message.Properties);
         await producer.SendAsync(destination, message).Awaiter();
         return this;
@@ -233,82 +251,82 @@ public class NmsProducer : INMSProducer
 
     public IMessage CreateMessage()
     {
-        return session.CreateMessage();
+        return Session.CreateMessage();
     }
 
     public Task<IMessage> CreateMessageAsync()
     {
-        return session.CreateMessageAsync();
+        return Session.CreateMessageAsync();
     }
 
     public ITextMessage CreateTextMessage()
     {
-        return session.CreateTextMessage();
+        return Session.CreateTextMessage();
     }
 
     public Task<ITextMessage> CreateTextMessageAsync()
     {
-        return session.CreateTextMessageAsync();
+        return Session.CreateTextMessageAsync();
     }
 
     public ITextMessage CreateTextMessage(string text)
     {
-        return session.CreateTextMessage(text);
+        return Session.CreateTextMessage(text);
     }
 
     public Task<ITextMessage> CreateTextMessageAsync(string text)
     {
-        return session.CreateTextMessageAsync(text);
+        return Session.CreateTextMessageAsync(text);
     }
 
     public IMapMessage CreateMapMessage()
     {
-        return session.CreateMapMessage();
+        return Session.CreateMapMessage();
     }
 
     public Task<IMapMessage> CreateMapMessageAsync()
     {
-        return session.CreateMapMessageAsync();
+        return Session.CreateMapMessageAsync();
     }
 
     public IObjectMessage CreateObjectMessage(object body)
     {
-        return session.CreateObjectMessage(body);
+        return Session.CreateObjectMessage(body);
     }
 
     public Task<IObjectMessage> CreateObjectMessageAsync(object body)
     {
-        return session.CreateObjectMessageAsync(body);
+        return Session.CreateObjectMessageAsync(body);
     }
 
     public IBytesMessage CreateBytesMessage()
     {
-        return session.CreateBytesMessage();
+        return Session.CreateBytesMessage();
     }
 
     public Task<IBytesMessage> CreateBytesMessageAsync()
     {
-        return session.CreateBytesMessageAsync();
+        return Session.CreateBytesMessageAsync();
     }
 
     public IBytesMessage CreateBytesMessage(byte[] body)
     {
-        return session.CreateBytesMessage(body);
+        return Session.CreateBytesMessage(body);
     }
 
     public Task<IBytesMessage> CreateBytesMessageAsync(byte[] body)
     {
-        return session.CreateBytesMessageAsync(body);
+        return Session.CreateBytesMessageAsync(body);
     }
 
     public IStreamMessage CreateStreamMessage()
     {
-        return session.CreateStreamMessage();
+        return Session.CreateStreamMessage();
     }
 
     public Task<IStreamMessage> CreateStreamMessageAsync()
     {
-        return session.CreateStreamMessageAsync();
+        return Session.CreateStreamMessageAsync();
     }
 
     public void Close()

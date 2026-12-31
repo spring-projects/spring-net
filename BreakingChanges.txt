@@ -678,8 +678,10 @@ Changes (3.1 to 4.0)
     - A setting made on CachedMessageProducer.Target is overwritten by the next send. Set it on the producer.
     - Close and Dispose of the producer do nothing, also for a CachedMessageProducer that you construct yourself. Dispose
       closed the producer that later callers of the session got.
-    - Dispose of a consumer after its session was closed does nothing. A consumer without a subscription name stays open
-      while its session is in the cache, and a listener it has goes on getting messages. Dispose the consumer first.
+    - Dispose of a consumer after its session was closed does nothing. A consumer of a session that you got from the
+      connection, without a subscription name, stays open while the session is in the cache, and a listener it has goes
+      on getting messages. Dispose the consumer first. A transacted session closes a consumer with a listener itself, and
+      an INMSContext ends its consumers when it is closed.
 
 67. Disposing an object factory or a context while a singleton is being created destroys that singleton once, and only
     when it is made. It could be destroyed half made, a second time by the next Dispose, or not at all.
@@ -719,6 +721,23 @@ Changes (3.1 to 4.0)
       but not one that takes a function pointer. If there is no other, creating the proxy type throws a
       NotSupportedException, as it does for CompositionProxyTypeBuilder. On .NET Framework, the proxy had such a
       constructor, with an IntPtr parameter.
+
+70. Dispose of the shared connection of an NMS SingleConnectionFactory or CachingConnectionFactory does nothing, like
+    Close. It closed the connection for everybody.
+    - Dispose the factory to close the connection. A Spring container does that for a factory it manages. If you create
+      the factory in code and only disposed its connection or its contexts, the connection now stays open.
+    - Temporary queues and topics live as long as the connection. Delete those you create. PurgeTempDestinations deletes
+      those of all users of the connection.
+    - Close, CloseAsync and Dispose of an INMSContext of these factories end its consumers, take its handlers off the
+      connection and close its session. Dispose closed the shared connection.
+    - A closed context, and a producer of one, throws an IllegalStateException when it needs its session or gets a
+      connection handler. It could be used on, and opened a new session or used one that another caller had. While a
+      session closes, a message handler that the close waits for can still send, commit and acknowledge through the
+      context, unless the session goes back to a cache.
+    - A cached session on which the context has a listener, or that cannot go back to the cache, is closed.
+    - A transacted session that goes back to the cache rolls back what was sent and received since its last commit or
+      rollback, and closes its consumers that have a listener.
+    - A consumer can be the first thing that a context creates. That threw a NullReferenceException.
 
 Changes (3.0.x to 3.1)
 ========================

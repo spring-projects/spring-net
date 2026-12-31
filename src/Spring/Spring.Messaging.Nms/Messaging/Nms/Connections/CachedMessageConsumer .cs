@@ -69,7 +69,11 @@ public class CachedMessageConsumer : IMessageConsumer
     /// </summary>
     public event MessageListener Listener
     {
-        add => target.Listener += value;
+        add
+        {
+            session?.AddListener(target);
+            target.Listener += value;
+        }
         remove => target.Listener -= value;
     }
 
@@ -78,7 +82,11 @@ public class CachedMessageConsumer : IMessageConsumer
     /// </summary>
     public event AsyncMessageListener AsyncListener
     {
-        add => target.AsyncListener += value;
+        add
+        {
+            session?.AddListener(target);
+            target.AsyncListener += value;
+        }
         remove => target.AsyncListener -= value;
     }
 
@@ -88,11 +96,13 @@ public class CachedMessageConsumer : IMessageConsumer
     /// <returns>the next message produced for this message consumer, , or null if this message consumer is concurrently closed</returns>
     public IMessage Receive()
     {
+        session?.MarkTransactionOpen();
         return this.target.Receive();
     }
 
     public Task<IMessage> ReceiveAsync()
     {
+        session?.MarkTransactionOpen();
         return this.target.ReceiveAsync();
     }
 
@@ -103,11 +113,13 @@ public class CachedMessageConsumer : IMessageConsumer
     /// <returns>the next message produced for this message consumer, or null if the timeout expires or this message consumer is concurrently closed</returns>
     public IMessage Receive(TimeSpan timeout)
     {
+        session?.MarkTransactionOpen();
         return this.target.Receive(timeout);
     }
 
     public Task<IMessage> ReceiveAsync(TimeSpan timeout)
     {
+        session?.MarkTransactionOpen();
         return this.target.ReceiveAsync(timeout);
     }
 
@@ -117,6 +129,7 @@ public class CachedMessageConsumer : IMessageConsumer
     /// <returns>the next message produced for this message consumer, or null if one is not available</returns>
     public IMessage ReceiveNoWait()
     {
+        session?.MarkTransactionOpen();
         return this.target.ReceiveNoWait();
     }
 
