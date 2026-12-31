@@ -7,47 +7,11 @@ Write a class that turns each of your elements into an object definition, and a 
 
 The goal is `<s:product>` in the place of an `<object>` with its properties:
 
-<!-- snippet: custom-namespaces-xml title="objects.xml" {2,4} -->
-```xml title="objects.xml" {2,4}
-<objects xmlns="http://www.springframework.net"
-         xmlns:s="http://shop.example/schema">
-
-  <s:product id="book" price="12.50" />
-
-  <object id="offer" type="Shop.CustomNamespaces.Offer, Shop">
-    <property name="Product">
-      <s:product price="7.00" />
-    </property>
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/custom-namespaces.xml#custom-namespaces-xml{2,4}[objects.xml]
 
 ## The parser
 
-<!-- snippet: custom-namespaces-parser title="ShopNamespaceParser.cs" {3,7,8,17} -->
-```csharp title="ShopNamespaceParser.cs" {3,7,8,17}
-public class ProductParser : AbstractSingleObjectDefinitionParser
-{
-    protected override Type GetObjectType(XmlElement element) => typeof(Product);
-
-    protected override void DoParse(XmlElement element, ObjectDefinitionBuilder builder)
-    {
-        builder.AddPropertyValue("Name", element.GetAttribute("id"));
-        builder.AddPropertyValue("Price", element.GetAttribute("price"));
-    }
-}
-
-[NamespaceParser(
-    Namespace = "http://shop.example/schema",
-    SchemaLocation = "file://~/Reference/custom-namespaces-schema.xml")]
-public class ShopNamespaceParser : NamespaceParserSupport
-{
-    public override void Init() => RegisterObjectDefinitionParser("product", new ProductParser());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/CustomNamespaceTests.cs#custom-namespaces-parser{3,7,8,17}[ShopNamespaceParser.cs]
 
 - [`ObjectDefinitionBuilder`](api:Spring.Objects.Factory.Support.ObjectDefinitionBuilder) has methods for most of what `<object>` can do, such as `AddPropertyReference`, `AddConstructorArg` and `SetInitMethodName`. For the rest, use its `RawObjectDefinition`.
 - The container converts the texts later, as it does for `<property>`.
@@ -56,21 +20,7 @@ public class ShopNamespaceParser : NamespaceParserSupport
 
 ## The schema
 
-<!-- snippet: custom-namespaces-schema title="custom-namespaces-schema.xml" -->
-```xml title="custom-namespaces-schema.xml"
-<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-            targetNamespace="http://shop.example/schema">
-
-  <xsd:element name="product">
-    <xsd:complexType>
-      <xsd:attribute name="id" type="xsd:ID" />
-      <xsd:attribute name="price" type="xsd:decimal" use="required" />
-    </xsd:complexType>
-  </xsd:element>
-
-</xsd:schema>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/custom-namespaces-schema.xml#custom-namespaces-schema[custom-namespaces-schema.xml]
 
 The container checks each file against it, so a missing `price` stops the start with the line number. Its address is `SchemaLocation`. A file must be copied to the output folder, or the registration fails with `Could not load schema from resource`. In a library, embed the file into the assembly:
 
@@ -86,13 +36,6 @@ Without a `SchemaLocation`, a file with one of your elements doesn't load. The e
 
 Once, before the first file that uses it:
 
-<!-- snippet: custom-namespaces-register title="Program.cs" {1} -->
-```csharp title="Program.cs" {1}
-NamespaceParserRegistry.RegisterParser(typeof(ShopNamespaceParser));
-
-using var context = new XmlApplicationContext("file://~/Reference/custom-namespaces.xml");
-var book = context.GetObject<Product>("book");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/CustomNamespaceTests.cs#custom-namespaces-register{1}[Program.cs]
 
 The registration holds for the whole process. In `app.config`, [`parsers`](../reference/xml-app-config.md) does the same.

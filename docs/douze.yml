@@ -2,11 +2,15 @@ site:
   theme: docs
   output: _site
   url: https://springframework.net
+  # The pages import their samples (<<< @/...) from the tests and the examples of the repository.
+  code: ..
 
 vars:
   version: "*"
 
 markdown:
+  # The default ones and snippets, for the imports.
+  extensions: [pipetables, footnotes, tasklists, definitionlists, attributes, autolinks, alerts, customcontainers, snippets]
   mermaid: true
 
 steps:
@@ -30,13 +34,15 @@ steps:
 
   render:          { needs: [paginate, api-pages-3, api-pages-4], uses: liquid }
   check-markdown:  { needs: render, uses: check-markdown }
-  # A Markdown copy of each page beside its HTML, for AI tools. The first lines say which version it is about.
+  # A Markdown copy of each page beside its HTML, for AI tools. The first lines say which version it is about, and links
+  # lead to the copies of the other pages. The pages outside docs have none.
   twins:
     needs: check-markdown
     uses: fork
     match: "docs/**/*.md"
     with:
       permalink: "{{ url | replace: 'index.html', 'index.html.md' }}"
+      links: "{{ link }}{% if link contains '/docs/' %}index.html.md{% endif %}"
       content: "# {{ title }}\n\n> {% if url contains '/3.x/' %}Spring.NET 3.x, the archived manual. Version 4 removed or changed parts of what is described here. Current documentation: https://springframework.net/docs/4.x/{% else %}Spring.NET 4.x, the current documentation.{% endif %}\n\n{{ content }}"
       data: { markdown: false }
   markdown:        { needs: twins, uses: markdown }

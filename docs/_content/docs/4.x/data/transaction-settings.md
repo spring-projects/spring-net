@@ -5,25 +5,7 @@ description: The settings of [Transaction], what they do, and which of them do l
 
 The settings of `[Transaction]` say what happens when a transaction already exists, how strictly it is isolated, how long it may take, and which exceptions roll it back:
 
-<!-- snippet: transaction-settings-attribute title="OrderService.cs" -->
-```csharp title="OrderService.cs"
-// Sees no change of others while it runs, and has 30 seconds for its commands.
-[Transaction(IsolationLevel.Serializable, Timeout = 30)]
-public void CloseMonth(Action work) => work();
-
-// Has a transaction of its own: the entry stays when the caller fails.
-[Transaction(TransactionPropagation.RequiresNew)]
-public void LogAttempt(string product) => Write("tried " + product);
-
-// Keeps the order when only the mail fails.
-[Transaction(NoRollbackFor = [typeof(MailException)])]
-public void Place(string product, Action sendMail)
-{
-    Write("ordered " + product);
-    sendMail();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/TransactionSettings.cs#transaction-settings-attribute[OrderService.cs]
 
 The defaults are `Required`, `ReadCommitted`, no timeout, and a rollback for every exception. In XML, `<tx:method>` has the attributes `propagation`, `isolation`, `timeout`, `read-only`, `rollback-for` and `no-rollback-for`.
 

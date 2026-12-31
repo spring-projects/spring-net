@@ -7,24 +7,7 @@ An expression is text that names members of an object and calculates with them. 
 
 All results are those of this order:
 
-<!-- snippet: expression-language-order title="Program.cs" -->
-```csharp title="Program.cs"
-var order = new Order
-{
-    Customer = new Customer { Name = "Ada", City = "Oslo" },
-    Status = OrderStatus.Paid,
-    Placed = new DateTime(2026, 3, 1),
-    Coupon = null,
-    Tags = ["gift", "fast"],
-    Addresses = new Dictionary<string, string> { ["home"] = "Main Street 1" },
-    Lines =
-    [
-        new Line { Product = "book", Price = 12.5m, Count = 2 },
-        new Line { Product = "coffee", Price = 7m, Count = 1 }
-    ]
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-language-order[Program.cs]
 
 `12.5m` is a `decimal`, `8.0` a `double`. An exception in the column "Result" is what the expression throws.
 
@@ -136,12 +119,7 @@ In a pattern of `like`, `*` is any text, `?` one character, `#` one digit, `[a-c
 
 The types of the C# keywords and `DateTime` have short names. `T(…)` takes any other: `T(Shop.Order, Shop)`, with the assembly if it may not be loaded yet. To give a type a short name, register it once:
 
-<!-- snippet: expression-language-types title="Program.cs" -->
-```csharp title="Program.cs"
-TypeRegistry.RegisterType("OrderStatus", typeof(OrderStatus));
-var paid = ExpressionEvaluator.GetValue(SomeOrder(), "Status == OrderStatus.Paid"); // true
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-language-types[Program.cs]
 
 In `app.config`, [`typeAliases`](xml-app-config.md) does the same.
 
@@ -157,12 +135,7 @@ In `app.config`, [`typeAliases`](xml-app-config.md) does the same.
 
 Variables come from a dictionary:
 
-<!-- snippet: expression-language-variables title="Program.cs" -->
-```csharp title="Program.cs"
-var variables = new Dictionary<string, object> { ["limit"] = 30m };
-var large = ExpressionEvaluator.GetValue(order, "Lines[0].Price > #limit", variables); // false
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-language-variables[Program.cs]
 
 - A variable that isn't in the dictionary throws a `KeyNotFoundException`. Without a dictionary, it is a `NullReferenceException`.
 - In XML, `@(…)` asks the container of the file. In C# and in `[Value]`, it asks [`ContextRegistry.GetContext()`](xml-app-config.md).

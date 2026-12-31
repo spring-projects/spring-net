@@ -24,40 +24,13 @@ The namespace stays `Spring.Scheduling.Quartz`. In XML, change the assembly:
 
 The method returns a `ValueTask` and gets a `CancellationToken`:
 
-<!-- snippet: quartz4-job title="ReportJob.cs" {6} -->
-```csharp title="ReportJob.cs" {6}
-public class ReportJob : QuartzJobObject
-{
-    // Set from the data of the job.
-    public string Title { get; set; }
-
-    protected override ValueTask ExecuteInternal(IJobExecutionContext context, CancellationToken cancellationToken) =>
-        Reports.Publish(Title, cancellationToken);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/SchedulingTests.cs#quartz4-job{6}[ReportJob.cs]
 
 A class that implements `IJob` itself changes in the same way. A job that is `IDisposable` is now disposed after each run.
 
 ## 3. Change the triggers and job details
 
-<!-- snippet: quartz4-trigger title="objects.xml" -->
-```xml title="objects.xml"
-<object id="reportTrigger" type="Spring.Scheduling.Quartz.CronTriggerObject, Spring.Scheduling.Quartz4">
-  <property name="JobDetail">
-    <object id="reportJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz4">
-      <property name="JobType" value="Shop.Scheduling.ReportJob, Shop" />
-      <property name="JobDataAsMap">
-        <dictionary>
-          <entry key="Title" value="Sales" />
-        </dictionary>
-      </property>
-    </object>
-  </property>
-  <property name="CronExpressionString" value="* * * * * ?" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/scheduling.xml#quartz4-trigger[objects.xml]
 
 | In Quartz3 | In Quartz4 |
 |---|---|

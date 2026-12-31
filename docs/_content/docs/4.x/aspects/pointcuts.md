@@ -9,23 +9,13 @@ Each sample makes an advisor, which is a pointcut together with its advice. Retu
 
 ## By attribute
 
-<!-- snippet: pointcuts-attribute title="PointcutConfiguration.cs" -->
-```csharp title="PointcutConfiguration.cs"
-[ObjectDef]
-public virtual AttributeMatchMethodPointcutAdvisor AuditAdvisor()
-    => new(typeof(AuditedAttribute), true, Audit());
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-attribute[PointcutConfiguration.cs]
 
 With `true`, a method that overrides a marked one counts, too. The attribute must be on the method of the class. If it is on the interface, set `CheckInterfaces = true`.
 
 For all methods of the classes that have an attribute:
 
-<!-- snippet: pointcuts-class -->
-```csharp
-new DefaultPointcutAdvisor(new AttributeMatchingPointcut(typeof(AuditedAttribute)), advice);
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-class
 
 Here, a class that inherits from a marked one doesn't count, unless you pass `true` as the second argument.
 
@@ -33,15 +23,7 @@ Here, a class that inherits from a marked one doesn't count, unless you pass `tr
 
 When you can't change the classes, go by the names of the methods:
 
-<!-- snippet: pointcuts-name -->
-```csharp
-new NameMatchMethodPointcutAdvisor(advice)
-{
-    MappedNames = ["Find*", "*Order"],
-    TypeFilter = new RootTypeFilter(typeof(IPrices)) // only classes that implement it
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-name
 
 The `*` can be at the start and at the end, not in the middle: `F*d` matches nothing. A property has the methods `get_Total` and `set_Total`. A method that implements an interface explicitly in C#, such as `decimal IPrices.Total()`, matches by its name in the interface: `Total`.
 
@@ -49,14 +31,7 @@ Without the `TypeFilter`, the names count in every class of the container.
 
 A regular expression sees the namespace, the class and the method:
 
-<!-- snippet: pointcuts-regex -->
-```csharp
-new RegularExpressionMethodPointcutAdvisor(advice)
-{
-    Pattern = @"^Shop\.PriceAudit\.Prices\.(Change|Remove)$"
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-regex
 
 - It matches a part of the text, so write `^` and `$`.
 - The class is the one that *declares* the method. A pattern with `DiscountPrices` doesn't find a method that `DiscountPrices` inherits from `Prices`.
@@ -68,44 +43,15 @@ A rename makes such a rule miss without an error. Test that the aspect runs.
 
 `Intersection` needs both, `Union` one of them:
 
-<!-- snippet: pointcuts-combination -->
-```csharp
-new DefaultPointcutAdvisor(
-    Pointcuts.Intersection(
-        new AttributeMatchingPointcut(typeof(AuditedAttribute)),
-        new NameMatchMethodPointcut { MappedName = "Find*" }),
-    advice);
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-combination
 
 ## Write your own rule
 
-<!-- snippet: pointcuts-own title="DecimalMethodsAdvisor.cs" -->
-```csharp title="DecimalMethodsAdvisor.cs"
-public class DecimalMethodsAdvisor(IAdvice advice) : StaticMethodMatcherPointcutAdvisor(advice)
-{
-    public override bool Matches(MethodInfo method, Type targetType)
-        => method.ReturnType == typeof(decimal);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-own[DecimalMethodsAdvisor.cs]
 
 The proxy asks once for each method and remembers the answer. If the rule needs the arguments, it is asked with every call:
 
-<!-- snippet: pointcuts-arguments title="LargeAmountAdvisor.cs" -->
-```csharp title="LargeAmountAdvisor.cs"
-public class LargeAmountAdvisor(IAdvice advice) : DynamicMethodMatcherPointcutAdvisor(advice)
-{
-    // Once for each method: leave out what can never match.
-    public override bool Matches(MethodInfo method, Type targetType)
-        => method.Name == "Change";
-
-    // With each call.
-    public override bool Matches(MethodInfo method, Type targetType, object[] args)
-        => (decimal) args[1] > 1000;
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/PointcutTests.cs#pointcuts-arguments[LargeAmountAdvisor.cs]
 
 ## In XML
 

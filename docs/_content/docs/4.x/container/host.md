@@ -13,68 +13,21 @@ This method creates the container. The host calls it once:
 
 :::tab[Code]
 
-<!-- snippet: host-start title="ShopContainer.cs" {4,7,9} -->
-```csharp title="ShopContainer.cs" {4,7,9}
-public static IApplicationContext Start(IServiceProvider services)
-{
-    // Before the first container.
-    Spring.LogManager.LoggerFactory = services.GetRequiredService<ILoggerFactory>();
-
-    var context = new CodeConfigApplicationContext();
-    context.ObjectFactory.RegisterSingleton("settings", services.GetRequiredService<IConfiguration>());
-    context.Register<ShopConfiguration>();
-    context.Refresh();
-    return context;
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/HostContainerTests.cs#host-start{4,7,9}[ShopContainer.cs]
 
 `RegisterSingleton` gives a service of the host to Spring.NET. It must come before `Refresh()`. A configuration class asks for the service by its type:
 
-<!-- snippet: host-objects title="ShopConfiguration.cs" {5-6} -->
-```csharp title="ShopConfiguration.cs" {5-6}
-[Configuration]
-public class ShopConfiguration
-{
-    // A service of the host.
-    [Autowired]
-    public IConfiguration Settings { get; set; }
-
-    [ObjectDef]
-    public virtual IPricing Pricing() => new Pricing(Settings);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/HostContainerTests.cs#host-objects{5-6}[ShopConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: host-start-xml title="ShopContainer.cs" {4,7-8} -->
-```csharp title="ShopContainer.cs" {4,7-8}
-public static IApplicationContext Start(IServiceProvider services)
-{
-    // Before the first container.
-    Spring.LogManager.LoggerFactory = services.GetRequiredService<ILoggerFactory>();
-
-    var context = new GenericApplicationContext();
-    context.ObjectFactory.RegisterSingleton("settings", services.GetRequiredService<IConfiguration>());
-    new XmlObjectDefinitionReader(context).LoadObjectDefinitions("file://~/Container/host.xml");
-    context.Refresh();
-    return context;
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/HostContainerTests.cs#host-start-xml{4,7-8}[ShopContainer.cs]
 
 `RegisterSingleton` gives a service of the host to Spring.NET, under a name. It must come before `Refresh()`. A definition refers to that name:
 
-<!-- snippet: host-xml title="Container/host.xml" {2} -->
-```xml title="Container/host.xml" {2}
-<object id="pricing" type="Shop.Hosted.Pricing, Shop">
-  <constructor-arg ref="settings" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/host.xml#host-xml{2}[Container/host.xml]
 
 :::
 
@@ -82,37 +35,11 @@ public static IApplicationContext Start(IServiceProvider services)
 
 ## Register it in the host
 
-<!-- snippet: host-program title="Program.cs" {4,7-8} -->
-```csharp title="Program.cs" {4,7-8}
-var builder = Host.CreateApplicationBuilder(args);
-
-// The container is a service of the host.
-builder.Services.AddSingleton(ShopContainer.Start);
-
-// An object of the container becomes a service, too.
-builder.Services.AddSingleton(services =>
-    services.GetRequiredService<IApplicationContext>().GetObject<IPricing>());
-
-builder.Services.AddHostedService<PriceWorker>();
-
-using var host = builder.Build();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/HostContainerTests.cs#host-program{4,7-8}[Program.cs]
 
 Each object that the host needs gets such a registration. The services of the host then ask for it in their constructors, and know nothing of Spring.NET:
 
-<!-- snippet: host-worker title="PriceWorker.cs" {1} -->
-```csharp title="PriceWorker.cs" {1}
-public class PriceWorker(IPricing pricing) : BackgroundService
-{
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        Console.WriteLine(pricing.Price("book"));
-        return Task.CompletedTask;
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/HostContainerTests.cs#host-worker{1}[PriceWorker.cs]
 
 ## In ASP.NET Core
 

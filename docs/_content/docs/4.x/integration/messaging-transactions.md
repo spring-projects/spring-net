@@ -7,33 +7,11 @@ A message is sent at once, even inside a [transaction](../data/transactions.md) 
 
 ## Send after the database commits
 
-<!-- snippet: messaging-transactions-configuration title="DatabaseConfiguration.cs" {5,9} -->
-```csharp title="DatabaseConfiguration.cs" {5,9}
-[ObjectDef(Names = "transactionManager")]
-public virtual IPlatformTransactionManager TransactionManager()
-    => new AdoPlatformTransactionManager(DbProvider())
-    {
-        TransactionSynchronization = TransactionSynchronizationState.Always
-    };
-
-[ObjectDef]
-public virtual NmsTemplate Template() => new(ConnectionFactory()) { SessionTransacted = true };
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#messaging-transactions-configuration{5,9}[DatabaseConfiguration.cs]
 
 `Always` lets other resources, here the session with the broker, take part in the end of the transaction. `SessionTransacted` makes the template wait for it. With both, the message leaves after the commit:
 
-<!-- snippet: messaging-transactions-database title="Orders.cs" -->
-```csharp title="Orders.cs"
-[Transaction]
-public void Place(string order)
-{
-    ado.ExecuteNonQuery(CommandType.Text, "insert into orders(name) values (:name)",
-        "name", DbType.String, 50, order);
-    template.ConvertAndSend("orders", order); // leaves after the commit
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#messaging-transactions-database[Orders.cs]
 
 If the transaction rolls back, the message is dropped. This works with `NmsTemplate` only. Don't use `NmsTemplateAsync` in such a transaction: it sends at once, or fails with an `InvalidOperationException`.
 
@@ -49,12 +27,6 @@ In a [listener](receive-messages.md) with `SessionTransacted = true`, a message 
 
 Without a database, let an `NmsTransactionManager` handle `[Transaction]`:
 
-<!-- snippet: messaging-transactions-manager title="ShopConfiguration.cs" -->
-```csharp title="ShopConfiguration.cs"
-[ObjectDef(Names = "transactionManager")]
-public virtual IPlatformTransactionManager TransactionManager()
-    => new NmsTransactionManager(ConnectionFactory());
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#messaging-transactions-manager[ShopConfiguration.cs]
 
 The template must use the same connection factory object. The isolation level must be `ReadCommitted`, the default; with any other, the transaction fails.

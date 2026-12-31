@@ -24,15 +24,7 @@ Spring configuration succeeded, quartz jobs running.
 
 ## A method as a job
 
-<!-- snippet: quartz-method title="spring-objects.xml" -->
-```xml title="spring-objects.xml"
-<object id="jobDetail" type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz3">
-  <!-- The class needs no interface: Quartz calls the method -->
-  <property name="TargetObject" ref="adminService" />
-  <property name="TargetMethod" value="DoAdminWork" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.Scheduling.Quartz.Example/src/spring-objects.xml#quartz-method[spring-objects.xml]
 
 If a run takes longer than the interval, the next one starts beside it. `Concurrent` set to `false` prevents that.
 
@@ -40,33 +32,13 @@ If a run takes longer than the interval, the next one starts beside it. `Concurr
 
 `ExampleJob` derives from `QuartzJobObject`. Quartz creates a new one for each run, and the entries set its properties:
 
-<!-- snippet: quartz-job title="spring-objects.xml" -->
-```xml title="spring-objects.xml"
-<object name="exampleJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz3">
-  <property name="JobType" value="Spring.Scheduling.Quartz.Example.ExampleJob, Spring.Scheduling.Quartz.Example" />
-  <!-- Each entry sets a property of the job -->
-  <property name="JobDataAsMap">
-    <dictionary>
-      <entry key="UserName" value="Alexandre" />
-    </dictionary>
-  </property>
-</object>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.Scheduling.Quartz.Example/src/spring-objects.xml#quartz-job[spring-objects.xml]
 
 ## When they run
 
 A trigger names a job and its times:
 
-<!-- snippet: quartz-triggers title="spring-objects.xml" -->
-```xml title="spring-objects.xml"
-<object id="cronTrigger" type="Spring.Scheduling.Quartz.CronTriggerObject, Spring.Scheduling.Quartz3">
-  <property name="jobDetail" ref="exampleJob" />
-  <!-- at second 0, 20 and 40 of each minute -->
-  <property name="cronExpressionString" value="0/20 * * * * ?" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.Scheduling.Quartz.Example/src/spring-objects.xml#quartz-triggers[spring-objects.xml]
 
 `simpleTrigger` repeats every `5s`. A `SchedulerFactoryObject` lists both triggers, and starts with the container. When you press return, the program disposes the container, which stops the scheduler.
 

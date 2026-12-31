@@ -9,64 +9,19 @@ Add the packages `Spring.Messaging.Nms` and `Apache.NMS.ActiveMQ`.
 
 ## Send to a queue
 
-<!-- snippet: send-messages-sender title="OrderSender.cs" -->
-```csharp title="OrderSender.cs"
-public class OrderSender(NmsTemplate template)
-{
-    public void Send(string order) => template.ConvertAndSend(order);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#send-messages-sender[OrderSender.cs]
 
 ::::tabs[Configuration]
 
 :::tab[Code]
 
-<!-- snippet: send-messages-configuration title="SenderConfiguration.cs" -->
-```csharp title="SenderConfiguration.cs"
-[Configuration]
-public class SenderConfiguration
-{
-    [ObjectDef]
-    public virtual IConnectionFactory ConnectionFactory() => new CachingConnectionFactory(
-        new Apache.NMS.ActiveMQ.ConnectionFactory("activemq:failover:(tcp://localhost:61616)"));
-
-    [ObjectDef]
-    public virtual NmsTemplate Template() => new(ConnectionFactory())
-    {
-        DefaultDestinationName = "orders"
-    };
-
-    [ObjectDef]
-    public virtual OrderSender OrderSender() => new(Template());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#send-messages-configuration[SenderConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: send-messages-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="connectionFactory" type="Spring.Messaging.Nms.Connections.CachingConnectionFactory, Spring.Messaging.Nms">
-  <constructor-arg>
-    <object type="Apache.NMS.ActiveMQ.ConnectionFactory, Apache.NMS.ActiveMQ">
-      <constructor-arg index="0" value="activemq:failover:(tcp://localhost:61616)" />
-    </object>
-  </constructor-arg>
-</object>
-
-<object id="template" type="Spring.Messaging.Nms.Core.NmsTemplate, Spring.Messaging.Nms">
-  <constructor-arg ref="connectionFactory" />
-  <property name="DefaultDestinationName" value="orders" />
-</object>
-
-<object id="orderSender" type="Shop.Nms.OrderSender, Shop">
-  <constructor-arg ref="template" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/nms.xml#send-messages-xml[objects.xml]
 
 :::
 
@@ -83,14 +38,7 @@ You can send a `string`, a `byte[]` or a dictionary. For your own classes, [set 
 
 `NmsTemplateAsync` has the same properties and methods, and returns tasks:
 
-<!-- snippet: send-messages-async title="AsyncOrderSender.cs" -->
-```csharp title="AsyncOrderSender.cs"
-public class AsyncOrderSender(NmsTemplateAsync template)
-{
-    public Task Send(string order) => template.ConvertAndSend("orders", order);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#send-messages-async[AsyncOrderSender.cs]
 
 ## Send to a topic
 
@@ -100,15 +48,7 @@ A message in a queue goes to one receiver; a message to a topic goes to every su
 
 A receiver can [select messages](receive-messages.md) by their properties:
 
-<!-- snippet: send-messages-properties -->
-```csharp
-template.ConvertAndSendWithDelegate("orders", order, message =>
-{
-    message.Properties["priority"] = "high";
-    return message;
-});
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/NmsSample.cs#send-messages-properties
 
 ## Let messages expire
 

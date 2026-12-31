@@ -13,57 +13,13 @@ Retry only what can be done twice: after a timeout, you don't know whether the p
 
 :::tab[Code]
 
-<!-- snippet: retry-and-exceptions-configuration title="RetryConfiguration.cs" {14} -->
-```csharp title="RetryConfiguration.cs" {14}
-using Spring.Aop.Framework.AutoProxy;
-using Spring.Aspects;
-using Spring.Context.Attributes;
-
-[Configuration]
-public class RetryConfiguration
-{
-    [ObjectDef]
-    public virtual IBank Bank() => new Bank();
-
-    [ObjectDef]
-    public virtual RetryAdvice Retry() => new()
-    {
-        RetryExpression = "on exception name TimeoutException retry 3x delay 100ms"
-    };
-
-    [ObjectDef]
-    public virtual ObjectNameAutoProxyCreator AutoProxy() => new()
-    {
-        ObjectNames = new[] { "Bank" },
-        InterceptorNames = ["Retry"]
-    };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/RetryTests.cs#retry-and-exceptions-configuration{14}[RetryConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: retry-and-exceptions-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="bank" type="Shop.Retries.Bank, Shop" />
-
-<object id="retry" type="Spring.Aspects.RetryAdvice, Spring.Aop">
-  <property name="RetryExpression"
-            value="on exception name TimeoutException retry 3x delay 100ms" />
-</object>
-
-<object type="Spring.Aop.Framework.AutoProxy.ObjectNameAutoProxyCreator, Spring.Aop">
-  <property name="ObjectNames">
-    <list>
-      <value>bank</value>
-    </list>
-  </property>
-  <property name="InterceptorNames" value="retry" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/retry.xml#retry-and-exceptions-xml[objects.xml]
 
 :::
 
@@ -90,31 +46,7 @@ A rule that can't be read, such as `delay 1.5s` or `retry 0x`, stops the start o
 
 This logs a timeout and gives the caller an exception of the shop instead:
 
-<!-- snippet: retry-and-exceptions-translation title="BankConfiguration.cs" {8-9,20} -->
-```csharp title="BankConfiguration.cs" {8-9,20}
-[ObjectDef]
-public virtual ExceptionHandlerAdvice BankErrors()
-{
-    var advice = new ExceptionHandlerAdvice
-    {
-        ExceptionHandlers = new[]
-        {
-            "on exception name TimeoutException log 'No answer in ' + #method.Name",
-            "on exception name TimeoutException wrap Shop.Retries.PaymentException 'The bank does not answer'"
-        }
-    };
-    advice.ExceptionHandlerDictionary.Add("log", new LogExceptionHandler { LogName = "Shop.Bank", LogLevel = LogLevel.Error });
-    return advice;
-}
-
-[ObjectDef]
-public virtual ObjectNameAutoProxyCreator AutoProxy() => new()
-{
-    ObjectNames = new[] { "Bank" },
-    InterceptorNames = ["BankErrors", "Retry"] // from the outside to the inside
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/RetryTests.cs#retry-and-exceptions-translation{8-9,20}[BankConfiguration.cs]
 
 `ExceptionHandlerAdvice` and `LogExceptionHandler` are in the namespace `Spring.Aspects.Exceptions`, `LogLevel` in `Microsoft.Extensions.Logging`.
 

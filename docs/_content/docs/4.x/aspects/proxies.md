@@ -33,16 +33,7 @@ Any interface has this effect, `IDisposable` too. If a class has no better one, 
 
 ## Without an interface, make methods virtual
 
-<!-- snippet: proxies-virtual title="Till.cs" -->
-```csharp title="Till.cs"
-public class Till(List<string> receipts)
-{
-    public virtual void Open() => receipts.Add("opened");
-
-    public int Receipts() => receipts.Count; // not virtual
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/ProxyLimitTests.cs#proxies-virtual[Till.cs]
 
 :::danger[A method that is not virtual runs on an empty object]
 The proxy derives from `Till`, but no constructor of `Till` has run for it. `Receipts()` is not passed on, finds no list, and throws a `NullReferenceException`.
@@ -78,37 +69,11 @@ The proxy passes such a call straight to your object.
 
 The proxy is around the object, not inside it. A method that calls another one of its class doesn't pass the aspect:
 
-<!-- snippet: proxies-self title="Stock.cs" {6} -->
-```csharp title="Stock.cs" {6}
-public class Stock : IStock
-{
-    public void Remove(string product)
-    {
-        Console.WriteLine($"{product} removed");
-        Count(); // an ordinary call: no aspect
-    }
-
-    public void Count() => Console.WriteLine("counted");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/ProxyLimitTests.cs#proxies-self{6}[Stock.cs]
 
 This affects `[Transaction]`, `[CacheResult]` and every other aspect. Move the second method to a class of its own, and inject that. If you can't, set `ExposeProxy = true` on the creator, and call through the proxy:
 
-<!-- snippet: proxies-expose title="ExposedStock.cs" {6} -->
-```csharp title="ExposedStock.cs" {6}
-public class ExposedStock : IStock
-{
-    public void Remove(string product)
-    {
-        Console.WriteLine($"{product} removed");
-        ((IStock) Spring.Aop.Framework.AopContext.CurrentProxy).Count();
-    }
-
-    public void Count() => Console.WriteLine("counted");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/ProxyLimitTests.cs#proxies-expose{6}[ExposedStock.cs]
 
 `CurrentProxy` belongs to the thread, so read it before the first `await`. Without `ExposeProxy` it throws an `AopConfigException`.
 
@@ -116,18 +81,7 @@ public class ExposedStock : IStock
 
 [`InheritanceBasedAopConfigurer`](api:Spring.Aop.Framework.AutoProxy.InheritanceBasedAopConfigurer) has the container create the derived class *instead of* yours. Calls to self pass the aspect, and methods that are not virtual work as usual, without aspects:
 
-<!-- snippet: proxies-inheritance title="objects.xml" -->
-```xml title="objects.xml"
-<object type="Spring.Aop.Framework.AutoProxy.InheritanceBasedAopConfigurer, Spring.Aop">
-  <property name="ObjectNames">
-    <list>
-      <value>*Desk</value>
-    </list>
-  </property>
-  <property name="InterceptorNames" value="note" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/inheritance-proxy.xml#proxies-inheritance[objects.xml]
 
 - It works for objects from XML, and for [scanned](../container/scanning.md) classes whose constructor has no parameters. With an `[ObjectDef]` method, the container doesn't start.
 - Calls before the constructor of your class has finished run without aspects.

@@ -26,21 +26,7 @@ You can describe the same object in three ways. The container does not care whic
 
 A configuration class can import an XML file, and get its objects through a property:
 
-<!-- snippet: mixing-code title="NewConfiguration.cs" {2} -->
-```csharp title="NewConfiguration.cs" {2}
-[Configuration]
-[ImportResource("file://~/Start/repositories.xml")]
-public class NewConfiguration
-{
-    // An object that the XML file describes.
-    [Autowired]
-    public IOrderRepository Repository { get; set; }
-
-    [ObjectDef]
-    public virtual OrderService OrderService() => new OrderService(Repository);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/MixingTests.cs#mixing-code{2}[NewConfiguration.cs]
 
 The property is there because an `[ObjectDef]` method cannot have parameters. `[Configuration]` is in the namespace `Spring.Context.Attributes`, and `[Autowired]` in `Spring.Objects.Factory.Attributes`.
 
@@ -48,20 +34,7 @@ The property is there because an `[ObjectDef]` method cannot have parameters. `[
 
 An application that starts from XML can look for configuration classes in its assemblies:
 
-<!-- snippet: mixing-xml title="objects.xml" {4-6} -->
-```xml title="objects.xml" {4-6}
-<objects xmlns="http://www.springframework.net"
-         xmlns:context="http://www.springframework.net/context">
-
-  <context:component-scan base-assemblies="Shop">
-    <context:include-filter type="regex" expression="^Shop\.Repositories\." />
-  </context:component-scan>
-
-  <object id="orderService" type="Shop.OrderService, Shop" autowire="constructor" />
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/scanning.xml#mixing-xml{4-6}[objects.xml]
 
 This takes the classes with `[Configuration]` or `[Component]` from one namespace. Without the filter, it takes them from every assembly whose name starts with `Shop`.
 

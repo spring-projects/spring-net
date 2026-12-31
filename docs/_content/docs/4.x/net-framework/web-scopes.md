@@ -11,15 +11,7 @@ description: Keep an object for one request or one visitor of an ASP.NET applica
 | `session` | each visitor |
 | `request` | each request. It is disposed at the end |
 
-<!-- snippet: web-scopes-xml title="objects.config" {1} -->
-```xml title="objects.config" {1}
-<object id="cart" type="Shop.WebScopes.Cart, Shop" scope="session" />
-
-<object type="CartPage.aspx">
-  <property name="Cart" ref="cart" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/scopes.config#web-scopes-xml{1 xml}[objects.config]
 
 :::danger[Not into a singleton]
 A singleton can't have a property `Cart`. The container creates singletons when the application starts, without a session, so no page works: "requires a valid Session". With `lazy-init="true"` it starts, but the singleton keeps the cart of the first visitor and shows it to all others.
@@ -29,24 +21,9 @@ An object with `request` scope gives no error at all: the singleton keeps the on
 
 Let a singleton ask for the cart each time:
 
-<!-- snippet: web-scopes-lookup-class title="Totals.cs" {3} -->
-```csharp title="Totals.cs" {3}
-public abstract class Totals
-{
-    protected abstract Cart CurrentCart();
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebScopesTests.cs#web-scopes-lookup-class{3}[Totals.cs]
 
-    public int Count() => CurrentCart().Products.Count;
-}
-```
-<!-- endsnippet -->
-
-<!-- snippet: web-scopes-lookup title="objects.config" -->
-```xml title="objects.config"
-<object id="totals" type="Shop.WebScopes.Totals, Shop">
-  <lookup-method name="CurrentCart" object="cart" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/scopes.config#web-scopes-lookup{xml}[objects.config]
 
 - The scopes need [`WebSupportModule`](web-forms.md), and work with [MVC 5](mvc5.md) too.
 - Outside a request, also after `ConfigureAwait(false)`, creating such an object fails with an `ObjectCreationException`.

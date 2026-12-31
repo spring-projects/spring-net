@@ -9,24 +9,7 @@ Name the driver, and give it a connection string. Spring.NET contains no driver:
 
 :::tab[Code]
 
-<!-- snippet: providers-code title="DatabaseConfiguration.cs" {7,8} -->
-```csharp title="DatabaseConfiguration.cs" {7,8}
-[Configuration]
-public class DatabaseConfiguration
-{
-    [ObjectDef]
-    public virtual IDbProvider DbProvider()
-    {
-        var provider = DbProviderFactory.GetDbProvider("SQLite");
-        provider.ConnectionString = "Data Source=shop.db";
-        return provider;
-    }
-
-    [ObjectDef]
-    public virtual AdoTemplate AdoTemplate() => new(DbProvider());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Providers.cs#providers-code{7,8}[DatabaseConfiguration.cs]
 
 `AdoTemplate` is the one in the namespace `Spring.Data.Generic`. `DbProviderFactory` is in `Spring.Data.Common`; .NET has a class with the same name in `System.Data.Common`.
 
@@ -34,20 +17,7 @@ public class DatabaseConfiguration
 
 :::tab[XML]
 
-<!-- snippet: providers-xml title="objects.xml" {4} -->
-```xml title="objects.xml" {4}
-<objects xmlns="http://www.springframework.net"
-         xmlns:db="http://www.springframework.net/database">
-
-  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=shop.db" />
-
-  <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
-    <property name="DbProvider" ref="dbProvider" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/providers.xml#providers-xml{4}[objects.xml]
 
 :::
 
@@ -74,22 +44,7 @@ The samples in this part use SQLite, so their parameters start with `:`.
 
 In code, read it as you read any other setting, and assign it to `ConnectionString`. In XML, put a placeholder there. This one reads `<connectionStrings>` of `app.config`:
 
-<!-- snippet: providers-app-config title="objects.xml" -->
-```xml title="objects.xml"
-<objects xmlns="http://www.springframework.net"
-         xmlns:db="http://www.springframework.net/database">
-
-  <object type="Spring.Objects.Factory.Config.VariablePlaceholderConfigurer, Spring.Core">
-    <property name="VariableSource">
-      <object type="Spring.Objects.Factory.Config.ConnectionStringsVariableSource, Spring.Core" />
-    </property>
-  </object>
-
-  <db:provider id="dbProvider" provider="SQLite" connectionString="${shop.connectionString}" />
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/providers-app-config.xml#providers-app-config[objects.xml]
 
 [Read settings](../container/settings.md) has the other sources.
 
@@ -109,22 +64,7 @@ Create one provider for each, with its own `AdoTemplate` and [transaction manage
 
 If the same classes work with one database or another, for example one for each customer, use a provider that chooses:
 
-<!-- snippet: providers-multi -->
-```csharp
-var provider = new MultiDelegatingDbProvider
-{
-    TargetDbProviders = new Dictionary<string, IDbProvider>
-    {
-        ["north"] = Database("north.db"),
-        ["south"] = Database("south.db")
-    },
-    DefaultDbProvider = Database("north.db")
-};
-provider.AfterPropertiesSet(); // the container calls this for an object of its own
-
-MultiDelegatingDbProvider.CurrentDbProviderName = "south";
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Providers.cs#providers-multi
 
 - Choose before the transaction starts. It keeps its connection.
 - An unknown name uses `DefaultDbProvider`. Without a default, it throws `InvalidDataAccessApiUsageException`.

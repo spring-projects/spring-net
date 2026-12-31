@@ -5,18 +5,7 @@ description: Show a page in the language of the visitor, and let them choose ano
 
 Derive the page from [`Spring.Web.UI.Page`](api:Spring.Web.UI.Page), give it a localizer, and write the texts into resource files. A culture resolver decides about the language.
 
-<!-- snippet: web-forms-localization-xml title="objects.config" {1,3} -->
-```xml title="objects.config" {1,3}
-<object id="localizer" type="Spring.Globalization.Localizers.ResourceSetLocalizer, Spring.Core" />
-
-<object id="cultureResolver" type="Spring.Globalization.Resolvers.CookieCultureResolver, Spring.Web" />
-
-<object type="Welcome.aspx">
-  <property name="Localizer" ref="localizer" />
-  <property name="CultureResolver" ref="cultureResolver" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/localization.config#web-forms-localization-xml{1,3 xml}[objects.config]
 
 ```html title="Welcome.aspx"
 <form runat="server">
@@ -28,27 +17,9 @@ Derive the page from [`Spring.Web.UI.Page`](api:Spring.Web.UI.Page), give it a l
 
 The resource files are in `App_LocalResources`, one for each language. The one without a language is used when no other fits:
 
-<!-- snippet: web-forms-localization-resx title="App_LocalResources/Welcome.aspx.resx" -->
-```xml title="App_LocalResources/Welcome.aspx.resx"
-<data name="$this.Greeting.Text" xml:space="preserve">
-  <value>Welcome</value>
-</data>
-<data name="orders.open" xml:space="preserve">
-  <value>{0} open orders</value>
-</data>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/App_LocalResources/Welcome.aspx.resx.xml#web-forms-localization-resx[App_LocalResources/Welcome.aspx.resx]
 
-<!-- snippet: web-forms-localization-resx-fi title="App_LocalResources/Welcome.aspx.fi.resx" -->
-```xml title="App_LocalResources/Welcome.aspx.fi.resx"
-<data name="$this.Greeting.Text" xml:space="preserve">
-  <value>Tervetuloa</value>
-</data>
-<data name="orders.open" xml:space="preserve">
-  <value>{0} avointa tilausta</value>
-</data>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebForms/App_LocalResources/Welcome.aspx.fi.resx.xml#web-forms-localization-resx-fi[App_LocalResources/Welcome.aspx.fi.resx]
 
 - `$this.Greeting.Text` sets the property `Text` of the control `Greeting`. The localizer does this before the page is rendered, after `Page_Load`, and overwrites what your code wrote there.
 - Other names are messages for your code. A name that no file has is returned as it is.
@@ -56,18 +27,7 @@ The resource files are in `App_LocalResources`, one for each language. The one w
 
 ## Texts from code
 
-<!-- snippet: web-forms-localization-page title="Welcome.aspx.cs" {4,7} -->
-```csharp title="Welcome.aspx.cs" {4,7}
-public partial class Welcome : Spring.Web.UI.Page
-{
-    protected void Page_PreRender(object sender, EventArgs e)
-        => Orders.Text = GetMessage("orders.open", 2);
-
-    protected void ChooseFinnish(object sender, EventArgs e)
-        => UserCulture = new CultureInfo("fi-FI");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/WebFormsLocalizationTests.cs#web-forms-localization-page{4,7}[Welcome.aspx.cs]
 
 `GetMessage` fills in the arguments. Call it in `Page_PreRender`: `Page_Load` runs before the click that changes the language, so its texts would still be in the old one.
 

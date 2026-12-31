@@ -5,22 +5,7 @@ description: Catch the same exceptions for every database, and see which mistake
 
 `AdoTemplate` turns the exception of the driver into one that says what went wrong, the same for every database. You catch it without knowing the error codes:
 
-<!-- snippet: exceptions-catch title="CustomerDao.cs" {8} -->
-```csharp title="CustomerDao.cs" {8}
-public void Add(string name)
-{
-    try
-    {
-        ado.ExecuteNonQuery(CommandType.Text,
-            "insert into customer(name) values (:name)", "name", DbType.String, 0, name);
-    }
-    catch (DataIntegrityViolationException e)
-    {
-        throw new NameTakenException(name, e);
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/DatabaseExceptions.cs#exceptions-catch{8}[CustomerDao.cs]
 
 The exception of the driver is in `InnerException`. All derive from `DataAccessException`, in the namespaces `Spring.Dao` and `Spring.Data`.
 
@@ -46,12 +31,7 @@ The exception of the driver is in `InnerException`. All derive from `DataAccessE
 
 Each provider has a list of codes, and it isn't complete. An error whose code is missing is an `UncategorizedAdoException`, until you add the code where you create the provider:
 
-<!-- snippet: exceptions-codes title="DatabaseConfiguration.cs" -->
-```csharp title="DatabaseConfiguration.cs"
-var codes = provider.DbMetadata.ErrorCodes;
-codes.DataIntegrityViolationCodes = [.. codes.DataIntegrityViolationCodes, "20"];
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/DatabaseExceptions.cs#exceptions-codes[DatabaseConfiguration.cs]
 
 This sample adds 20, a value of the wrong type on SQLite. It changes only this provider.
 

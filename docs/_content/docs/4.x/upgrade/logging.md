@@ -38,15 +38,7 @@ Then remove the `Common.Logging` packages, unless your own code uses them. Both 
 
 `LogExceptionHandler` used to accept a call on `#log`. It takes the message only now, and has a property for the level:
 
-<!-- snippet: exception-log title="objects.xml" -->
-```xml title="objects.xml"
-<object type="Spring.Aspects.Exceptions.LogExceptionHandler, Spring.Aop">
-  <property name="ConstraintExpressionText" value="#e is T(System.IO.IOException)" />
-  <property name="ActionExpressionText" value="'Could not save ' + #args[0] + ': ' + #e.Message" />
-  <property name="LogLevel" value="Critical" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Upgrade/exception-log.xml#exception-log[objects.xml]
 
 `#log.Fatal('…', #e)` writes nothing any more, except a warning that names this change.
 

@@ -7,40 +7,11 @@ An object publishes an event through the container, and every object that implem
 
 The publisher asks for [`IApplicationEventPublisher`](api:Spring.Context.IApplicationEventPublisher):
 
-<!-- snippet: events-publish title="OrderService.cs" {1,11} -->
-```csharp title="OrderService.cs" {1,11}
-public class OrderPlaced(int number) : ApplicationEventArgs
-{
-    public int Number => number;
-}
-
-public class OrderService(IApplicationEventPublisher events)
-{
-    public void Place(int number)
-    {
-        // ... save the order ...
-        events.PublishEvent(this, new OrderPlaced(number));
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/EventsTests.cs#events-publish{1,11}[OrderService.cs]
 
 A listener gets every event of the container, and picks the ones it wants:
 
-<!-- snippet: events-listener title="Warehouse.cs" {5} -->
-```csharp title="Warehouse.cs" {5}
-public class Warehouse : IApplicationEventListener
-{
-    public void HandleApplicationEvent(object sender, ApplicationEventArgs e)
-    {
-        if (e is OrderPlaced placed)
-        {
-            Console.WriteLine($"Packing order {placed.Number}");
-        }
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/EventsTests.cs#events-listener{5}[Warehouse.cs]
 
 Nothing connects the two. It is enough that the listener is an object of the container:
 
@@ -48,36 +19,13 @@ Nothing connects the two. It is enough that the listener is an object of the con
 
 :::tab[Code]
 
-<!-- snippet: events-code title="OrderConfiguration.cs" {5,9} -->
-```csharp title="OrderConfiguration.cs" {5,9}
-[Configuration]
-public class OrderConfiguration
-{
-    // The container itself.
-    [Autowired]
-    public IApplicationEventPublisher Events { get; set; }
-
-    [ObjectDef]
-    public virtual OrderService OrderService() => new OrderService(Events);
-
-    [ObjectDef]
-    public virtual Warehouse Warehouse() => new Warehouse();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/EventsTests.cs#events-code{5,9}[OrderConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: events-xml title="objects.xml" {2} -->
-```xml title="objects.xml" {2}
-<!-- autowire passes the container itself as IApplicationEventPublisher. -->
-<object id="orderService" type="Shop.Events.OrderService, Shop" autowire="constructor" />
-
-<object id="warehouse" type="Shop.Events.Warehouse, Shop" />
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/events.xml#events-xml{2}[objects.xml]
 
 :::
 
@@ -98,43 +46,14 @@ A [child container](index.md#give-it-a-parent) passes its events on to the paren
 
 The classes need not know Spring.NET at all:
 
-<!-- snippet: events-registry-classes title="Payments.cs" {3,10} -->
-```csharp title="Payments.cs" {3,10}
-public class Payments
-{
-    public event EventHandler<PaymentArgs> Received;
-
-    public void Receive(decimal amount) => Received?.Invoke(this, new PaymentArgs(amount));
-}
-
-public class Bookkeeping
-{
-    public void Book(object sender, PaymentArgs e) => Console.WriteLine($"Booked {e.Amount}");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/EventsTests.cs#events-registry-classes{3,10}[Payments.cs]
 
 The container looks for a method with the parameters of the event, and connects the two. The name does not matter:
 
-<!-- snippet: events-registry title="Program.cs" -->
-```csharp title="Program.cs"
-context.PublishEvents(payments);
-context.Subscribe(bookkeeping, typeof(Payments));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/EventsTests.cs#events-registry[Program.cs]
 
 `Subscribe` connects only to objects that were passed to `PublishEvents` before. The container keeps those alive, so use this for singletons. `Unsubscribe` ends it. [Event registry](../guides/event-registry.md) shows a complete example.
 
 In XML, the object that listens names the event and the object that raises it. No code calls `Subscribe` then:
 
-<!-- snippet: events-listener-xml title="objects.xml" {4-6} -->
-```xml title="objects.xml" {4-6}
-<object id="payments" type="Shop.Events.Payments, Shop" />
-
-<object id="bookkeeping" type="Shop.Events.Bookkeeping, Shop">
-  <listener event="Received" method="Book">
-    <ref object="payments" />
-  </listener>
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/events-listener.xml#events-listener-xml{4-6}[objects.xml]

@@ -5,19 +5,7 @@ description: Run declarative transactions in COM+, when components of COM+ must 
 
 `ServiceDomainPlatformTransactionManager` runs a transaction in Enterprise Services (COM+). Use it only when COM+ components share the transaction. For several databases alone, `TxScopeTransactionManager` does it with less: see [Transaction managers](../data/transaction-managers.md).
 
-<!-- snippet: enterprise-services-xml title="objects.xml" -->
-```xml title="objects.xml"
-<objects xmlns="http://www.springframework.net" xmlns:tx="http://www.springframework.net/tx">
-
-  <object id="transactionManager" type="Spring.Data.Core.ServiceDomainPlatformTransactionManager, Spring.Data">
-    <property name="TrackingAppName" value="Shop" />
-  </object>
-
-  <tx:attribute-driven transaction-manager="transactionManager" />
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/NetFramework/enterprise-services.xml#enterprise-services-xml[objects.xml]
 
 Methods with [`[Transaction]`](../data/transactions.md) then run in it.
 

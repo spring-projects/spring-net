@@ -5,45 +5,9 @@ description: Write lists, dictionaries, dates, null and nested objects in XML.
 
 In XML, use `<list>` and `<dictionary>` for collections, `value` for everything that can be written as text, and an `<object>` without a name for one that belongs to its owner alone. In [code](code-configuration.md), you write C# instead.
 
-<!-- snippet: collections-and-values-class title="Shipping.cs" -->
-```csharp title="Shipping.cs"
-public class Shipping
-{
-    public IReadOnlyList<string> Carriers { get; set; }
-    public IDictionary<string, decimal> Prices { get; set; }
-    public IList<ICheck> Checks { get; set; }
-    public TimeSpan Timeout { get; set; }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/CollectionsAndValuesTests.cs#collections-and-values-class[Shipping.cs]
 
-<!-- snippet: collections-and-values-xml title="objects.xml" {5,11,18-19,22} -->
-```xml title="objects.xml" {5,11,18-19,22}
-<object id="weightCheck" type="Shop.Values.WeightCheck, Shop" />
-
-<object id="shipping" type="Shop.Values.Shipping, Shop">
-  <property name="Carriers">
-    <list>
-      <value>Post</value>
-      <value>Courier</value>
-    </list>
-  </property>
-  <property name="Prices">
-    <dictionary>
-      <entry key="FI" value="4.90" />
-      <entry key="SE" value="7.50" />
-    </dictionary>
-  </property>
-  <property name="Checks">
-    <list>
-      <ref object="weightCheck" />
-      <object type="Shop.Values.AddressCheck, Shop" />
-    </list>
-  </property>
-  <property name="Timeout" value="30s" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/collections-and-values.xml#collections-and-values-xml{5,11,18-19,22}[objects.xml]
 
 ## Collections
 
@@ -61,20 +25,7 @@ A list may mix `<value>`, `<ref>`, `<object>`, `<null/>` and other collections.
 
 **`HashSet<T>`:** `<set>` creates a collection type of Spring.NET, and the start fails. Call the constructor of `HashSet<T>`:
 
-<!-- snippet: collections-and-values-set title="objects.xml" -->
-```xml title="objects.xml"
-<property name="Countries">
-  <object type="System.Collections.Generic.HashSet&lt;string>, System.Core">
-    <constructor-arg name="collection">
-      <list element-type="string">
-        <value>FI</value>
-        <value>SE</value>
-      </list>
-    </constructor-arg>
-  </object>
-</property>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/collections-and-values-more.xml#collections-and-values-set[objects.xml]
 
 To add to the list of another definition, see [Share configuration](definition-inheritance.md).
 

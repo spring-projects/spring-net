@@ -11,20 +11,7 @@ Add the package `Spring.Scheduling.Quartz4`, which comes [with version 4](../sta
 
 This class has the work to do:
 
-<!-- snippet: scheduling-service title="Exporter.cs" -->
-```csharp title="Exporter.cs"
-public class Exporter
-{
-    public void Export() => Console.WriteLine("Orders exported");
-
-    public Task Upload(CancellationToken cancellationToken)
-    {
-        Console.WriteLine("Orders uploaded");
-        return Task.CompletedTask;
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/JobTests.cs#scheduling-service[Exporter.cs]
 
 And this calls `Export` each day at 6:00:
 
@@ -32,68 +19,13 @@ And this calls `Export` each day at 6:00:
 
 :::tab[Code]
 
-<!-- snippet: scheduling-configuration title="JobConfiguration.cs" -->
-```csharp title="JobConfiguration.cs"
-[Configuration]
-public class JobConfiguration
-{
-    [ObjectDef]
-    public virtual Exporter Exporter() => new();
-
-    // What to call.
-    [ObjectDef]
-    public virtual IJobDetail ExportJob()
-    {
-        var job = new MethodInvokingJobDetailFactoryObject
-        {
-            Name = "export",
-            TargetObject = Exporter(),
-            TargetMethod = "Export"
-        };
-        job.AfterPropertiesSet();
-        return (IJobDetail) job.GetObject();
-    }
-
-    // When: each day at 6:00.
-    [ObjectDef]
-    public virtual ITrigger ExportTrigger() => new CronTriggerObject
-    {
-        CronExpressionString = "0 0 6 * * ?",
-        JobDetail = ExportJob()
-    };
-
-    [ObjectDef]
-    public virtual SchedulerFactoryObject Scheduler() => new()
-    {
-        Triggers = [ExportTrigger()]
-    };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/JobTests.cs#scheduling-configuration[JobConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: scheduling-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="exporter" type="Shop.Jobs.Exporter, Shop" />
-
-<object id="exportTrigger" type="Spring.Scheduling.Quartz.CronTriggerObject, Spring.Scheduling.Quartz4">
-  <property name="CronExpressionString" value="0 0 6 * * ?" />
-  <property name="JobDetail">
-    <object id="export" type="Spring.Scheduling.Quartz.MethodInvokingJobDetailFactoryObject, Spring.Scheduling.Quartz4">
-      <property name="TargetObject" ref="exporter" />
-      <property name="TargetMethod" value="Export" />
-    </object>
-  </property>
-</object>
-
-<object id="scheduler" type="Spring.Scheduling.Quartz.SchedulerFactoryObject, Spring.Scheduling.Quartz4">
-  <property name="Triggers" ref="exportTrigger" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/jobs.xml#scheduling-xml[objects.xml]
 
 :::
 
@@ -117,19 +49,7 @@ A cron expression starts with the seconds. Its times are those of the machine, u
 
 A method called as above must be synchronous: nothing waits for a task that it returns, and nobody sees its failure. For asynchronous work, write a job class:
 
-<!-- snippet: scheduling-job title="UploadJob.cs" {4} -->
-```csharp title="UploadJob.cs" {4}
-public class UploadJob : QuartzJobObject
-{
-    // Set from the job data before each run.
-    public Exporter Exporter { get; set; }
-
-    protected override async ValueTask ExecuteInternal(
-        IJobExecutionContext context, CancellationToken cancellationToken)
-        => await Exporter.Upload(cancellationToken);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/JobTests.cs#scheduling-job{4}[UploadJob.cs]
 
 Quartz.NET creates a new `UploadJob` for each run. The class therefore needs a constructor without parameters, and gets your objects through the job data: each entry sets the property of that name.
 
@@ -137,47 +57,13 @@ Quartz.NET creates a new `UploadJob` for each run. The class therefore needs a c
 
 :::tab[Code]
 
-<!-- snippet: scheduling-job-configuration title="JobConfiguration.cs" -->
-```csharp title="JobConfiguration.cs"
-[ObjectDef]
-public virtual IJobDetail UploadJob() => new JobDetailObject
-{
-    JobType = typeof(UploadJob),
-    JobDataAsMap = new Hashtable { ["Exporter"] = Exporter() }
-};
-
-// Every ten minutes, from the start of the application.
-[ObjectDef]
-public virtual ITrigger UploadTrigger() => new SimpleTriggerObject
-{
-    RepeatInterval = TimeSpan.FromMinutes(10),
-    JobDetail = UploadJob()
-};
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/JobTests.cs#scheduling-job-configuration[JobConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: scheduling-job-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="uploadJob" type="Spring.Scheduling.Quartz.JobDetailObject, Spring.Scheduling.Quartz4">
-  <property name="JobType" value="Shop.Jobs.UploadJob, Shop" />
-  <property name="JobDataAsMap">
-    <dictionary>
-      <entry key="Exporter" value-ref="exporter" />
-    </dictionary>
-  </property>
-</object>
-
-<!-- Every ten minutes, from the start of the application. -->
-<object id="uploadTrigger" type="Spring.Scheduling.Quartz.SimpleTriggerObject, Spring.Scheduling.Quartz4">
-  <property name="RepeatInterval" value="10m" />
-  <property name="JobDetail" ref="uploadJob" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Integration/jobs.xml#scheduling-job-xml[objects.xml]
 
 :::
 

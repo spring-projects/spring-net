@@ -5,20 +5,7 @@ description: Read rows into objects with SQL and a lambda, pass parameters, and 
 
 Give `AdoTemplate` your SQL and a lambda that makes an object from a row. It opens the connection, runs the command, calls the lambda for each row, and closes everything, also after an error:
 
-<!-- snippet: queries-dao title="ProductDao.cs" {6-9} -->
-```csharp title="ProductDao.cs" {6-9}
-public record Product(int Id, string Name, decimal Price);
-
-public class ProductDao(AdoTemplate ado)
-{
-    public IList<Product> InCategory(string category) =>
-        ado.QueryWithRowMapperDelegate(CommandType.Text,
-            "select id, name, price from product where category = :category order by name",
-            (reader, rowNumber) => new Product(reader.GetInt32(0), reader.GetString(1), reader.GetDecimal(2)),
-            "category", DbType.String, 0, category);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-dao{6-9}[ProductDao.cs]
 
 [Connect to a database](providers.md) creates the `AdoTemplate`. One is enough for the whole application: it can be used by several threads. In a [transaction](transactions.md), it uses the connection of the transaction.
 
@@ -42,32 +29,13 @@ Use `Spring.Data.Generic.AdoTemplate`. The one in `Spring.Data.Core` is older an
 
 If a missing row is normal, ask for a list and take its only element. A method in place of the lambda serves several queries:
 
-<!-- snippet: queries-one title="ProductDao.cs" -->
-```csharp title="ProductDao.cs"
-public Product ById(int id) =>
-    ado.QueryForObjectDelegate(CommandType.Text,
-        "select id, name, price from product where id = :id", ToProduct, "id", DbType.Int32, 0, id);
-
-public Product Find(int id) =>
-    ado.QueryWithRowMapperDelegate(CommandType.Text,
-        "select id, name, price from product where id = :id", ToProduct, "id", DbType.Int32, 0, id)
-    .SingleOrDefault();
-
-private static Product ToProduct(IDataReader reader, int rowNumber) =>
-    new(reader.GetInt32(0), reader.GetString(1), reader.GetDecimal(2));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-one[ProductDao.cs]
 
 `rowNumber` starts at 0.
 
 ## One value
 
-<!-- snippet: queries-scalar title="ProductDao.cs" -->
-```csharp title="ProductDao.cs"
-public long Count() =>
-    Convert.ToInt64(ado.ExecuteScalar(CommandType.Text, "select count(*) from product"));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-scalar[ProductDao.cs]
 
 The type depends on the driver, for example `long` or `int` for a count, so convert it. A `NULL` in the database is `DBNull.Value`, and no row is `null`.
 
@@ -75,20 +43,7 @@ The type depends on the driver, for example `long` or `int` for a count, so conv
 
 For one parameter, pass its name, type, size and value, as above. A size of 0 leaves it to the driver. For several, collect them:
 
-<!-- snippet: queries-parameters title="ProductDao.cs" -->
-```csharp title="ProductDao.cs"
-public IList<Product> Search(string category, decimal maximum)
-{
-    var parameters = ado.CreateDbParameters();
-    parameters.AddWithValue("category", category);
-    parameters.Add("maximum", DbType.Decimal).Value = maximum;
-
-    return ado.QueryWithRowMapperDelegate(CommandType.Text,
-        "select id, name, price from product where category = :category and price <= :maximum order by id",
-        ToProduct, parameters);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-parameters[ProductDao.cs]
 
 - In the SQL, write the prefix of your database: [`:name` or `@name`](providers.md#names). In C#, leave it out.
 - The type is a `DbType`, or the enumeration of the driver, such as `SqlDbType`. With `AddWithValue`, the driver chooses.
@@ -102,32 +57,11 @@ Text from a user can change what the statement does. A parameter can't.
 
 A list holds all rows in memory. To handle one row at a time, use a callback:
 
-<!-- snippet: queries-rows title="ProductExport.cs" -->
-```csharp title="ProductExport.cs"
-public void Export(TextWriter file) =>
-    ado.QueryWithRowCallbackDelegate(CommandType.Text, "select name, price from product order by name",
-        reader => file.WriteLine($"{reader["name"]};{reader["price"]}"));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-rows[ProductExport.cs]
 
 To combine rows or read several results, take the whole reader. Here you call `Read()` yourself, and `NextResult()` for the next result:
 
-<!-- snippet: queries-extractor title="ProductDao.cs" -->
-```csharp title="ProductDao.cs"
-public IDictionary<string, int> CountByCategory() =>
-    ado.QueryWithResultSetExtractorDelegate(CommandType.Text,
-        "select category, count(*) from product group by category", reader =>
-        {
-            var counts = new Dictionary<string, int>();
-            while (reader.Read())
-            {
-                counts[reader.GetString(0)] = reader.GetInt32(1);
-            }
-
-            return counts;
-        });
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-extractor[ProductDao.cs]
 
 The connection stays open while the lambda runs. In a transaction, don't call `AdoTemplate` in it: both would use one connection, and SQL Server, for example, refuses that with "There is already an open DataReader". Read a list first.
 
@@ -135,20 +69,11 @@ The connection stays open while the lambda runs. In a transaction, don't call `A
 
 `GetString` and the others throw an exception for `NULL`. Check for it:
 
-<!-- snippet: queries-null -->
-```csharp
-var notes = ado.QueryWithRowMapperDelegate(CommandType.Text, "select note from product order by id",
-    (reader, rowNumber) => reader.IsDBNull(0) ? null : reader.GetString(0));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-null
 
 Or let all queries of a template return a default, `""` for text and 0 for numbers:
 
-<!-- snippet: queries-null-reader -->
-```csharp
-var ado = new AdoTemplate(provider) { DataReaderWrapperType = typeof(NullMappingDataReader) };
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/Queries.cs#queries-null-reader
 
 ## Errors and limits
 

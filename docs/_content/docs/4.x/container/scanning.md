@@ -5,26 +5,7 @@ description: Let the container find classes with [Component] in your assemblies,
 
 Put `[Component]` on a class, and the container creates an object of it when it scans the assembly:
 
-<!-- snippet: scanning-classes title="OrderService.cs" {1,7,12} -->
-```csharp title="OrderService.cs" {1,7,12}
-[Component]
-public class PriceList
-{
-    public decimal PriceOf(string product) => product.Length;
-}
-
-[Service("orders")]
-public class OrderService
-{
-    private readonly PriceList _prices;
-
-    [Autowired]
-    public OrderService(PriceList prices) => _prices = prices;
-
-    public decimal Total(params string[] products) => products.Sum(_prices.PriceOf);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ScanningTests.cs#scanning-classes{1,7,12}[OrderService.cs]
 
 The second object is called `orders`. The first gets the full name of its type, `Shop.Scanning.PriceList`.
 
@@ -34,34 +15,13 @@ The second object is called `orders`. The first gets the full name of its type, 
 
 :::tab[Code]
 
-<!-- snippet: scanning-program title="Program.cs" {3-5} -->
-```csharp title="Program.cs" {3-5}
-using var context = new CodeConfigApplicationContext();
-
-var scanner = new AssemblyObjectDefinitionScanner("Shop"); // Shop.dll
-scanner.WithIncludeFilter(type => type.Namespace == "Shop.Scanning");
-context.Scan(scanner);
-
-context.Refresh();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ScanningTests.cs#scanning-program{3-5}[Program.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: scanning-xml title="objects.xml" {4-6} -->
-```xml title="objects.xml" {4-6}
-<objects xmlns="http://www.springframework.net"
-         xmlns:context="http://www.springframework.net/context">
-
-  <context:component-scan base-assemblies="Shop">
-    <context:include-filter type="regex" expression="^Shop\.Scanning\." />
-  </context:component-scan>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/scanning.xml#scanning-xml{4-6}[objects.xml]
 
 This also turns on `[Autowired]` and the [other attributes](xml-configuration.md#turn-on-attributes) for all objects of the container.
 
@@ -107,11 +67,7 @@ A misspelt type in a filter shows no error. An include filter then finds nothing
 
 When you know the classes, register them without a scan:
 
-<!-- snippet: scanning-types title="Program.cs" -->
-```csharp title="Program.cs"
-context.Register(typeof(PriceList), typeof(OrderService));
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/ScanningTests.cs#scanning-types[Program.cs]
 
 They get the same names, and their attributes work in the same way. A class that a scan would leave out, such as one without `[Component]`, throws an `ArgumentException`.
 

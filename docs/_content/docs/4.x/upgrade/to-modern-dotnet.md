@@ -56,64 +56,11 @@ Do the same with its test project. `Spring.Testing.NUnit` and `Spring.Testing.Mi
 
 This file is from an application of 3.x, and runs on .NET 10 without a change:
 
-<!-- snippet: app-config title="App.config" {5-7,24-26} -->
-```xml title="App.config" {5-7,24-26}
-<configuration>
-
-  <configSections>
-    <sectionGroup name="spring">
-      <section name="context" type="Spring.Context.Support.ContextHandler, Spring.Core" />
-      <section name="objects" type="Spring.Context.Support.DefaultSectionHandler, Spring.Core" />
-      <section name="typeAliases" type="Spring.Context.Support.TypeAliasesSectionHandler, Spring.Core" />
-    </sectionGroup>
-  </configSections>
-
-  <appSettings>
-    <add key="greeting" value="Hello from" />
-  </appSettings>
-
-  <connectionStrings>
-    <add name="shop" connectionString="Data Source=shop.db" providerName="System.Data.SQLite" />
-  </connectionStrings>
-
-  <spring>
-    <typeAliases>
-      <alias name="Greeter" type="Shop.Configured.Greeter, Shop" />
-    </typeAliases>
-
-    <context>
-      <resource uri="config://spring/objects" />
-    </context>
-
-    <objects xmlns="http://www.springframework.net">
-      <object type="Spring.Objects.Factory.Config.VariablePlaceholderConfigurer, Spring.Core">
-        <property name="VariableSources">
-          <list>
-            <object type="Spring.Objects.Factory.Config.ConfigSectionVariableSource, Spring.Core">
-              <property name="SectionName" value="appSettings" />
-            </object>
-            <object type="Spring.Objects.Factory.Config.ConnectionStringsVariableSource, Spring.Core" />
-          </list>
-        </property>
-      </object>
-
-      <object id="greeter" type="Greeter">
-        <constructor-arg name="greeting" value="${greeting} ${shop.connectionString}" />
-      </object>
-    </objects>
-  </spring>
-
-</configuration>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/App.config#app-config{5-7,24-26 xml}[App.config]
 
 The container starts from it as before:
 
-<!-- snippet: app-config-context title="Program.cs" -->
-```csharp title="Program.cs"
-IApplicationContext context = ContextRegistry.GetContext();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/AppConfigTests.cs#app-config-context[Program.cs]
 
 The build copies the file to `Shop.dll.config` beside the program. On .NET Framework, it was `Shop.exe.config`. A deployment that replaces this file has to use the new name.
 

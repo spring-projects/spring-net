@@ -78,13 +78,7 @@ The result is a set of Spring.NET, or a `Hashtable` for two dictionaries. `disti
 
 A lambda is a function inside an expression. It has its parameters between `{|` and `|`, and uses them with `$`. Give it a name, and call it with `#`:
 
-<!-- snippet: expression-collections-lambda title="Program.cs" -->
-```csharp title="Program.cs"
-var variables = new Dictionary<string, object>();
-Expression.RegisterFunction("total", "{|line| $line.Price * $line.Count}", variables);
-var totals = ExpressionEvaluator.GetValue(order, "Lines.!{#total(#this)}", variables); // {25.0m, 7m}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-collections-lambda[Program.cs]
 
 - An expression can define one too: `(#max = {|x, y| $x > $y ? $x : $y}; #max(5, 25))` is 25. It needs a dictionary for the variables.
 - A lambda can call itself.
@@ -95,34 +89,12 @@ var totals = ExpressionEvaluator.GetValue(order, "Lines.!{#total(#this)}", varia
 
 A delegate among the variables is called the same way:
 
-<!-- snippet: expression-collections-delegate title="Program.cs" -->
-```csharp title="Program.cs"
-variables["round"] = (Func<decimal, decimal>) Math.Ceiling;
-var rounded = ExpressionEvaluator.GetValue(order, "#round(Lines[0].Price)", variables); // 13m
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-collections-delegate[Program.cs]
 
 To call it like a method, as in `Price.Gross(0.25m)`, use [`RegisterExtensionMethod`](../container/expressions.md#what-you-can-write). For a function of a collection, write a processor:
 
-<!-- snippet: expression-collections-processor title="MedianProcessor.cs" -->
-```csharp title="MedianProcessor.cs"
-public class MedianProcessor : ICollectionProcessor
-{
-    public object Process(ICollection source, object[] args)
-    {
-        var sorted = source.Cast<decimal>().OrderBy(value => value).ToList();
-        var middle = sorted.Count / 2;
-        return sorted.Count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-collections-processor[MedianProcessor.cs]
 
-<!-- snippet: expression-collections-processor-use title="Program.cs" -->
-```csharp title="Program.cs"
-var variables = new Dictionary<string, object> { ["median"] = new MedianProcessor() };
-var median = ExpressionEvaluator.GetValue(order, "Lines.!{Price}.median()", variables); // 9.75m
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/ExpressionLanguageTests.cs#expression-collections-processor-use[Program.cs]
 
 Functions, delegates and processors are all in the dictionary of variables. Fill it once. Several threads can read it, but an expression that assigns a variable needs a copy of its own.

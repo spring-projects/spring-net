@@ -33,23 +33,7 @@ Create each once. `AdoTemplate` and the transaction manager must get **the same 
 
 Ask `ConnectionUtils`, in the namespace `Spring.Data.Support`, for the connection and its transaction, and use both. This is plain ADO.NET:
 
-<!-- snippet: data-own-connection -->
-```csharp
-var pair = ConnectionUtils.GetConnectionTxPair(provider);
-try
-{
-    using var command = pair.Connection.CreateCommand();
-    command.Transaction = pair.Transaction; // null outside a transaction
-    command.CommandText = "insert into product values ('own command')";
-    command.ExecuteNonQuery();
-}
-finally
-{
-    // Leaves the connection open when it belongs to a transaction.
-    ConnectionUtils.DisposeConnection(pair.Connection, provider);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/TransactionRules.cs#data-own-connection
 
 With other libraries, only the middle changes:
 

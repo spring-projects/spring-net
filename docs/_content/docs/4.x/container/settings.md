@@ -11,37 +11,11 @@ In code, a configuration class reads settings from `IConfiguration`. In XML, `${
 
 Spring.NET does not read `appsettings.json`. Load it with `Microsoft.Extensions.Configuration`, and give the result to the container before `Refresh()`:
 
-<!-- snippet: settings-program title="Program.cs" {8} -->
-```csharp title="Program.cs" {8}
-IConfiguration settings = new ConfigurationBuilder()
-    .SetBasePath(AppContext.BaseDirectory)
-    .AddJsonFile("appsettings.json")
-    .AddEnvironmentVariables()
-    .Build();
-
-using var context = new CodeConfigApplicationContext();
-context.ObjectFactory.RegisterSingleton("settings", settings);
-context.Register<MailConfiguration>();
-context.Refresh();
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/SettingsTests.cs#settings-program{8}[Program.cs]
 
 A configuration class can then ask for it:
 
-<!-- snippet: settings-code title="MailConfiguration.cs" {4-5,9} -->
-```csharp title="MailConfiguration.cs" {4-5,9}
-[Configuration]
-public class MailConfiguration
-{
-    [Autowired]
-    public IConfiguration Settings { get; set; }
-
-    [ObjectDef]
-    public virtual Mailer Mailer()
-        => new Mailer(Settings["MailServer"], Settings.GetValue<int>("MailRetries"));
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/SettingsTests.cs#settings-code{4-5,9}[MailConfiguration.cs]
 
 The package `Microsoft.Extensions.Hosting` brings everything this needs. In a [Generic Host](host.md), the host has loaded the settings already.
 
@@ -51,29 +25,7 @@ The package `Microsoft.Extensions.Hosting` brings everything this needs. In a [G
 
 A [`VariablePlaceholderConfigurer`](api:Spring.Objects.Factory.Config.VariablePlaceholderConfigurer) replaces `${…}`. It asks its sources in their order, and the first that knows the name wins. Here, an environment variable wins over the file:
 
-<!-- snippet: settings-xml title="objects.xml" {6-9,15-16} -->
-```xml title="objects.xml" {6-9,15-16}
-<objects xmlns="http://www.springframework.net">
-
-  <object type="Spring.Objects.Factory.Config.VariablePlaceholderConfigurer, Spring.Core">
-    <property name="VariableSources">
-      <list>
-        <object type="Spring.Objects.Factory.Config.EnvironmentVariableSource, Spring.Core" />
-        <object type="Spring.Objects.Factory.Config.PropertyFileVariableSource, Spring.Core">
-          <property name="Location" value="file://~/settings.properties" />
-        </object>
-      </list>
-    </property>
-  </object>
-
-  <object id="mailer" type="Shop.Settings.Mailer, Shop">
-    <constructor-arg name="server" value="${MailServer}" />
-    <constructor-arg name="retries" value="${MailRetries}" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/settings.xml#settings-xml{6-9,15-16}[objects.xml]
 
 ```properties title="settings.properties"
 # The mail server of the shop
@@ -105,21 +57,7 @@ Have the build copy `appsettings.json` or `settings.properties` beside the progr
 
 For `appsettings.json`, write a source, and put it into the list as `<object type="Shop.Settings.AppSettingsVariableSource, Shop" />`:
 
-<!-- snippet: settings-json-source title="AppSettingsVariableSource.cs" -->
-```csharp title="AppSettingsVariableSource.cs"
-public class AppSettingsVariableSource : IVariableSource
-{
-    private readonly IConfiguration _settings = new ConfigurationBuilder()
-        .SetBasePath(AppContext.BaseDirectory)
-        .AddJsonFile("appsettings.json")
-        .Build();
-
-    public bool CanResolveVariable(string name) => _settings[name] != null;
-
-    public string ResolveVariable(string name) => _settings[name];
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/SettingsTests.cs#settings-json-source[AppSettingsVariableSource.cs]
 
 ## When a value is missing
 
@@ -131,27 +69,7 @@ In code, `Settings["MailServer"]` is `null`. Check what you cannot do without.
 
 `[Value("${Currency}")]` sets a property of an object that is found [by scanning](scanning.md). It needs a `PropertyPlaceholderConfigurer`:
 
-<!-- snippet: settings-value title="SettingsConfiguration.cs" {5,15} -->
-```csharp title="SettingsConfiguration.cs" {5,15}
-[Configuration]
-public class SettingsConfiguration
-{
-    [ObjectDef]
-    public virtual PropertyPlaceholderConfigurer Settings() => new()
-    {
-        Properties = new() { ["Currency"] = "EUR" },
-        EnvironmentVariableMode = EnvironmentVariableMode.Override
-    };
-}
-
-[Component]
-public class PriceFormatter
-{
-    [Value("${Currency}")]
-    public string Currency { get; set; }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/SettingsTests.cs#settings-value{5,15}[SettingsConfiguration.cs]
 
 `Properties` holds the defaults. With `Override`, an environment variable of the same name wins.
 

@@ -56,12 +56,4 @@ The configurer has more properties:
 
 `PropertyPlaceholderConfigurer` replaces `${…}` too, from its `Properties` and `Locations`, and is the one that [`[Value]`](../container/settings.md) asks. `PropertyOverrideConfigurer` works without placeholders: the key `orderService.MaxLines` sets that property of that object. The files in `Locations` of these two are XML, not lines of `name=value`:
 
-<!-- snippet: converters-overrides title="overrides.xml" -->
-```xml title="overrides.xml"
-<configuration>
-  <spring-config>
-    <add key="orderService.MaxLines" value="50" />
-  </spring-config>
-</configuration>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Reference/overrides.xml#converters-overrides[overrides.xml]

@@ -5,22 +5,7 @@ description: Keep the results of methods with attributes, decide how long, and r
 
 `[CacheResult]` keeps what a method returned, and answers the next call with the same arguments. `[InvalidateCache]` removes it.
 
-<!-- snippet: caching-attributes title="Products.cs" {7,10} -->
-```csharp title="Products.cs" {7,10}
-using Spring.Caching;
-
-public class Products : IProducts
-{
-    private int _reads;
-
-    [CacheResult("ProductCache", "'product-' + #id", TimeToLive = "5m")]
-    public string Find(int id) => $"product {id}, read {++_reads}";
-
-    [InvalidateCache("ProductCache", Keys = "'product-' + #id")]
-    public void Change(int id, string name) => Console.WriteLine($"{id} is now {name}");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CachingTests.cs#caching-attributes{7,10}[Products.cs]
 
 - `ProductCache` is the name of the cache object in the container.
 - The key is an [expression](../container/expressions.md) in which `#id` is the argument. The prefix keeps methods that share a cache apart.
@@ -34,46 +19,13 @@ The attributes must be on the methods of the class. On the interface they do not
 
 :::tab[Code]
 
-<!-- snippet: caching-configuration title="CachingConfiguration.cs" -->
-```csharp title="CachingConfiguration.cs"
-using Spring.Aop.Framework.AutoProxy;
-using Spring.Aspects.Cache;
-using Spring.Caching;
-using Spring.Context.Attributes;
-
-[Configuration]
-public class CachingConfiguration
-{
-    [ObjectDef]
-    public virtual IProducts Products() => new Products();
-
-    [ObjectDef]
-    public virtual ICache ProductCache() => new ExpiringCache();
-
-    [ObjectDef]
-    public virtual CacheAspect CacheAspect() => new();
-
-    [ObjectDef]
-    public virtual DefaultAdvisorAutoProxyCreator AutoProxy() => new();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CachingTests.cs#caching-configuration[CachingConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: caching-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="products" type="Shop.Caching.Products, Shop" />
-
-<object id="ProductCache" type="Shop.Caching.ExpiringCache, Shop" />
-
-<object id="cacheAspect" type="Spring.Aspects.Cache.CacheAspect, Spring.Aop" />
-
-<object type="Spring.Aop.Framework.AutoProxy.DefaultAdvisorAutoProxyCreator, Spring.Aop" />
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/caching.xml#caching-xml[objects.xml]
 
 :::
 
@@ -83,28 +35,7 @@ public class CachingConfiguration
 
 `NonExpiringCache` ignores `TimeToLive` and grows without a limit: use it for a few fixed values. `AspNetCache` is for [web applications on .NET Framework](../net-framework/web-caching.md). For everything else, write a class:
 
-<!-- snippet: caching-expiring title="ExpiringCache.cs" -->
-```csharp title="ExpiringCache.cs"
-using System.Collections;
-using System.Collections.Concurrent;
-using Spring.Caching;
-
-public class ExpiringCache : AbstractCache
-{
-    private readonly ConcurrentDictionary<object, (object Value, DateTime Until)> _items = new();
-
-    public override ICollection Keys => _items.Keys.ToArray();
-
-    public override object Get(object key)
-        => _items.TryGetValue(key, out var item) && item.Until > DateTime.UtcNow ? item.Value : null;
-
-    public override void Remove(object key) => _items.TryRemove(key, out _);
-
-    protected override void DoInsert(object key, object value, TimeSpan timeToLive)
-        => _items[key] = (value, timeToLive > TimeSpan.Zero ? DateTime.UtcNow + timeToLive : DateTime.MaxValue);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CachingTests.cs#caching-expiring[ExpiringCache.cs]
 
 An expired value stays in memory until its key is rewritten. With many keys, keep the values in the `MemoryCache` of the package `Microsoft.Extensions.Caching.Memory` instead, which removes expired ones while it is used:
 
@@ -122,28 +53,13 @@ An expired value stays in memory until its key is rewritten. With many keys, kee
 
 Each has a `Condition`. This one doesn't store `null`, which is stored otherwise:
 
-<!-- snippet: caching-condition -->
-```csharp
-[CacheResult("ProductCache", "'supplier-' + #id", Condition = "#this != null")]
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CachingTests.cs#caching-condition
 
 ## Async methods
 
 The cache keeps the result of an async method, not its `Task`:
 
-<!-- snippet: caching-async title="RemoteProducts.cs" -->
-```csharp title="RemoteProducts.cs"
-public class RemoteProducts(IShop shop) : IRemoteProducts
-{
-    [CacheResult("ProductCache", "'product-' + #id", TimeToLive = "5m")]
-    public async Task<string> FindAsync(int id) => await shop.Read(id);
-
-    [InvalidateCache("ProductCache", Keys = "'product-' + #id")]
-    public async Task ChangeAsync(int id, string name) => await shop.Write(id, name);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/CachingTests.cs#caching-async[RemoteProducts.cs]
 
 - **Only success counts.** The advice waits for the work. When it fails or is cancelled, `[CacheResult]`, `[CacheResultItems]` and `[CacheParameter]` store nothing, and `[InvalidateCache]` removes nothing.
 - **`Condition` and `Keys` see the result**, not the `Task`, as with a synchronous method. Both kinds of method can share a key.

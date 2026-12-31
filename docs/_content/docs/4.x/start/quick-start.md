@@ -27,27 +27,7 @@ context.ScanWithTypeFilter(type => type == typeof(ShopConfiguration));
 
 `OrderService` needs a repository. It asks for one in its constructor:
 
-<!-- snippet: quick-start-classes title="Orders.cs" {14} -->
-```csharp title="Orders.cs" {14}
-namespace Shop;
-
-public interface IOrderRepository
-{
-    IReadOnlyList<string> OpenOrders();
-}
-
-public class InMemoryOrderRepository : IOrderRepository
-{
-    public IReadOnlyList<string> OpenOrders() => ["books", "coffee"];
-}
-
-// Asks for what it needs, and knows nothing of Spring.NET.
-public class OrderService(IOrderRepository repository)
-{
-    public string Report() => "Open orders: " + string.Join(", ", repository.OpenOrders());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/Orders.cs#quick-start-classes{14}[Orders.cs]
 
 ## Describe and start
 
@@ -59,43 +39,13 @@ Choose C# or XML. Both give the same objects.
 
 A class with `[Configuration]` has one method for each object:
 
-<!-- snippet: quick-start-configuration title="ShopConfiguration.cs" -->
-```csharp title="ShopConfiguration.cs"
-using Spring.Context.Attributes;
-
-namespace Shop;
-
-[Configuration]
-public class ShopConfiguration
-{
-    [ObjectDef]
-    public virtual IOrderRepository OrderRepository()
-        => new InMemoryOrderRepository();
-
-    [ObjectDef]
-    public virtual OrderService OrderService()
-        => new OrderService(OrderRepository());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/ShopConfiguration.cs#quick-start-configuration[ShopConfiguration.cs]
 
 The methods are `virtual` so that the container can override them: a second call of `OrderRepository()` returns the object that the first one made.
 
 Start the container with that class, and ask for the service:
 
-<!-- snippet: quick-start-usings+quick-start-program title="Program.cs" -->
-```csharp title="Program.cs"
-using Shop;
-using Spring.Context.Support;
-
-using var context = new CodeConfigApplicationContext();
-context.Register<ShopConfiguration>();
-context.Refresh();
-
-var orders = context.GetObject<OrderService>();
-Console.WriteLine(orders.Report());
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/QuickStartTests.cs#quick-start-usings+quick-start-program[Program.cs]
 
 `Refresh()` starts the container, once. Add every configuration class before it: one that comes later is ignored without an error.
 
@@ -105,21 +55,7 @@ Console.WriteLine(orders.Report());
 
 Each `<object>` has a name, and the type with its assembly:
 
-<!-- snippet: quick-start-xml title="objects.xml" -->
-```xml title="objects.xml"
-<objects xmlns="http://www.springframework.net">
-
-  <object id="orderRepository"
-          type="Shop.InMemoryOrderRepository, Shop" />
-
-  <object id="orderService"
-          type="Shop.OrderService, Shop">
-    <constructor-arg ref="orderRepository" />
-  </object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/objects.xml#quick-start-xml[objects.xml]
 
 Have the build copy the file beside the program:
 
@@ -131,17 +67,7 @@ Have the build copy the file beside the program:
 
 Start the container with that file, and ask for the service. `~` is the folder of the program:
 
-<!-- snippet: quick-start-usings+quick-start-program-xml title="Program.cs" -->
-```csharp title="Program.cs"
-using Shop;
-using Spring.Context.Support;
-
-using var context = new XmlApplicationContext("file://~/objects.xml");
-
-var orders = context.GetObject<OrderService>();
-Console.WriteLine(orders.Report());
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Start/QuickStartTests.cs#quick-start-usings+quick-start-program-xml[Program.cs]
 
 :::
 

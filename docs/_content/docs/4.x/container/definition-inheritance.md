@@ -9,44 +9,13 @@ In code, objects share configuration through a method that creates them. In XML,
 
 :::tab[Code]
 
-<!-- snippet: definition-inheritance-code title="MailConfiguration.cs" {10-11} -->
-```csharp title="MailConfiguration.cs" {10-11}
-[Configuration]
-public class MailConfiguration
-{
-    [ObjectDef]
-    public virtual Mailer InvoiceMail() => Create("invoices@shop.example");
-
-    [ObjectDef]
-    public virtual Mailer NewsMail() => Create("news@shop.example", port: 587);
-
-    private static Mailer Create(string from, int port = 25)
-        => new Mailer { Server = "mail.shop.example", Port = port, From = from };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/DefinitionInheritanceTests.cs#definition-inheritance-code{10-11}[MailConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: definition-inheritance-xml title="objects.xml" {1,6,10} -->
-```xml title="objects.xml" {1,6,10}
-<object id="mail" abstract="true">
-  <property name="Server" value="mail.shop.example" />
-  <property name="Port" value="25" />
-</object>
-
-<object id="invoiceMail" type="Shop.Inheritance.Mailer, Shop" parent="mail">
-  <property name="From" value="invoices@shop.example" />
-</object>
-
-<object id="newsMail" type="Shop.Inheritance.Mailer, Shop" parent="mail">
-  <property name="From" value="news@shop.example" />
-  <property name="Port" value="587" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/definition-inheritance.xml#definition-inheritance-xml{1,6,10}[objects.xml]
 
 `mail` is a template: `abstract="true"` keeps the container from creating it. A definition without a type is always a template, but say so for the reader. A normal object can be a parent, too.
 

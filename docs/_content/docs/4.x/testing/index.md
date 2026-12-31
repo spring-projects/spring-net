@@ -20,24 +20,7 @@ This tests the application of the [quick start](../start/quick-start.md). When t
 
 :::tab[NUnit]
 
-<!-- snippet: testing-nunit title="OrderServiceTests.cs" -->
-```csharp title="OrderServiceTests.cs"
-[TestFixture]
-public class OrderServiceTests : AbstractDependencyInjectionSpringContextTests
-{
-    protected override string[] ConfigLocations => ["file://~/objects.xml"];
-
-    // Set before each test, with the object of this type.
-    public OrderService Orders { get; set; }
-
-    [Test]
-    public void ReportsOpenOrders()
-    {
-        Assert.That(Orders.Report(), Is.EqualTo("Open orders: books, coffee"));
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/ContainerTests.cs#testing-nunit[OrderServiceTests.cs]
 
 It needs `using NUnit.Framework;` and `using Spring.Testing.NUnit;`.
 
@@ -72,15 +55,7 @@ It needs `using Spring.Testing.Microsoft;`.
 
 Write this test first, with the real configuration. It finds missing types, wrong names of properties and removed packages in seconds:
 
-<!-- snippet: testing-container-starts title="ContainerTests.cs" -->
-```csharp title="ContainerTests.cs"
-[Test]
-public void ContainerStarts()
-{
-    using var context = new XmlApplicationContext("file://~/objects.xml");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/ContainerTests.cs#testing-container-starts[ContainerTests.cs]
 
 It doesn't look at objects with `singleton="false"` or `lazy-init="true"`. Get each of those once with `GetObject`.
 
@@ -88,46 +63,17 @@ It doesn't look at objects with `singleton="false"` or `lazy-init="true"`. Get e
 
 `ConfigLocations` is for XML files. For a `[Configuration]` class, start the container yourself, in a base class for all your tests:
 
-<!-- snippet: testing-configuration-class title="ShopTests.cs" -->
-```csharp title="ShopTests.cs"
-public abstract class ShopTests : AbstractDependencyInjectionSpringContextTests
-{
-    // Only a name here: tests with the same name share one container.
-    protected override string[] ConfigLocations => ["ShopConfiguration"];
-
-    protected override IConfigurableApplicationContext LoadContextLocations(string[] locations)
-    {
-        var context = new CodeConfigApplicationContext();
-        context.Register<ShopConfiguration>();
-        context.Refresh();
-        return context;
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/ContainerTests.cs#testing-configuration-class[ShopTests.cs]
 
 ## Replace an object
 
 **With a configuration class**, derive a class for the tests, and override the method. Register the derived class in the place of the other:
 
-<!-- snippet: testing-replace-code title="TestConfiguration.cs" -->
-```csharp title="TestConfiguration.cs"
-[Configuration]
-public class TestConfiguration : ShopConfiguration
-{
-    public override IOrderRepository OrderRepository() => new NoOrders();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/ContainerTests.cs#testing-replace-code[TestConfiguration.cs]
 
 **With XML**, give the test its own version of the object in a second file:
 
-<!-- snippet: testing-replace -->
-```csharp
-// Both files define orderRepository, and the later one wins.
-protected override string[] ConfigLocations => ["file://~/objects.xml", "file://~/Testing/no-orders.xml"];
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/ContainerTests.cs#testing-replace
 
 ```xml title="Testing/no-orders.xml"
 <objects xmlns="http://www.springframework.net">
@@ -159,15 +105,6 @@ Test classes with the same `ConfigLocations` share one container, and its single
 - **Don't run these classes in parallel.** The store of the containers has no lock. NUnit runs tests one after the other unless you ask for more. A new MSTest project does ask: `dotnet new mstest` writes `[assembly: Parallelize(...)]`. Replace that line with `[assembly: DoNotParallelize]`.
 - **Dispose the containers at the end.** Nothing does it for you:
 
-<!-- snippet: testing-cleanup title="ContainerCleanup.cs" -->
-```csharp title="ContainerCleanup.cs"
-[SetUpFixture]
-public class ContainerCleanup
-{
-    [OneTimeTearDown]
-    public void DisposeContainers() => AbstractSpringContextTests.ClearContextCache();
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/ContainerTests.cs#testing-cleanup[ContainerCleanup.cs]
 
 Put this class into the top namespace of your tests. In MSTest, make the call in a `public static void` method with `[AssemblyCleanup]`, in a class with `[TestClass]`. Without `[TestClass]`, it is not called.

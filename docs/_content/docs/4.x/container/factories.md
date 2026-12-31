@@ -5,47 +5,19 @@ description: Use static methods, methods of other objects and IFactoryObject whe
 
 In code, call the factory in the method. In XML, name its method in `factory-method`:
 
-<!-- snippet: factories-classes title="Connections.cs" -->
-```csharp title="Connections.cs"
-public static class Connections
-{
-    public static Connection Open(string address) => new Connection(address);
-}
-
-public class ConnectionPool
-{
-    public Connection Take() => new Connection("pool");
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/FactoriesTests.cs#factories-classes[Connections.cs]
 
 ::::tabs[Call a factory]
 
 :::tab[Code]
 
-<!-- snippet: factories-code title="ConnectionConfiguration.cs" {2} -->
-```csharp title="ConnectionConfiguration.cs" {2}
-[ObjectDef]
-public virtual Connection Orders() => Connections.Open("orders");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/FactoriesTests.cs#factories-code{2}[ConnectionConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: factories-xml title="objects.xml" {2,8} -->
-```xml title="objects.xml" {2,8}
-<!-- Connections.Open("orders") -->
-<object id="orders" type="Shop.Factories.Connections, Shop" factory-method="Open">
-  <constructor-arg name="address" value="orders" />
-</object>
-
-<!-- pool.Take() -->
-<object id="pool" type="Shop.Factories.ConnectionPool, Shop" />
-<object id="reports" factory-object="pool" factory-method="Take" />
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/factories.xml#factories-xml{2,8}[objects.xml]
 
 For a static method, `type` is the class of the method, not of the result. For a method of another object, `factory-object` replaces `type`. `<constructor-arg>` holds the arguments of the method.
 
@@ -61,26 +33,9 @@ If an object needs a new instance now and then, see [A new object each time](lif
 
 When the creation needs settings of its own, implement [IFactoryObject](api:Spring.Objects.Factory.IFactoryObject). Many classes of Spring.NET are made this way:
 
-<!-- snippet: factories-factory-object title="ConnectionFactory.cs" -->
-```csharp title="ConnectionFactory.cs"
-public class ConnectionFactory : IFactoryObject
-{
-    public string Address { get; set; }
+<<< @/test/Spring/Spring.Documentation.Tests/Container/FactoriesTests.cs#factories-factory-object[ConnectionFactory.cs]
 
-    public object GetObject() => new Connection(Address);
-    public Type ObjectType => typeof(Connection);
-    public bool IsSingleton => true;
-}
-```
-<!-- endsnippet -->
-
-<!-- snippet: factories-factory-object-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="archive" type="Shop.Factories.ConnectionFactory, Shop">
-  <property name="Address" value="archive" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/factories-factory-object.xml#factories-factory-object-xml[objects.xml]
 
 | You ask for | You get |
 |---|---|
@@ -97,24 +52,7 @@ public class ConnectionFactory : IFactoryObject
 
 A call of the method gives the factory itself, like `&archive`. Get what the factory makes through a property:
 
-<!-- snippet: factories-code-factory-object title="FactoryConfiguration.cs" {8-10} -->
-```csharp title="FactoryConfiguration.cs" {8-10}
-[Configuration]
-public class FactoryConfiguration
-{
-    [ObjectDef]
-    public virtual ConnectionFactory Archive()
-        => new ConnectionFactory { Address = "archive" };
-
-    // What the factory makes. A call of Archive() gives the factory.
-    [Autowired]
-    public Connection ArchiveConnection { get; set; }
-
-    [ObjectDef]
-    public virtual Report Report() => new Report(ArchiveConnection);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/FactoriesTests.cs#factories-code-factory-object{8-10}[FactoryConfiguration.cs]
 
 This is only for factory objects that come with a library. For your own creation code, a normal method is enough.
 
@@ -122,22 +60,6 @@ This is only for factory objects that come with a library. For your own creation
 
 In XML, [DelegateFactoryObject](api:Spring.Objects.Factory.Config.DelegateFactoryObject) makes a delegate of a method. Here `PriceTag` needs a `Func<decimal, decimal>`:
 
-<!-- snippet: factories-delegate title="objects.xml" {5-9} -->
-```xml title="objects.xml" {5-9}
-<object id="discounts" type="Shop.Factories.Discounts, Shop">
-  <constructor-arg name="percent" value="10" />
-</object>
-
-<object id="reduce" type="Spring.Objects.Factory.Config.DelegateFactoryObject, Spring.Core">
-  <property name="DelegateType" value="System.Func&lt;decimal,decimal>" />
-  <property name="TargetObject" ref="discounts" />
-  <property name="MethodName" value="Reduce" />
-</object>
-
-<object id="priceTag" type="Shop.Factories.PriceTag, Shop">
-  <constructor-arg name="reduce" ref="reduce" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/factories-delegate.xml#factories-delegate{5-9}[objects.xml]
 
 For a static method, set `TargetType` instead of `TargetObject`. In code, pass the method: `new PriceTag(discounts.Reduce)`.

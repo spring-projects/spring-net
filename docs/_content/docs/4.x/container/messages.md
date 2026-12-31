@@ -11,37 +11,13 @@ Define an object with the name `messageSource`, and ask it for texts by key and 
 
 A class asks for an [`IMessageSource`](api:Spring.Context.IMessageSource):
 
-<!-- snippet: messages-class title="ShippingMail.cs" {4} -->
-```csharp title="ShippingMail.cs" {4}
-public class ShippingMail(IMessageSource messages)
-{
-    public string Subject(int order, DateTime day, CultureInfo customer)
-        => messages.GetMessage("OrderShipped", customer, order, day);
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/MessagesTests.cs#messages-class{4}[ShippingMail.cs]
 
 ::::tabs[Configuration]
 
 :::tab[Code]
 
-<!-- snippet: messages-code title="MessageConfiguration.cs" {5,8} -->
-```csharp title="MessageConfiguration.cs" {5,8}
-[Configuration]
-public class MessageConfiguration
-{
-    // The name matters: the container looks for an object called messageSource.
-    [ObjectDef(Names = "messageSource")]
-    public virtual IMessageSource MessageSource() => new ResourceSetMessageSource
-    {
-        ResourceManagers = [new ResourceManager("Shop.Container.MessagesTexts", typeof(ShippingMail).Assembly)]
-    };
-
-    [ObjectDef]
-    public virtual ShippingMail ShippingMail() => new ShippingMail(MessageSource());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/MessagesTests.cs#messages-code{5,8}[MessageConfiguration.cs]
 
 :::
 
@@ -49,22 +25,7 @@ public class MessageConfiguration
 
 The value is the name of the resource, then the assembly:
 
-<!-- snippet: messages-xml title="objects.xml" {2,5} -->
-```xml title="objects.xml" {2,5}
-<!-- The id matters: the container looks for an object called messageSource. -->
-<object id="messageSource" type="Spring.Context.Support.ResourceSetMessageSource, Spring.Core">
-  <property name="ResourceManagers">
-    <list>
-      <value>Shop.Container.MessagesTexts, Shop</value>
-    </list>
-  </property>
-</object>
-
-<object id="shippingMail" type="Shop.Messages.ShippingMail, Shop">
-  <constructor-arg ref="messageSource" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/messages.xml#messages-xml{2,5}[objects.xml]
 
 :::
 
@@ -80,11 +41,7 @@ The container is an `IMessageSource`, too, so `context.GetMessage("OrderShipped"
 
 `GetMessage` looks in the culture, then in its parent (`fi-FI`, `fi`), then in the file without a culture. If the key is nowhere, it throws a `NoSuchMessageException`. Pass a text of your own to avoid that:
 
-<!-- snippet: messages-default title="Program.cs" -->
-```csharp title="Program.cs"
-var text = context.GetMessage("Nothing", "Thank you, {0}", CultureInfo.CurrentUICulture, "Ada");
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/MessagesTests.cs#messages-default[Program.cs]
 
 With `UseCodeAsDefaultMessage` set to `true` on the message source, the key itself is the text.
 
@@ -92,12 +49,7 @@ With `UseCodeAsDefaultMessage` set to `true` on the message source, the key itse
 
 An argument can be a key. It is looked up in the same culture:
 
-<!-- snippet: messages-nested title="Program.cs" -->
-```csharp title="Program.cs"
-var field = new DefaultMessageSourceResolvable("Email");
-var text = context.GetMessage("Required", CultureInfo.CurrentUICulture, field);
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Container/MessagesTests.cs#messages-nested[Program.cs]
 
 With `Required` as `{0} is required.` and `Email` as `The email address`, the text is `The email address is required.`
 

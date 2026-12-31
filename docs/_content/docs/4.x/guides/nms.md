@@ -46,46 +46,13 @@ Start only one client. Two would share the queue `APP.STOCK.JOE`, and each would
 
 ## The client sends an order
 
-<!-- snippet: nms-send title="NmsStockServiceGateway.cs" {5} -->
-```csharp title="NmsStockServiceGateway.cs" {5}
-public void Send(TradeRequest tradeRequest)
-{
-    NmsTemplate.ConvertAndSendWithDelegate(tradeRequest, delegate(IMessage message)
-    {
-        message.NMSReplyTo = defaultReplyToQueue;
-        message.NMSCorrelationID = Guid.NewGuid().ToString();
-        return message;
-    });
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.NmsQuickStart/src/Spring/Spring.NmsQuickStart.Client/Gateways/NmsStockServiceGateway.cs#nms-send{5}[NmsStockServiceGateway.cs]
 
 `NmsTemplate` turns the object into a message, and the delegate adds where the answer should go. `Send` doesn't wait for it.
 
 ## The server answers
 
-<!-- snippet: nms-handler title="StockAppHandler.cs" {1,17} -->
-```csharp title="StockAppHandler.cs" {1,17}
-public TradeResponse Handle(TradeRequest tradeRequest)
-{
-    TradeResponse tradeResponse;
-    ArrayList errors = new ArrayList();
-    if (creditCheckService.CanExecute(tradeRequest, errors))
-    {
-        tradeResponse = executionVenueService.ExecuteTradeRequest(tradeRequest);
-    }
-    else
-    {
-        tradeResponse = new TradeResponse();
-        tradeResponse.Error = true;
-        tradeResponse.ErrorMessage = StringUtils.ArrayToCommaDelimitedString(errors.ToArray());
-
-    }
-    tradingService.ProcessTrade(tradeRequest, tradeResponse);
-    return tradeResponse;
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.NmsQuickStart/src/Spring/Spring.NmsQuickStart.Server/Handlers/StockAppHandler.cs#nms-handler{1,17}[StockAppHandler.cs]
 
 This class knows nothing of messages, so you can test it without a broker. An adapter around it takes a message from the queue, calls `Handle` with the object in it, and sends the result to the queue that the client named.
 
@@ -93,26 +60,7 @@ This class knows nothing of messages, so you can test it without a broker. An ad
 
 The client has the same adapter around its own handler:
 
-<!-- snippet: nms-root+nms-listeners+nms-adapter+nms-end title="Client/Config/Messaging.xml" {6,10-11} -->
-```xml title="Client/Config/Messaging.xml" {6,10-11}
-<objects xmlns="http://www.springframework.net"
-         xmlns:nms="http://www.springframework.net/nms">
-
-<nms:listener-container connection-factory="ConnectionFactory">
-  <nms:listener ref="MessageListenerAdapter" destination="APP.STOCK.JOE" />
-  <nms:listener ref="MessageListenerAdapter" destination="APP.STOCK.MARKETDATA" pubsub-domain="true"/>
-</nms:listener-container>
-
-<object id="MessageListenerAdapter" type="Spring.Messaging.Nms.Listener.Adapter.MessageListenerAdapter, Spring.Messaging.Nms">
-  <property name="HandlerObject" ref="StockAppHandler"/>
-  <property name="DefaultHandlerMethod" value="Handle"/>
-  <!-- converts between messages and objects -->
-  <property name="MessageConverter" ref="XmlMessageConverter"/>
-</object>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.NmsQuickStart/src/Spring/Spring.NmsQuickStart.Client/Config/Messaging.xml#nms-root+nms-listeners+nms-adapter+nms-end{6,10-11}[Client/Config/Messaging.xml]
 
 - The handler doesn't run on the thread of the window, so the form uses `Invoke` to change it.
 - `pubsub-domain="true"` marks a topic. A topic gives every message to all listeners, a queue to only one.

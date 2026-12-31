@@ -30,19 +30,7 @@ An async method returns its `Task` at the first `await` that has to wait, long b
 
 A method with `[Transaction]` must be synchronous. A call to one that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` throws a `TransactionUsageException`, and the method doesn't run. The transaction belongs to a thread, and after an `await`, the rest of the method can run on another one:
 
-<!-- snippet: async-transaction title="Payments.cs" {4} -->
-```csharp title="Payments.cs" {4}
-public class Payments(AdoTemplate ado) : IPayments
-{
-    [Transaction]
-    public async Task Save(Task bankAnswer) // throws a TransactionUsageException
-    {
-        ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
-        await bankAnswer;
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Upgrade/AsyncTests.cs#async-transaction{4}[Payments.cs]
 
 ### Which methods are refused
 
@@ -73,28 +61,7 @@ This finds the attribute on the methods of classes and interfaces. It can also b
 
 This is the better design anyway: a transaction that waits for a remote system keeps its locks for that long. Do the waiting first, then call a synchronous method that has the transaction:
 
-<!-- snippet: async-outside title="PaymentService.cs" -->
-```csharp title="PaymentService.cs"
-public class PaymentStore(AdoTemplate ado) : IPaymentStore
-{
-    [Transaction]
-    public void Save()
-    {
-        ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
-        ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (2)");
-    }
-}
-
-public class PaymentService(IPaymentStore store)
-{
-    public async Task Pay(Task bankAnswer)
-    {
-        await bankAnswer; // no transaction is open while this waits
-        store.Save();     // all or nothing
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Upgrade/AsyncTests.cs#async-outside[PaymentService.cs]
 
 The two methods are in two classes, because the aspect works on calls that go through the proxy.
 
@@ -102,19 +69,7 @@ The two methods are in two classes, because the aspect works on calls that go th
 
 If you must wait inside, use the `TransactionScope` of .NET, and let it follow the `await`:
 
-<!-- snippet: async-scope title="PaymentScope.cs" -->
-```csharp title="PaymentScope.cs"
-public async Task Save(Task bankAnswer)
-{
-    using var scope = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-
-    ado.ExecuteNonQuery(CommandType.Text, "insert into payment values (1)");
-    await bankAnswer;
-
-    scope.Complete(); // not reached when the bank refuses, and the insert is undone
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Upgrade/AsyncTests.cs#async-scope[PaymentScope.cs]
 
 `AdoTemplate` works inside it. Take `[Transaction]` off the method.
 

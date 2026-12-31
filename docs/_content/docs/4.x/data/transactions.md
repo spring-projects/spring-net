@@ -5,34 +5,7 @@ description: Put [Transaction] on a method, switch the attribute on, and know th
 
 Put `[Transaction]` on a method. Spring.NET begins a transaction before the method runs, commits when it returns, and rolls back when it throws:
 
-<!-- snippet: transactions-service title="OrderService.cs" {14} -->
-```csharp title="OrderService.cs" {14}
-using System.Data;
-using Spring.Data.Generic;
-using Spring.Transaction.Interceptor;
-
-namespace Shop.Purchases;
-
-public interface IOrderService
-{
-    void Place(string product);
-}
-
-public class OrderService(AdoTemplate ado) : IOrderService
-{
-    [Transaction]
-    public void Place(string product)
-    {
-        ado.ExecuteNonQuery(CommandType.Text,
-            "insert into orders(product) values (:product)", "product", DbType.String, 0, product);
-
-        // Fails when nothing is left: the table has "check (stock >= 0)".
-        ado.ExecuteNonQuery(CommandType.Text,
-            "update product set stock = stock - 1 where name = :product", "product", DbType.String, 0, product);
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/OrderPlacement.cs#transactions-service{14}[OrderService.cs]
 
 When the product is out of stock, the second statement fails, and the order disappears too. The caller gets the exception.
 
@@ -48,83 +21,17 @@ The attribute does nothing by itself. The container needs a transaction manager,
 
 :::tab[Code]
 
-<!-- snippet: transactions-configuration title="ShopConfiguration.cs" {10,24-26} -->
-```csharp title="ShopConfiguration.cs" {10,24-26}
-using Spring.Context.Attributes;
-using Spring.Data.Common;
-using Spring.Data.Core;
-using Spring.Transaction;
-using AdoTemplate = Spring.Data.Generic.AdoTemplate;
-
-namespace Shop.Purchases;
-
-[Configuration]
-[ImportResource("file://~/Data/transaction-aspect.xml")]
-public class ShopConfiguration
-{
-    [ObjectDef]
-    public virtual IDbProvider DbProvider()
-    {
-        var provider = DbProviderFactory.GetDbProvider("SQLite");
-        provider.ConnectionString = "Data Source=shop.db";
-        return provider;
-    }
-
-    [ObjectDef]
-    public virtual AdoTemplate AdoTemplate() => new(DbProvider());
-
-    [ObjectDef(Names = "transactionManager")]
-    public virtual IPlatformTransactionManager TransactionManager()
-        => new AdoPlatformTransactionManager(DbProvider());
-
-    [ObjectDef]
-    public virtual IOrderService OrderService() => new OrderService(AdoTemplate());
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/OrderPlacementConfiguration.cs#transactions-configuration{10,24-26}[ShopConfiguration.cs]
 
 No attribute switches transactions on, so the class imports a small XML file. [Three more methods](#without-xml) do it without one. The file is in the folder `Data` of the project, and [the build copies it](../start/quick-start.md):
 
-<!-- snippet: transactions-aspect title="transaction-aspect.xml" -->
-```xml title="transaction-aspect.xml"
-<objects xmlns="http://www.springframework.net"
-         xmlns:tx="http://www.springframework.net/tx">
-
-  <tx:attribute-driven transaction-manager="transactionManager" />
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/transaction-aspect.xml#transactions-aspect[transaction-aspect.xml]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: transactions-xml title="objects.xml" {11-13,19} -->
-```xml title="objects.xml" {11-13,19}
-<objects xmlns="http://www.springframework.net"
-         xmlns:db="http://www.springframework.net/database"
-         xmlns:tx="http://www.springframework.net/tx">
-
-  <db:provider id="dbProvider" provider="SQLite" connectionString="Data Source=shop.db" />
-
-  <object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
-    <property name="DbProvider" ref="dbProvider" />
-  </object>
-
-  <object id="transactionManager" type="Spring.Data.Core.AdoPlatformTransactionManager, Spring.Data">
-    <property name="DbProvider" ref="dbProvider" />
-  </object>
-
-  <object id="orderService" type="Shop.Purchases.OrderService, Shop">
-    <constructor-arg ref="adoTemplate" />
-  </object>
-
-  <tx:attribute-driven transaction-manager="transactionManager" />
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/order-placement.xml#transactions-xml{11-13,19}[objects.xml]
 
 :::
 
@@ -172,34 +79,7 @@ When several places have the attribute, one of them counts, with all its setting
 
 XML can add transactions to classes that you can't or don't want to change:
 
-<!-- snippet: transactions-advice title="objects.xml" -->
-```xml title="objects.xml"
-<objects xmlns="http://www.springframework.net"
-         xmlns:aop="http://www.springframework.net/aop"
-         xmlns:tx="http://www.springframework.net/tx">
-
-  <object id="stockService" type="Shop.Purchases.StockService, Shop">
-    <constructor-arg ref="adoTemplate" />
-  </object>
-
-  <tx:advice id="stockTransactions" transaction-manager="transactionManager">
-    <tx:attributes>
-      <tx:method name="Count*" propagation="Supports" />
-      <tx:method name="*" />
-    </tx:attributes>
-  </tx:advice>
-
-  <object id="stockMethods" type="Spring.Aop.Support.SdkRegularExpressionMethodPointcut, Spring.Aop">
-    <property name="Pattern" value="Shop\.Purchases\.StockService\." />
-  </object>
-
-  <aop:config>
-    <aop:advisor pointcut-ref="stockMethods" advice-ref="stockTransactions" />
-  </aop:config>
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/transaction-advice.xml#transactions-advice[objects.xml]
 
 `<tx:method>` takes the same [settings](transaction-settings.md) as the attribute. The longest matching name wins. [Pointcuts](../aspects/pointcuts.md) has other ways to choose the methods.
 
@@ -207,23 +87,7 @@ XML can add transactions to classes that you can't or don't want to change:
 
 Add these methods to the configuration class, in place of `[ImportResource]`:
 
-<!-- snippet: transactions-without-xml title="ShopConfiguration.cs" -->
-```csharp title="ShopConfiguration.cs"
-// Does the same as <tx:attribute-driven />, and also applies all other advisors of the container.
-[ObjectDef]
-public virtual DefaultAdvisorAutoProxyCreator AutoProxy() => new();
-
-[ObjectDef]
-public virtual TransactionInterceptor TransactionInterceptor() => new()
-{
-    TransactionManager = TransactionManager(),
-    TransactionAttributeSource = new AttributesTransactionAttributeSource()
-};
-
-[ObjectDef]
-public virtual TransactionAttributeSourceAdvisor TransactionAdvisor() => new(TransactionInterceptor());
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/OrderPlacementTests.cs#transactions-without-xml[ShopConfiguration.cs]
 
 Keep them in the class that has the transaction manager. `AutoProxy()` makes the container create this class early, before it can inject anything into it, so don't use `[Autowired]` in the same class. With [NHibernate](nhibernate.md), that class needs `[Autowired]`: keep `[ImportResource]` with `<tx:attribute-driven>` there.
 

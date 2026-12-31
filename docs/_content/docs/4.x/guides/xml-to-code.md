@@ -26,75 +26,15 @@ dotnet run
 
 A report needs a formatter and a generator, and the generator needs an engine:
 
-<!-- snippet: xml-to-code-before title="application-context.xml" -->
-```xml title="application-context.xml"
-<object name="ConsoleReport" type="Primes.ConsoleReport, Primes">
-  <constructor-arg ref="PrimeGenerator"/>
-  <constructor-arg ref="OutputFormatter"/>
-  <property name="MaxNumber" value="1000"/>
-</object>
+<<< @/examples/Spring/Spring.CodeConfig.Migration/src/SpringApp/application-context.xml#xml-to-code-before[application-context.xml]
 
-<object name="PrimeGenerator" type="Primes.PrimeGenerator, Primes">
-  <constructor-arg>
-    <object type="Primes.PrimeEvaluationEngine, Primes"/>
-  </constructor-arg>
-</object>
-
-<object name="OutputFormatter" type="Primes.OutputFormatter, Primes"/>
-```
-<!-- endsnippet -->
-
-<!-- snippet: xml-to-code-start-xml title="Program.cs" -->
-```csharp title="Program.cs"
-private static IApplicationContext CreateContainerUsingXML()
-{
-    return new XmlApplicationContext("application-context.xml");
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.CodeConfig.Migration/src/SpringApp/Program.cs#xml-to-code-start-xml[Program.cs]
 
 ## After
 
-<!-- snippet: xml-to-code-after title="PrimesConfiguration.cs" -->
-```csharp title="PrimesConfiguration.cs"
-[Configuration]
-public class PrimesConfiguration
-{
-    [ObjectDef]
-    public virtual ConsoleReport ConsoleReport()
-    {
-        ConsoleReport report = new ConsoleReport(OutputFormatter(), PrimeGenerator());
+<<< @/examples/Spring/Spring.CodeConfig.Migration/src/SpringApp/PrimesConfiguration.cs#xml-to-code-after[PrimesConfiguration.cs]
 
-        report.MaxNumber = Convert.ToInt32(ConfigurationManager.AppSettings.Get("MaximumNumber"));
-        return report;
-    }
-
-    [ObjectDef]
-    public virtual IOutputFormatter OutputFormatter()
-    {
-        return new OutputFormatter();
-    }
-
-    [ObjectDef]
-    public virtual IPrimeGenerator PrimeGenerator()
-    {
-        return new PrimeGenerator(new PrimeEvaluationEngine());
-    }
-}
-```
-<!-- endsnippet -->
-
-<!-- snippet: xml-to-code-start-code title="Program.cs" -->
-```csharp title="Program.cs"
-private static IApplicationContext CreateContainerUsingCodeConfig()
-{
-    CodeConfigApplicationContext ctx = new CodeConfigApplicationContext();
-    ctx.ScanAllAssemblies();
-    ctx.Refresh();
-    return ctx;
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.CodeConfig.Migration/src/SpringApp/Program.cs#xml-to-code-start-code[Program.cs]
 
 `ScanAllAssemblies` looks for configuration classes in all assemblies. In your own program, [name the class](../container/index.md): nothing else is found by accident.
 

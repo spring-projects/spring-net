@@ -32,38 +32,11 @@ Test run summary: Passed!
 
 ## A query
 
-<!-- snippet: ado-net-dao title="GenericTemplate/QueryForObjectDao.cs" {9-11} -->
-```csharp title="GenericTemplate/QueryForObjectDao.cs" {9-11}
-public class QueryForObjectDao : AdoDaoSupport
-{
-    private string cmdText = "select Address, City, CompanyName, ContactName, " +
-                 "ContactTitle, Country, Fax, CustomerID, Phone, PostalCode, " +
-                 "Region from Customers where ContactName = @ContactName";
-
-    public Customer GetCustomer(string contactName)
-    {
-        return AdoTemplate.QueryForObject(CommandType.Text, cmdText,
-                                          new CustomerRowMapper<Customer>(),
-                                          "ContactName", DbType.String, 30, contactName);
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.DataQuickStart/src/Spring/Spring.DataQuickStart/DataQuickStart/Dao/GenericTemplate/QueryForObjectDao.cs#ado-net-dao{9-11}[GenericTemplate/QueryForObjectDao.cs]
 
 `CustomerRowMapper` makes a `Customer` from the row. `QueryForObject` throws an exception if there isn't exactly one.
 
-<!-- snippet: ado-net-template+ado-net-object title="ExampleTests.xml" {3} -->
-```xml title="ExampleTests.xml" {3}
-<object id="adoTemplate" type="Spring.Data.Generic.AdoTemplate, Spring.Data">
-  <property name="DbProvider" ref="dbProvider"/>
-  <property name="DataReaderWrapperType" value="Spring.Data.Support.NullMappingDataReader, Spring.Data"/>
-</object>
-
-<object id="queryForObjectDao" type="Spring.DataQuickStart.Dao.GenericTemplate.QueryForObjectDao, Spring.DataQuickStart">
-  <property name="AdoTemplate" ref="adoTemplate"/>
-</object>
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.DataQuickStart/test/Spring/Spring.DataQuickStart.Tests/DataQuickStart/GenericTemplate/ExampleTests.xml#ado-net-template+ado-net-object{3}[ExampleTests.xml]
 
 `NullMappingDataReader` turns `NULL` into `""`, so the mapper needs no check.
 

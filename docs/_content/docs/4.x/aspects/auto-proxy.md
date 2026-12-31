@@ -29,53 +29,13 @@ This needs no pointcut. The advice runs for all methods of the interface:
 
 :::tab[Code]
 
-<!-- snippet: auto-proxy-names title="StoreConfiguration.cs" {19-20} -->
-```csharp title="StoreConfiguration.cs" {19-20}
-using Spring.Aop.Framework.AutoProxy;
-using Spring.Context.Attributes;
-
-[Configuration]
-public class StoreConfiguration
-{
-    [ObjectDef]
-    public virtual IStore OrderStore() => new OrderStore();
-
-    [ObjectDef]
-    public virtual IStore CustomerStore() => new CustomerStore();
-
-    [ObjectDef]
-    public virtual NoteInterceptor Note() => new();
-
-    [ObjectDef]
-    public virtual ObjectNameAutoProxyCreator AutoProxy() => new()
-    {
-        ObjectNames = new[] { "*Store" },
-        InterceptorNames = ["Note"]
-    };
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/AutoProxyTests.cs#auto-proxy-names{19-20}[StoreConfiguration.cs]
 
 :::
 
 :::tab[XML]
 
-<!-- snippet: auto-proxy-names-xml title="objects.xml" -->
-```xml title="objects.xml"
-<object id="note" type="Shop.AutoProxy.NoteInterceptor, Shop">
-  <constructor-arg value="called" />
-</object>
-
-<object type="Spring.Aop.Framework.AutoProxy.ObjectNameAutoProxyCreator, Spring.Aop">
-  <property name="ObjectNames">
-    <list>
-      <value>*Store</value>
-    </list>
-  </property>
-  <property name="InterceptorNames" value="note" />
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/auto-proxy.xml#auto-proxy-names-xml[objects.xml]
 
 :::
 
@@ -87,12 +47,7 @@ A `*` can be at the start and at the end of a name. `InterceptorNames` takes nam
 
 When several advisors match a method, the one with the lowest `Order` is outermost: it starts first and ends last.
 
-<!-- snippet: auto-proxy-order -->
-```csharp
-[ObjectDef]
-public virtual DefaultPointcutAdvisor Outer() => new(new NoteInterceptor("outer")) { Order = 1 };
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Aspects/AutoProxyTests.cs#auto-proxy-order
 
 In XML, `<aop:advisor>` has the attribute `order`. An advisor without an order comes last. In `InterceptorNames`, the first name is outermost.
 
@@ -106,20 +61,7 @@ A retry belongs outside of a [transaction](../data/transactions.md): each attemp
 
 Let the `DefaultAdvisorAutoProxyCreator` apply the transactions too: define their advisor [without XML](../data/transactions.md#without-xml). Then add the retry:
 
-<!-- snippet: auto-proxy-retry-transaction title="ShopConfiguration.cs" {9-10} -->
-```csharp title="ShopConfiguration.cs" {9-10}
-[ObjectDef]
-public virtual RetryAdvice Retry() => new()
-{
-    RetryExpression = "on exception name TimeoutException retry 3x delay 100ms"
-};
-
-// Outside of the transaction, whose advisor has no order.
-[ObjectDef]
-public virtual DefaultPointcutAdvisor RetryAdvisor()
-    => new(new AttributeMatchMethodPointcut(typeof(TransactionAttribute)), Retry()) { Order = 1 };
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/TransactionsAndAspectsTests.cs#auto-proxy-retry-transaction{9-10}[ShopConfiguration.cs]
 
 :::
 
@@ -127,30 +69,7 @@ public virtual DefaultPointcutAdvisor RetryAdvisor()
 
 `<aop:config>` and `<tx:attribute-driven>` use the same creator, so the order counts between them:
 
-<!-- snippet: auto-proxy-retry-transaction-xml title="objects.xml" {15} -->
-```xml title="objects.xml" {15}
-<objects xmlns="http://www.springframework.net"
-         xmlns:aop="http://www.springframework.net/aop"
-         xmlns:tx="http://www.springframework.net/tx">
-
-  <object id="retry" type="Spring.Aspects.RetryAdvice, Spring.Aop">
-    <property name="RetryExpression" value="on exception name TimeoutException retry 3x delay 100ms" />
-  </object>
-
-  <object id="transactional" type="Spring.Aop.Support.AttributeMatchMethodPointcut, Spring.Aop">
-    <property name="Attribute" value="Spring.Transaction.Interceptor.TransactionAttribute, Spring.Data" />
-  </object>
-
-  <!-- Outside of the transaction, which has no order. -->
-  <aop:config>
-    <aop:advisor pointcut-ref="transactional" advice-ref="retry" order="1" />
-  </aop:config>
-
-  <tx:attribute-driven transaction-manager="transactionManager" />
-
-</objects>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/retry-transaction.xml#auto-proxy-retry-transaction-xml{15}[objects.xml]
 
 :::
 

@@ -5,24 +5,7 @@ description: Read and maintain TransactionProxyFactoryObject, and move it to [Tr
 
 Older applications create a proxy for each service with `TransactionProxyFactoryObject`. It still works. For new code, use [`[Transaction]`](transactions.md).
 
-<!-- snippet: older-transaction-configuration-proxy title="objects.xml" -->
-```xml title="objects.xml"
-<object id="orderService" type="Spring.Transaction.Interceptor.TransactionProxyFactoryObject, Spring.Data">
-  <property name="PlatformTransactionManager" ref="transactionManager" />
-  <property name="Target">
-    <object type="Shop.OlderTransactions.OrderService, Shop">
-      <constructor-arg ref="adoTemplate" />
-    </object>
-  </property>
-  <property name="TransactionAttributes">
-    <name-values>
-      <add key="Place*" value="PROPAGATION_REQUIRED,timeout_30" />
-      <add key="*" value="PROPAGATION_SUPPORTS" />
-    </name-values>
-  </property>
-</object>
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Data/older-transactions.xml#older-transaction-configuration-proxy[objects.xml]
 
 - The object `orderService` is the proxy. The real service is inside `Target`, so nobody can get it without its transaction.
 - Each key is the name of a method, or a pattern with `*` at one or both ends. The longest match wins. A method that matches none has no transaction.

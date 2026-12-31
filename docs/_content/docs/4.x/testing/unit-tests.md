@@ -5,25 +5,7 @@ description: Create the object with new and give it stand-ins for what it needs.
 
 Create the object with `new`, and pass what it needs. A class that gets its dependencies through the constructor knows nothing of Spring.NET, and neither does its test:
 
-<!-- snippet: unit-tests-stub title="OrderServiceTests.cs" -->
-```csharp title="OrderServiceTests.cs"
-public class OrderServiceTests
-{
-    [Test]
-    public void ReportsOpenOrders()
-    {
-        var orders = new OrderService(new TwoOrders());
-
-        Assert.That(orders.Report(), Is.EqualTo("Open orders: pens, paper"));
-    }
-
-    private class TwoOrders : IOrderRepository
-    {
-        public IReadOnlyList<string> OpenOrders() => ["pens", "paper"];
-    }
-}
-```
-<!-- endsnippet -->
+<<< @/test/Spring/Spring.Documentation.Tests/Testing/StubTests.cs#unit-tests-stub[OrderServiceTests.cs]
 
 You need no Spring.NET package for this, and can use any test framework or mocking library.
 

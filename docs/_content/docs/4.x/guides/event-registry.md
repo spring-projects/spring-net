@@ -25,37 +25,15 @@ Subscriber 2 Event Handled: False
 
 `MyEventPublisher` has a normal .NET event:
 
-<!-- snippet: event-registry-publisher+event-registry-event title="MyEventPublisher.cs" -->
-```csharp title="MyEventPublisher.cs"
-public delegate void SimpleClientEvent(object sender, MyClientEventArgs args);
-
-public event SimpleClientEvent MyClientEvent1;
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.EventRegistry/src/EventRegistry/MyEventPublisher.cs#event-registry-publisher+event-registry-event[MyEventPublisher.cs]
 
 `MyEventSubscriber` has a method that fits it:
 
-<!-- snippet: event-registry-subscriber title="MyEventSubscriber.cs" -->
-```csharp title="MyEventSubscriber.cs"
-public void HandleClientEvents(object sender, MyClientEventArgs args)
-{
-	Console.WriteLine("HandleClientEvents handler in subscriber handled event with args: " + args.EventMessage);
-	_eventHandled = true;
-}
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.EventRegistry/src/EventRegistry/MyEventSubscriber.cs#event-registry-subscriber[MyEventSubscriber.cs]
 
 ## Connect them
 
-<!-- snippet: event-registry-publish+event-registry-subscribe title="Program.cs" {2,5} -->
-```csharp title="Program.cs" {2,5}
-// publishes events to the context...
-ctx.PublishEvents(publisher);
-
-// subscribes the first instance to any events published by the MyEventPublisher type...
-ctx.Subscribe(subscriber, typeof (MyEventPublisher));
-```
-<!-- endsnippet -->
+<<< @/examples/Spring/Spring.IoCQuickStart.EventRegistry/src/EventRegistry/Program.cs#event-registry-publish+event-registry-subscribe{2,5}[Program.cs]
 
 `PublishEvents` makes the publisher known. `Subscribe` connects each event of such publishers with a method that has the same parameters and return type. Its name doesn't matter. If several fit, only one is connected.
 
