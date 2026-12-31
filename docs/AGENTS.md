@@ -49,13 +49,15 @@ Never edit `_site`, `_api` or `_content/xsd`: they are build output.
 
 ### Samples
 
-A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, where a test runs it. The page imports the region with a line of its own, whose path starts from the root of the repository:
+A sample is a region of a file in `test/Spring/Spring.Documentation.Tests`, where a test runs it. The page imports the region with a line of its own between blank lines, whose path starts from the root of the repository:
 
 ```
 <<< @/test/Spring/Spring.Documentation.Tests/Start/QuickStartTests.cs#quick-start-program{3}[Program.cs]
 ```
 
 - The brackets have the title. `{3}` highlights line 3 of the sample, so look at it again when the sample changes. A `.config` file needs its language: `{xml}`, or `{3 xml}`.
+- Without the blank line before it, the page shows the import line as text, and the build doesn't notice.
+- The name of a region is unique in its file: Douze joins regions with the same name into one block.
 - `#a+b` puts two regions into one block, and `#a+@/other/file.cs#b` those of two files.
 - A guide about an example shows regions of the files in `examples/`. The build compiles them, but nothing runs them, so run the example after a change.
 - A sample that needs a message broker, MSMQ or a distributed transaction is only compiled.

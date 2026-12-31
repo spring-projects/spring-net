@@ -3,7 +3,7 @@ title: "The Spring.NET Framework"
 description: "The reference documentation of Spring.NET 3.x: the container, AOP, data access, the web, services and integration."
 ---
 
-This is the manual of Spring.NET 3.x. Its text was last revised for version 2.0, in January 2013. For Spring.NET 4.x, read the [4.x documentation](/docs/4.x/).
+This is the manual of Spring.NET 3.x. Its text was last revised for version 2.0, in January 2013. For Spring.NET 4.x, read the [4.x documentation](../4.x/index.md).
 
 ## Overview
 

@@ -78,7 +78,7 @@ jobs:
           restore-keys: |
             docs-${{ hashFiles('.config/dotnet-tools.json', 'docs/douze.yml', 'build-support/build/Build.Documentation.cs') }}-
 
-      # Fails on a broken link, anchor or API name, on a sample that differs from the tested one, and on any warning.
+      # Fails on a broken link, anchor or API name, on the import of a file or region that does not exist, and on any warning.
       - name: Build
         run: ./build.sh Docs
 
