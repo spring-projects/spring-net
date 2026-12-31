@@ -83,6 +83,9 @@ public class CompositionProxyTypeBuilder : AbstractProxyTypeBuilder
                 "Composition proxy target must implement at least one interface.");
         }
 
+        // the type of the field that holds the target
+        RequireNameable(TargetType);
+
         TypeBuilder typeBuilder = CreateTypeBuilder(Name, BaseType);
 
         // apply custom attributes to the proxy type.

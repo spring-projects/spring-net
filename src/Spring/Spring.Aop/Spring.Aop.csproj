@@ -25,6 +25,7 @@
     <Compile Include="..\ExplicitImplementation.cs" Link="ExplicitImplementation.cs" />
     <Compile Include="..\ProxiableInterfaces.cs" Link="ProxiableInterfaces.cs" />
     <Compile Include="..\MethodCalls.cs" Link="MethodCalls.cs" />
+    <Compile Include="..\FunctionPointers.cs" Link="FunctionPointers.cs" />
   </ItemGroup>
 
 </Project>

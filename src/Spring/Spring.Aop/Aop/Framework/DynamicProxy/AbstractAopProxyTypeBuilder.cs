@@ -15,6 +15,7 @@
  */
 
 using System.Collections;
+using System.Reflection;
 using System.Reflection.Emit;
 using Spring.Proxy;
 
@@ -85,6 +86,75 @@ public abstract class AbstractAopProxyTypeBuilder :
             .Select(entry => advised.IndexOf((IIntroductionAdvisor) entry.Value))
             .DefaultIfEmpty(-1)
             .Max();
+    }
+
+    /// <summary>
+    /// The methods with a function pointer that a proxy which derives from the class would advise, if it could
+    /// override or implement them.
+    /// </summary>
+    internal static MethodInfo[] MethodsLeftToTheClass(Type baseType, IEnumerable<Type> interfaces, bool declaredMembersOnly)
+    {
+        BindingFlags declared = declaredMembersOnly ? BindingFlags.DeclaredOnly : BindingFlags.Default;
+        List<MethodInfo> methods = baseType
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | declared)
+            .Where(method => IsOverridable(method) && (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly)
+                             && FunctionPointers.AreIn(method))
+            .ToList();
+
+        foreach (Type intf in interfaces.Where(intf => intf.IsAssignableFrom(baseType)))
+        {
+            InterfaceMapping mapping = baseType.GetInterfaceMap(intf);
+            for (int i = 0; i < mapping.InterfaceMethods.Length; i++)
+            {
+                // a public virtual method of the class is one of those above
+                MethodInfo method = mapping.TargetMethods[i];
+                if (!mapping.InterfaceMethods[i].IsStatic && !mapping.InterfaceMethods[i].IsFinal
+                    && !(IsOverridable(method) && method.IsPublic && !method.DeclaringType.IsInterface)
+                    && FunctionPointers.AreIn(mapping.InterfaceMethods[i]))
+                {
+                    methods.Add(method);
+                }
+            }
+        }
+
+        return methods.ToArray();
+
+        static bool IsOverridable(MethodInfo method) => method.IsVirtual && !method.IsFinal;
+    }
+
+    // what an advice applies to must not be missing from the proxy without a word
+    internal static void RequireNoAdvice(IAdvised advised, MethodInfo[] leftToTheClass)
+    {
+        if (leftToTheClass.Length == 0)
+        {
+            return;
+        }
+
+        foreach (IAdvisor advisor in advised.Advisors)
+        {
+            RequireNoAdvice(advisor, leftToTheClass, advised.TargetSource.TargetType);
+        }
+
+        // advice can be added to the proxy later, too
+        (advised as AdvisedSupport)?.LeaveToTheClass(leftToTheClass);
+    }
+
+    internal static void RequireNoAdvice(IAdvisor advisor, MethodInfo[] leftToTheClass, Type targetType)
+    {
+        if (advisor is not IPointcutAdvisor { Pointcut: var pointcut } || !pointcut.TypeFilter.Matches(targetType))
+        {
+            return;
+        }
+
+        MethodInfo method = leftToTheClass.FirstOrDefault(m => pointcut.MethodMatcher.Matches(m, targetType));
+        if (method != null)
+        {
+            throw new AopConfigException(
+                $"An advice applies to '{method.DeclaringType}.{method.Name}', which has a function pointer in " +
+                "its signature or in a type argument of the type that declares it. A proxy can't override or implement " +
+                "such a method: change the pointcut so that it doesn't match this method, put an attribute that selects " +
+                "methods on the other methods instead of the class, or move this method to a class without aspects.");
+        }
     }
 
     /// <inheritdoc />

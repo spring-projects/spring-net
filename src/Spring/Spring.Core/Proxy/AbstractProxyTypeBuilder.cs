@@ -185,7 +185,23 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
         string typeName = String.Format("{0}_{1}",
             name, Guid.NewGuid().ToString("N"));
 
+        if (baseType != null)
+        {
+            RequireNameable(baseType);
+        }
+
         return DynamicProxyManager.CreateTypeBuilder(typeName, baseType);
+    }
+
+    // Reflection.Emit can't name such a type, as a base class or as the type of a field. A class derived from it has a name.
+    private protected static void RequireNameable(Type type)
+    {
+        if (FunctionPointers.AreIn(type))
+        {
+            throw new NotSupportedException(
+                $"A proxy of '{type}' can't be made: it has a function pointer in a type argument, which " +
+                "Reflection.Emit can't write. Derive a class from it, and proxy that class.");
+        }
     }
 
     /// <summary>
@@ -533,21 +549,31 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
     protected virtual void ImplementConstructors(TypeBuilder typeBuilder)
     {
         ConstructorInfo[] constructors = TargetType.GetConstructors(
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Where(constructor => constructor.IsPublic || constructor.IsFamily)
+            .ToArray();
 
-        foreach (ConstructorInfo constructor in constructors)
+        // Reflection.Emit can't write a function pointer, so a constructor with one is left out
+        ConstructorInfo[] writable = constructors.Where(constructor => !FunctionPointers.AreIn(constructor)).ToArray();
+
+        // a type without a constructor gets a default one, which calls no constructor of the class and creates no target
+        if (writable.Length == 0 && constructors.Length > 0)
         {
-            if (constructor.IsPublic || constructor.IsFamily)
-            {
-                ConstructorBuilder cb = typeBuilder.DefineConstructor(
-                    constructor.Attributes,
-                    constructor.CallingConvention,
-                    DefineConstructorParameters(constructor));
+            throw new NotSupportedException(
+                $"A proxy of '{TargetType}' can't be made: each of its constructors that a proxy could call takes a " +
+                "function pointer, which Reflection.Emit can't write. Add a constructor without one.");
+        }
 
-                ILGenerator il = cb.GetILGenerator();
-                GenerateConstructor(cb, il, constructor);
-                il.Emit(OpCodes.Ret);
-            }
+        foreach (ConstructorInfo constructor in writable)
+        {
+            ConstructorBuilder cb = typeBuilder.DefineConstructor(
+                constructor.Attributes,
+                constructor.CallingConvention,
+                DefineConstructorParameters(constructor));
+
+            ILGenerator il = cb.GetILGenerator();
+            GenerateConstructor(cb, il, constructor);
+            il.Emit(OpCodes.Ret);
         }
     }
 
@@ -610,6 +636,22 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
 
         InterfaceMapping mapping = GetInterfaceMapping(targetType, intf);
 
+        // Reflection.Emit can't name an interface with a function pointer in a type argument. A proxy that derives from a
+        // class that implements it has it all the same, and leaves it unnamed: its methods stay with the class.
+        if (FunctionPointers.AreIn(intf))
+        {
+            if (!proxyVirtualMethods && intf.IsAssignableFrom(BaseType))
+            {
+                return;
+            }
+
+            throw new NotSupportedException(
+                $"A proxy can't implement '{intf}', which has a function pointer in a type argument: Reflection.Emit " +
+                "can't write it. Where the class of the target implements the interface, ProxyTargetType = true helps: " +
+                "that proxy derives from the class, which implements the interface already. Otherwise use the interface " +
+                "on a class without aspects.");
+        }
+
         typeBuilder.AddInterfaceImplementation(intf);
 
         for (int i = 0; i < mapping.InterfaceMethods.Length; i++)
@@ -633,6 +675,22 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
                 !mapping.TargetMethods[i].IsFinal &&
                 mapping.TargetMethods[i].IsPublic)
                 continue;
+
+            if (FunctionPointers.AreIn(mapping.InterfaceMethods[i]))
+            {
+                // a proxy that derives from a class that implements the interface leaves the method to the class
+                if (!proxyVirtualMethods && intf.IsAssignableFrom(BaseType))
+                {
+                    continue;
+                }
+
+                throw new NotSupportedException(
+                    $"A proxy can't implement '{intf.FullName}': its method '{mapping.InterfaceMethods[i].Name}' has a " +
+                    "function pointer in its signature, which Reflection.Emit can't write. Move the method out of the " +
+                    "interface, to a class without aspects. Where the class of the target implements the interface, " +
+                    "ProxyTargetType = true helps too: that proxy derives from the class and leaves the method to it, " +
+                    "without advice, as a method that isn't virtual.");
+            }
 
             MethodBuilder methodBuilder = proxyMethodBuilder.BuildProxyMethod(
                 mapping.TargetMethods[i], mapping.InterfaceMethods[i]);
@@ -768,8 +826,10 @@ public abstract class AbstractProxyTypeBuilder : IProxyTypeBuilder, IProxyTypeGe
         {
             MethodAttributes memberAccess = method.Attributes & MethodAttributes.MemberAccessMask;
 
+            // Reflection.Emit can't write a function pointer, so the class keeps a method with one
             if (method.IsVirtual && !method.IsFinal && !method.Name.Equals("Finalize")
-                && (memberAccess == MethodAttributes.Public || memberAccess == MethodAttributes.Family || memberAccess == MethodAttributes.FamORAssem))
+                && (memberAccess == MethodAttributes.Public || memberAccess == MethodAttributes.Family || memberAccess == MethodAttributes.FamORAssem)
+                && !FunctionPointers.AreIn(method))
             {
                 MethodBuilder methodBuilder = proxyMethodBuilder.BuildProxyMethod(method, null);
                 ApplyMethodAttributes(methodBuilder, method);

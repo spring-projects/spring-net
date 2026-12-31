@@ -19,6 +19,7 @@ using System.Runtime.Serialization;
 using System.Text;
 using AopAlliance.Aop;
 using AopAlliance.Intercept;
+using Spring.Aop.Framework.DynamicProxy;
 using Spring.Aop.Support;
 using Spring.Aop.Target;
 using Spring.Util;
@@ -62,6 +63,10 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// manipulate internally
     /// </summary>
     private volatile IAdvisor[] _advisorsArray = new IAdvisor[] { };
+
+    // the methods that proxies of this configuration leave to the class, so that no advice can run around them
+    [NonSerialized]
+    private MethodInfo[] _leftToTheClass;
 
     /// <summary>
     /// List of introductions.
@@ -780,6 +785,8 @@ public class AdvisedSupport : ProxyConfig, IAdvised
             // advisor already in list (SPRNET-846)
             if (_advisors.Contains(advisor)) return;
 
+            RequireNoAdviceOnWhatIsLeftToTheClass(advisor);
+
             if (index == -1)
             {
                 this._advisors.Add(advisor);
@@ -823,6 +830,15 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     /// </exception>
     public void AddAdvisors(IAdvisors advisors)
     {
+        if (_leftToTheClass != null)
+        {
+            // none of them is added where one of them is refused
+            foreach (IAdvisor advisor in advisors.Advisors)
+            {
+                RequireNoAdviceOnWhatIsLeftToTheClass(advisor);
+            }
+        }
+
         foreach (IAdvisor advisor in advisors.Advisors)
         {
             if (advisor is IIntroductionAdvisor)
@@ -1020,11 +1036,29 @@ public class AdvisedSupport : ProxyConfig, IAdvised
                 return false;
             }
 
+            // the old one stays where the new one is refused
+            RequireNoAdviceOnWhatIsLeftToTheClass(newAdvisor);
             RemoveAdvisor(index);
             AddAdvisor(index, newAdvisor);
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Called for a proxy that derives from the class, so that advisors added later are held to what it can do.
+    /// </summary>
+    internal void LeaveToTheClass(MethodInfo[] methods)
+    {
+        _leftToTheClass = _leftToTheClass == null ? methods : _leftToTheClass.Union(methods).ToArray();
+    }
+
+    private void RequireNoAdviceOnWhatIsLeftToTheClass(IAdvisor advisor)
+    {
+        if (_leftToTheClass != null)
+        {
+            AbstractAopProxyTypeBuilder.RequireNoAdvice(advisor, _leftToTheClass, TargetSource.TargetType);
+        }
     }
 
     /// <summary>

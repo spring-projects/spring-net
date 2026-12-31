@@ -90,6 +90,8 @@ public class InheritanceAopProxyTypeBuilder : AbstractAopProxyTypeBuilder
     /// <returns>The generated proxy class.</returns>
     public override Type BuildProxyType()
     {
+        RequireNoAdvice(advised, MethodsLeftToTheClass(TargetType, Interfaces, ProxyDeclaredMembersOnly));
+
         var targetMethods = new Dictionary<string, MethodInfo>();
         var proxyMethods = new Dictionary<string, MethodInfo>();
 

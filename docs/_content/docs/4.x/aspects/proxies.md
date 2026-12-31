@@ -45,6 +45,15 @@ An interface must be `public`, too. The proxy leaves out an `internal` one witho
 
 On modern .NET, a proxy that implements interfaces also leaves out one that has, or derives from one that has, a `static abstract` member, such as `IParsable<T>`, or an abstract `internal` one: it has nothing to implement the member with. The other interfaces stay. Naming such an interface, in `ProxyInterfaces` or `AddInterface`, is an `AopConfigException`. A proxy that derives from your class does have it: set `ProxyTargetType` to `true`. A class without any other interface gets that kind of proxy by itself.
 
+## Methods with function pointers
+
+A proxy can't override or implement a method that takes or returns a function pointer, such as `delegate*<int>`, or any method of a generic class or interface with a function pointer in a type argument, such as `Handler<delegate*<void>[]>`:
+
+- A proxy that derives from your class treats it like a method that is not virtual: no aspect runs, and with `ProxyTargetType = true` it [runs on an empty object](#without-an-interface-make-methods-virtual). If a pointcut matches the method, creating the proxy throws an `AopConfigException`, and so does adding such advice to the proxy later. Where an attribute selects the methods, put it on the other methods instead of the class, or move this method to a class without aspects.
+- A proxy that implements an interface with such a method can't be made: creating it throws a `NotSupportedException`. A proxy that derives from a class that implements the interface can.
+- A proxy can't be made of such a generic class itself. Derive a class from it and proxy that one.
+- A proxy that derives from your class has no constructor that takes a function pointer. A class that only has such constructors can't have a proxy that is its own target, such as one of `InheritanceBasedAopConfigurer`.
+
 ## Methods with references or spans
 
 No aspect can run around these methods, because an interceptor works with objects:
