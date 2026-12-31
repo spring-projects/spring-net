@@ -226,9 +226,9 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         }
 
         // A container that runs has a recovery of its own for a failed connection.
-        bool connected = IsStarted || !connectionFailed
+        bool connected = IsStarted
             ? StartUnlessShutDown(() => base.DoStart())
-            : StartOnNewConnection(() => base.DoStart());
+            : StartOnSoundConnection(() => base.DoStart());
         if (connected)
         {
             InitializeConsumers();
@@ -293,8 +293,8 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                 return;
             }
 
-            bool connected = replaceFailedConnection && connectionFailed
-                ? StartOnNewConnection(Connect)
+            bool connected = replaceFailedConnection
+                ? StartOnSoundConnection(Connect)
                 : StartUnlessShutDown(Connect);
             if (!connected)
             {
@@ -332,6 +332,22 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             EstablishSharedConnection();
             StartSharedConnection();
         }
+    }
+
+    // For a Start() of a stopped container: replaces the connection if it has failed. Returns false if a Shutdown() came
+    // first. Asks under the lock, because a recovery that is trying to connect takes the mark away until it has failed.
+    private bool StartOnSoundConnection(Action start)
+    {
+        bool failed = false;
+        bool connected = StartUnlessShutDown(() =>
+        {
+            failed = connectionFailed;
+            if (!failed)
+            {
+                start();
+            }
+        });
+        return connected && failed ? StartOnNewConnection(start) : connected;
     }
 
     // Replaces the failed connection for a Start() of a stopped container, and starts the new one. Returns false, with
@@ -642,8 +658,18 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                     // Dispose() alone, there must be none.
                     if (!replacedByStart && IsStarted)
                     {
+                        // Before the attempt, so that a failure of the new connection isn't missed.
                         connectionFailed = false;
-                        RefreshSharedConnection();
+                        try
+                        {
+                            RefreshSharedConnection();
+                        }
+                        catch (Exception)
+                        {
+                            // Still under the lock: a Start() that comes next must not take the old connection for sound.
+                            connectionFailed = true;
+                            throw;
+                        }
                     }
                 }
 
@@ -651,7 +677,6 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             }
             catch (Exception ex)
             {
-                connectionFailed = true;
                 logger.LogInformation(ex, "Could not refresh Connection - retrying in {RecoveryInterval}", recoveryInterval);
             }
 

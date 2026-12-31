@@ -447,6 +447,49 @@ public class SimpleMessageListenerContainerTests
         Assert.That(provider.Sessions, Has.Count.EqualTo(2));
     }
 
+    /// <summary>
+    /// The attempt must not hide from Start() that the connection it finds is the failed one.
+    /// </summary>
+    [Test]
+    public void StartConnectsAnewWhenAnAttemptOfTheRecoveryIsAboutToFail()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim trying = new ManualResetEventSlim();
+        using ManualResetEventSlim fail = new ManualResetEventSlim();
+        bool brokerIsDown = false;
+        int connected = 0;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (!Volatile.Read(ref brokerIsDown))
+            {
+                Interlocked.Increment(ref connected);
+                return provider.Connection;
+            }
+
+            trying.Set();
+            fail.Wait(TimeSpan.FromSeconds(30));
+            throw new NMSException("The broker is down");
+        });
+        // the recovery doesn't get to its next attempt
+        container.RecoveryInterval = TimeSpan.FromSeconds(60);
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+
+        Volatile.Write(ref brokerIsDown, true);
+        container.OnException(new NMSException("Lost"));
+        Assert.That(trying.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Task stopping = Task.Run(container.Stop);
+        Assert.That(SpinWait.SpinUntil(() => !container.IsRunning, TimeSpan.FromSeconds(30)), Is.True);
+        Task starting = Task.Run(container.Start);
+        // time for Start() to get as far as the attempt lets it
+        Thread.Sleep(200);
+        Volatile.Write(ref brokerIsDown, false);
+        fail.Set();
+
+        Assert.That(Task.WaitAll([stopping, starting], TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(connected, Is.EqualTo(2));
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+    }
+
     [Test]
     public void StartConnectsAnewAfterTheConnectionHasFailedDuringAStop()
     {
