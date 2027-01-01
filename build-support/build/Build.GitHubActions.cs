@@ -52,6 +52,6 @@ using Fallout.Common.CI.GitHubActions;
 public partial class Build
 {
     Target Ci => _ => _
-        .DependsOn(Compile, Test, Pack, AuditPackages)
+        .DependsOn(VerifyFormatting, Compile, Test, Pack, AuditPackages)
         .Executes();
 }
