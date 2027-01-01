@@ -5,10 +5,6 @@ description: Where to start with Spring.NET 4.x, and where to find a topic.
 
 Spring.NET creates the objects of a .NET application and connects them. It also adds behaviour around their methods, such as transactions, and has helpers for databases, messaging, scheduling and tests.
 
-:::note[Version 4 is not released yet]
-Its documentation is published early so that you can plan the upgrade. The packages you can install today are version 3.1.
-:::
-
 ## Start here
 
 | You want to | Read |

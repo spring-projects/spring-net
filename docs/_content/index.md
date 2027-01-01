@@ -10,11 +10,11 @@ hero:
     - { label: Read the docs, link: /docs/4.x/ }
 # Change this with each release.
 release:
-  name: Spring.NET 3.1.1
-  text: is the latest release, of December 25, 2026.
+  name: Spring.NET 4.0.0
+  text: is the latest release, of 1 January 2027.
   install: dotnet add package Spring.Core
   label: Release notes
-  link: https://github.com/spring-projects/spring-net/releases/tag/v3.1.1
+  link: https://github.com/spring-projects/spring-net/releases/tag/v4.0.0
 features_title: What is in it
 features:
   - { title: Dependency injection, link: /docs/4.x/container/, text: "A container that builds your objects from C# or XML and hands each one what it needs." }
@@ -57,7 +57,7 @@ works:
 
 ## Where it runs
 
-Version 4 is in development. Its packages support these frameworks:
+The packages of version 4 support these frameworks:
 
 | Packages | .NET 10 | .NET Framework 4.7.2 | .NET Standard 2.0 |
 |---|---|---|---|
@@ -73,4 +73,4 @@ Version 4 is in development. Its packages support these frameworks:
 
 ## Which documentation to read
 
-For the release you can install today, read the [3.x manual](/docs/3.x/). For what is coming, read the [4.x docs](/docs/4.x/). Questions are welcome in the [discussions](https://github.com/spring-projects/spring-net/discussions).
+Read the [4.x docs](/docs/4.x/). For an application that still runs on version 3, there is the [3.x manual](/docs/3.x/). Questions are welcome in the [discussions](https://github.com/spring-projects/spring-net/discussions).
