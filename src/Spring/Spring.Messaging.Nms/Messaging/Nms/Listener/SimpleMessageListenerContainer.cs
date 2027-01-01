@@ -225,10 +225,22 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             releaseConnectionWhenClosed = false;
         }
 
-        // A container that runs has a recovery of its own for a failed connection.
-        bool connected = IsStarted
-            ? StartUnlessShutDown(() => base.DoStart())
-            : StartOnSoundConnection(() => base.DoStart());
+        bool connected;
+        try
+        {
+            // A container that runs has a recovery of its own for a failed connection.
+            connected = IsStarted
+                ? StartUnlessShutDown(() => base.DoStart())
+                : StartOnSoundConnection(() => base.DoStart());
+        }
+        catch (Exception)
+        {
+            // Sessions of a connection that could not be started are of no use, and would keep the next Start() from
+            // creating new ones.
+            DiscardSessions();
+            throw;
+        }
+
         if (connected)
         {
             InitializeConsumers();
@@ -613,7 +625,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
 
                 lock (sharedConnectionMonitor)
                 {
-                    // The new connection isn't started if the old one wasn't.
+                    // An override of RefreshConnectionUntilSuccessful() can leave the new connection stopped.
                     if (IsStarted)
                     {
                         StartSharedConnection();
@@ -663,6 +675,12 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                         try
                         {
                             RefreshSharedConnection();
+
+                            // It isn't started if the old one wasn't, and failing to start it fails this attempt.
+                            if (!IsSharedConnectionStarted)
+                            {
+                                StartSharedConnection();
+                            }
                         }
                         catch (Exception)
                         {
@@ -969,12 +987,12 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
 /// </summary>
 internal class SimpleMessageListener : IMessageListener
 {
-    // The listener whose message the current flow of execution belongs to, also on threads that its handler has started.
-    private static readonly AsyncLocal<SimpleMessageListener> s_current = new AsyncLocal<SimpleMessageListener>();
+    // The message that the current flow of execution belongs to. Threads and tasks that its handler starts carry it on,
+    // also after the handler has returned: Delivery.Returned tells the two apart.
+    private static readonly AsyncLocal<Delivery> s_current = new AsyncLocal<Delivery>();
 
     private readonly SimpleMessageListenerContainer container;
     private readonly object monitor = new object();
-    private bool processing;
     private bool closeDeferred;
 
     public SimpleMessageListener(SimpleMessageListenerContainer container, ISession session)
@@ -1005,18 +1023,26 @@ internal class SimpleMessageListener : IMessageListener
     }
 
     /// <summary>
-    /// Whether the current flow of execution is the handling of a message by a listener of the given container.
+    /// Whether the current flow of execution is the handling of a message by a listener of any container.
     /// </summary>
-    public static bool IsCurrentFlowOf(SimpleMessageListenerContainer container) => s_current.Value?.container == container;
+    public static bool IsInAnyHandler => Current != null;
+
+    /// <summary>
+    /// Whether the current flow of execution is the handling of a message by a listener of the given container, or work
+    /// that such a handling has left behind.
+    /// </summary>
+    // Unlike IsInAnyHandler and Close(), this doesn't end with the handler. A provider knows a delivery by a mark that
+    // such work carries on too, and AMQP refuses to stop a connection from there, so the container goes on leaving that
+    // to a thread of its own.
+    public static bool IsCurrentFlowOf(SimpleMessageListenerContainer container) => s_current.Value?.Listener.container == container;
+
+    // The message that a handler is at work on in the current flow of execution, if any.
+    private static Delivery Current => s_current.Value is { Returned: false } delivery ? delivery : null;
 
     public void OnMessage(IMessage message)
     {
-        lock (monitor)
-        {
-            processing = true;
-        }
-
-        s_current.Value = this;
+        Delivery delivery = new Delivery(this);
+        s_current.Value = delivery;
         try
         {
             Process(message);
@@ -1027,7 +1053,7 @@ internal class SimpleMessageListener : IMessageListener
             bool close;
             lock (monitor)
             {
-                processing = false;
+                delivery.Returned = true;
                 close = closeDeferred;
             }
 
@@ -1068,7 +1094,7 @@ internal class SimpleMessageListener : IMessageListener
     {
         lock (monitor)
         {
-            if (s_current.Value == this && processing)
+            if (Current?.Listener == this)
             {
                 closeDeferred = true;
                 return;
@@ -1138,5 +1164,14 @@ internal class SimpleMessageListener : IMessageListener
         {
             container.OnSessionClosed(this);
         }
+    }
+
+    private sealed class Delivery
+    {
+        public Delivery(SimpleMessageListener listener) => Listener = listener;
+
+        public SimpleMessageListener Listener { get; }
+
+        public volatile bool Returned;
     }
 }

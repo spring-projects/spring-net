@@ -1034,6 +1034,43 @@ public class SimpleMessageListenerContainerTests
         A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
     }
 
+    // AMQP refuses to stop a connection from a delivery, and knows one by a mark that such work carries on too.
+    [Test]
+    public void WorkThatAHandlerLeftBehindCanStopAContainerWithATopicSubscription()
+    {
+        AsyncLocal<bool> delivering = new AsyncLocal<bool>();
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim returned = new ManualResetEventSlim();
+        Task leftBehind = null;
+        IMessageListener handler = A.Fake<IMessageListener>();
+        A.CallTo(() => handler.OnMessage(A<IMessage>._)).Invokes(() => leftBehind = Task.Run(() =>
+        {
+            returned.Wait(TimeSpan.FromSeconds(10));
+            container.Stop();
+        }));
+        container.PubSubDomain = true;
+        Listen(provider.ConnectionFactory, handler);
+        bool started = true;
+        A.CallTo(() => provider.Connection.IsStarted).ReturnsLazily(() => Volatile.Read(ref started));
+        A.CallTo(() => provider.Connection.Stop()).Invokes(() =>
+        {
+            if (delivering.Value)
+            {
+                throw new IllegalStateException("Cannot stop the connection from a delivery");
+            }
+
+            Volatile.Write(ref started, false);
+        });
+        delivering.Value = true;
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+        delivering.Value = false;
+
+        returned.Set();
+
+        Assert.That(() => leftBehind.Wait(TimeSpan.FromSeconds(10)), Throws.Nothing);
+        Assert.That(SpinWait.SpinUntil(() => !Volatile.Read(ref started), TimeSpan.FromSeconds(10)), Is.True);
+    }
+
     private void Listen(IConnectionFactory connectionFactory, IMessageListener listener)
     {
         container.ConnectionFactory = connectionFactory;

@@ -64,14 +64,27 @@ public class ListenerContainerStopTests
     [TearDown]
     public void TearDown()
     {
+        // One that hangs or fails doesn't keep the others from being disposed, and the run is told instead of waiting.
+        List<string> failures = new List<string>();
+
+        // The latest first: a container before the factory that it uses.
         for (int i = _disposables.Count - 1; i >= 0; i--)
         {
-            _disposables[i].Dispose();
+            Task disposing = Task.Run(_disposables[i].Dispose);
+            if (Task.WaitAny(new[] { disposing }, s_timeout) < 0)
+            {
+                failures.Add($"Dispose() of {_disposables[i].GetType().Name} hangs");
+            }
+            else if (disposing.IsFaulted)
+            {
+                failures.Add($"Dispose() of {_disposables[i].GetType().Name} failed: {disposing.Exception}");
+            }
         }
 
         _disposables.Clear();
         _clientSession.Dispose();
         _client.Dispose();
+        Assert.That(failures, Is.Empty);
     }
 
     [Test]

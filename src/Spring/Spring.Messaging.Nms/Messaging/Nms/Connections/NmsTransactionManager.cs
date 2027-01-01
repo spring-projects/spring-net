@@ -194,7 +194,7 @@ public class NmsTransactionManager : AbstractPlatformTransactionManager,
             {
                 try
                 {
-                    session.Close();
+                    ConnectionCloseGate.Close(session);
                 }
                 catch (Exception)
                 {
