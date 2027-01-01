@@ -31,7 +31,7 @@ Three things in it matter:
 
 - **`SessionTransacted = true`** (in XML, `acknowledge="transacted"`): a message leaves the queue when your method returns. Without it, a message is gone even if your method fails.
 - **The connection factory**: this one gives the listener container a connection of its own. It can also share one with your templates: give it their `CachingConnectionFactory`.
-- **`failover:` in the address**: the client connects again after the broker was down. With a plain `tcp:` address, the listener container tries to connect again every 5 seconds for about 10 minutes and then gives up, while `failover:` goes on.
+- **`failover:` in the address**: the client connects again after the broker was down. With a plain `tcp:` address, the listener container tries to connect again every 5 seconds for about 10 minutes and then gives up until you call `Start()`, while `failover:` goes on.
 
 The method is called `HandleMessage`, unless you set `DefaultHandlerMethod` on the adapter. Its parameter is what the [converter](message-converters.md) makes of the message. For several types of messages, write an overload for each.
 
@@ -42,6 +42,7 @@ Messages come in as soon as the listener container is created, which can be befo
 `Stop()` waits until your handler has finished the messages it is working on. Later messages stay in the queue, where others can take them, or wait until you call `Start()`. The same happens when the listener container is disposed. Others on the same connection go on.
 
 - Your handler can call `Stop()` or `Dispose()` itself. The call returns at once, and waits for no handler. The listener container can get another message before it has stopped.
+- Your handler can stop another listener container, too. With ActiveMQ, this can hang if both share a connection and the factory closes it at that moment. To be safe, stop the other one on another thread, and don't wait for it in the handler.
 - A [durable subscription](#listen-to-a-topic) to a topic keeps its messages, too. Any other subscription to a topic ends with `Stop()` if the connection is shared, and misses what is sent until `Start()`. With a connection of its own, it gets these messages after `Start()`, if the connection has held meanwhile.
 - A temporary queue belongs to the connection, and keeps its messages as long as that one is open.
 

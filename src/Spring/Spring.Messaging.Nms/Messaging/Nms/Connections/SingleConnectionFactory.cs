@@ -86,6 +86,8 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     /// </summary>
     private SemaphoreSlimLock connectionMonitor = new SemaphoreSlimLock();
 
+    private int disposals;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SingleConnectionFactory"/> class.
     /// </summary>
@@ -522,6 +524,7 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
     /// </summary>
     public void Dispose()
     {
+        Interlocked.Increment(ref disposals);
         try
         {
             ResetConnection();
@@ -533,6 +536,10 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
             ResetConnection();
         }
     }
+
+    // How often Dispose() has been called. The factory connects again for whoever asks it afterwards, but a listener
+    // container must not on a thread of its own.
+    internal int Disposals => Volatile.Read(ref disposals);
 
     /// <summary>
     /// Resets the underlying shared Connection, to be reinitialized on next access.

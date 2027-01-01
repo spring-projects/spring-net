@@ -782,6 +782,15 @@ Changes (3.1 to 4.0)
       either, except on the thread of a TransactionScope that doesn't flow.
     - RequiresNew, and calls without a transaction around them, behave as before.
 
+73. An NMS listener container no longer brings back a SingleConnectionFactory or CachingConnectionFactory that has been
+    disposed, and Start() works after the container has given up connecting.
+    - When the connection fails and the factory has been disposed, the recovery stops. It made the factory connect again,
+      and nothing closed that connection. IsRunning stays true.
+    - A handler's own Start() doesn't connect such a factory either. A Start() from elsewhere does. If several containers
+      share the factory, call it on each of them.
+    - To close the connection and go on using the factory, call ResetConnection instead of Dispose.
+    - After MaxRecoveryTime, Start() makes a new connection. It used the failed one, unless you called Stop() first.
+
 Changes (3.0.x to 3.1)
 ========================
 
