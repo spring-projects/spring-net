@@ -13,7 +13,7 @@ Create a context, which is the container, start it with your configuration, and 
 
 `Refresh()` starts the container, once: a second call fails. Add everything before it. The methods of a configuration class that comes later are ignored, without an error.
 
-`Register` needs version 4, which is [not released yet](../start/packages.md). It also takes classes with `[Component]`, and [several at once](scanning.md#name-the-types). To find classes instead of naming them, [scan an assembly](scanning.md).
+`Register` also takes classes with `[Component]`, and [several at once](scanning.md#name-the-types). To find classes instead of naming them, [scan an assembly](scanning.md).
 
 :::
 

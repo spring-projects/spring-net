@@ -26,7 +26,7 @@ The parts come in several packages, so you install only [what you need](packages
 
 Spring.NET is in maintenance: it gets fixes, security updates and support for new .NET versions. New features are rare. Its community maintains it; the Spring team does not.
 
-Version 3 is the current release. Version 4 adds builds for .NET 10 and drops packages for technologies that .NET itself has left behind. [Upgrade from 3.x to 4.0](../upgrade/3-to-4.md) lists what changed.
+Version 4 is the current release. It adds builds for .NET 10 and drops packages for technologies that .NET itself has left behind. [Upgrade from 3.x to 4.0](../upgrade/3-to-4.md) lists what changed.
 
 ## Where it runs
 
