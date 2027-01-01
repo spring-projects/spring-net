@@ -192,76 +192,76 @@ public sealed class AssertUtilsTests
     }
 
 #if !NETCOREAPP
-        [Test]
-        public void UnderstandsMethod()
-        {
-            MethodInfo getDescriptionMethod = typeof(ITestObject).GetMethod("GetDescription", new Type[0]);
-            MethodInfo understandsMethod = typeof(AssertUtils).GetMethod("Understands", BindingFlags.Public|BindingFlags.Static, null, new Type[] {typeof (object), typeof(string), typeof (MethodBase)}, null);
+    [Test]
+    public void UnderstandsMethod()
+    {
+        MethodInfo getDescriptionMethod = typeof(ITestObject).GetMethod("GetDescription", new Type[0]);
+        MethodInfo understandsMethod = typeof(AssertUtils).GetMethod("Understands", BindingFlags.Public | BindingFlags.Static, null, new Type[] { typeof(object), typeof(string), typeof(MethodBase) }, null);
 
-            // null target, static method
-            AssertUtils.Understands(null, "target", understandsMethod);
-            // null target, instance method
-            AssertNotUnderstandsMethod(null, "target", getDescriptionMethod, typeof(NotSupportedException), "Target 'target' is null and target method 'Spring.Objects.ITestObject.GetDescription' is not static.");
-            // compatible target, instance method
-            AssertUtils.Understands(new TestObject(), "target", getDescriptionMethod);
-            // incompatible target, instance method
-                AssertNotUnderstandsMethod(new object(), "target", getDescriptionMethod, typeof(NotSupportedException), "Target 'target' of type 'System.Object' does not support methods of 'Spring.Objects.ITestObject'.");
-            // compatible transparent proxy, instance method
-            object compatibleProxy = new TestProxy(new TestObject()).GetTransparentProxy();
-            AssertUtils.Understands(compatibleProxy, "compatibleProxy", getDescriptionMethod);
-            // incompatible transparent proxy, instance method
-            object incompatibleProxy = new TestProxy(new object()).GetTransparentProxy();
-            AssertNotUnderstandsMethod(incompatibleProxy, "incompatibleProxy", getDescriptionMethod, typeof(NotSupportedException), "Target 'incompatibleProxy' is a transparent proxy that does not support methods of 'Spring.Objects.ITestObject'.");
+        // null target, static method
+        AssertUtils.Understands(null, "target", understandsMethod);
+        // null target, instance method
+        AssertNotUnderstandsMethod(null, "target", getDescriptionMethod, typeof(NotSupportedException), "Target 'target' is null and target method 'Spring.Objects.ITestObject.GetDescription' is not static.");
+        // compatible target, instance method
+        AssertUtils.Understands(new TestObject(), "target", getDescriptionMethod);
+        // incompatible target, instance method
+        AssertNotUnderstandsMethod(new object(), "target", getDescriptionMethod, typeof(NotSupportedException), "Target 'target' of type 'System.Object' does not support methods of 'Spring.Objects.ITestObject'.");
+        // compatible transparent proxy, instance method
+        object compatibleProxy = new TestProxy(new TestObject()).GetTransparentProxy();
+        AssertUtils.Understands(compatibleProxy, "compatibleProxy", getDescriptionMethod);
+        // incompatible transparent proxy, instance method
+        object incompatibleProxy = new TestProxy(new object()).GetTransparentProxy();
+        AssertNotUnderstandsMethod(incompatibleProxy, "incompatibleProxy", getDescriptionMethod, typeof(NotSupportedException), "Target 'incompatibleProxy' is a transparent proxy that does not support methods of 'Spring.Objects.ITestObject'.");
+    }
+
+    private void AssertNotUnderstandsMethod(object target, string targetName, MethodBase method, Type exceptionType, string partialMessage)
+    {
+        try
+        {
+            AssertUtils.Understands(target, targetName, method);
+            Assert.Fail();
         }
-
-        private void AssertNotUnderstandsMethod(object target, string targetName, MethodBase method, Type exceptionType, string partialMessage)
+        catch (Exception ex)
         {
-            try
+            if (ex.GetType() != exceptionType)
             {
-                AssertUtils.Understands(target, targetName, method);
-                Assert.Fail();
-            }
-            catch(Exception ex)
-            {
-                if (ex.GetType() != exceptionType)
-                {
-                    Assert.Fail($"Expected Exception of type {exceptionType}, but was {ex.GetType()}");
-                }
-
-                if (-1 == ex.Message.IndexOf(partialMessage))
-                {
-                    Assert.Fail($"Expected Message '{partialMessage}', but got '{ex.Message}'");
-                }
-            }
-        }
-
-        private class TestProxy : RealProxy, IRemotingTypeInfo
-        {
-            private readonly object targetInstance;
-
-            public TestProxy(object targetInstance)
-                : base(typeof(MarshalByRefObject))
-            {
-                this.targetInstance = targetInstance;
+                Assert.Fail($"Expected Exception of type {exceptionType}, but was {ex.GetType()}");
             }
 
-            public override IMessage Invoke(IMessage msg)
+            if (-1 == ex.Message.IndexOf(partialMessage))
             {
-                //                    return new ReturnMessage(result, null, 0, null, callMsg);
-                throw new NotSupportedException();
-            }
-
-            public bool CanCastTo(Type fromType, object o)
-            {
-                bool res = fromType.IsAssignableFrom(targetInstance.GetType());
-                return res;
-            }
-
-            public string TypeName
-            {
-                get { return targetInstance.GetType().AssemblyQualifiedName; }
-                set { throw new System.NotSupportedException(); }
+                Assert.Fail($"Expected Message '{partialMessage}', but got '{ex.Message}'");
             }
         }
+    }
+
+    private class TestProxy : RealProxy, IRemotingTypeInfo
+    {
+        private readonly object targetInstance;
+
+        public TestProxy(object targetInstance)
+            : base(typeof(MarshalByRefObject))
+        {
+            this.targetInstance = targetInstance;
+        }
+
+        public override IMessage Invoke(IMessage msg)
+        {
+            //                    return new ReturnMessage(result, null, 0, null, callMsg);
+            throw new NotSupportedException();
+        }
+
+        public bool CanCastTo(Type fromType, object o)
+        {
+            bool res = fromType.IsAssignableFrom(targetInstance.GetType());
+            return res;
+        }
+
+        public string TypeName
+        {
+            get { return targetInstance.GetType().AssemblyQualifiedName; }
+            set { throw new System.NotSupportedException(); }
+        }
+    }
 #endif
 }

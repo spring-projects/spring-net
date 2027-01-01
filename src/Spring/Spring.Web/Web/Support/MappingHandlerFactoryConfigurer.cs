@@ -32,23 +32,23 @@ public class MappingHandlerFactoryConfigurer
         {
             return MappingHandlerFactory.HandlerMap;
         }
-//			set
-//			{
-//				AssertUtils.ArgumentNotNull(value, "HandlerMap");
-//				foreach(HandlerMapEntry mapEntry in value)
-//				{
-//					GenericHandlerFactory.HandlerMap[mapEntry.UrlPattern] = mapEntry;
-//				}
-//			}
+        //			set
+        //			{
+        //				AssertUtils.ArgumentNotNull(value, "HandlerMap");
+        //				foreach(HandlerMapEntry mapEntry in value)
+        //				{
+        //					GenericHandlerFactory.HandlerMap[mapEntry.UrlPattern] = mapEntry;
+        //				}
+        //			}
     }
 
     //        object IObjectPostProcessor.PostProcessBeforeInitialization(object instance, string name)
-//	    {
-//	        return instance;
-//	    }
-//
-//	    object IObjectPostProcessor.PostProcessAfterInitialization(object instance, string objectName)
-//	    {
-//	        return instance;
-//        }
+    //	    {
+    //	        return instance;
+    //	    }
+    //
+    //	    object IObjectPostProcessor.PostProcessAfterInitialization(object instance, string objectName)
+    //	    {
+    //	        return instance;
+    //        }
 }

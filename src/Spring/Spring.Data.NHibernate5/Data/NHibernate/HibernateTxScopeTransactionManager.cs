@@ -749,55 +749,55 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
         DoTxScopeRollback(status);
         return;
 
-/*            HibernateTransactionObject txObject = (HibernateTransactionObject)status.Transaction;
+        /*            HibernateTransactionObject txObject = (HibernateTransactionObject)status.Transaction;
 
-            if (status.Debug)
-            {
-                log.Debug("Rolling back Hibernate transaction on Session [" +
-                    txObject.SessionHolder.Session + "]");
-            }
-            try
-            {
-                if (txObject.SessionHolder.Session != null && txObject.SessionHolder.Transaction != null && !txObject.SessionHolder.Transaction.IsActive)
-                {
-                    return;
-                }
-
-                IDbTransaction adoTx = GetIDbTransaction(txObject.SessionHolder.Transaction);
-
-                if (adoTx != null && adoTx.Connection != null)
-                {
-                    txObject.SessionHolder.Transaction.Rollback();
-                }
-                else
-                {
                     if (status.Debug)
                     {
-                        log.Debug("Unable to RollBack Hibernate transaction; connection for Hibernate transaction on Session [" +
-                            txObject.SessionHolder.Session + "] was null");
+                        log.Debug("Rolling back Hibernate transaction on Session [" +
+                            txObject.SessionHolder.Session + "]");
                     }
-                }
+                    try
+                    {
+                        if (txObject.SessionHolder.Session != null && txObject.SessionHolder.Transaction != null && !txObject.SessionHolder.Transaction.IsActive)
+                        {
+                            return;
+                        }
 
-            }
-            catch (HibernateTransactionException ex)
-            {
-                throw new TransactionSystemException("Could not roll back Hibernate transaction", ex);
-            }
-            catch (HibernateException ex)
-            {
-                // Shouldn't really happen, as a rollback doesn't cause a flush.
-                throw ConvertHibernateAccessException(ex);
-            }
-            finally
-            {
-                if (!txObject.NewSessionHolder)
-                {
-                    // Clear all pending inserts/updates/deletes in the Session.
-                    // Necessary for pre-bound Sessions, to avoid inconsistent state.
-                    txObject.SessionHolder.Session.Clear();
-                }
-                DoTxScopeRollback(status);
-            }*/
+                        IDbTransaction adoTx = GetIDbTransaction(txObject.SessionHolder.Transaction);
+
+                        if (adoTx != null && adoTx.Connection != null)
+                        {
+                            txObject.SessionHolder.Transaction.Rollback();
+                        }
+                        else
+                        {
+                            if (status.Debug)
+                            {
+                                log.Debug("Unable to RollBack Hibernate transaction; connection for Hibernate transaction on Session [" +
+                                    txObject.SessionHolder.Session + "] was null");
+                            }
+                        }
+
+                    }
+                    catch (HibernateTransactionException ex)
+                    {
+                        throw new TransactionSystemException("Could not roll back Hibernate transaction", ex);
+                    }
+                    catch (HibernateException ex)
+                    {
+                        // Shouldn't really happen, as a rollback doesn't cause a flush.
+                        throw ConvertHibernateAccessException(ex);
+                    }
+                    finally
+                    {
+                        if (!txObject.NewSessionHolder)
+                        {
+                            // Clear all pending inserts/updates/deletes in the Session.
+                            // Necessary for pre-bound Sessions, to avoid inconsistent state.
+                            txObject.SessionHolder.Session.Clear();
+                        }
+                        DoTxScopeRollback(status);
+                    }*/
     }
 
     /// <summary>

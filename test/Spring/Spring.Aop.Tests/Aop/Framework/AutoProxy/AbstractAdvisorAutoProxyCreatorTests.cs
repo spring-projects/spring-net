@@ -73,7 +73,7 @@ public class AbstractAdvisorAutoProxyCreatorTests
         GenericObjectDefinition regularAdvisorDefinition = new GenericObjectDefinition();
         regularAdvisorDefinition.ObjectType = typeof(TestAdvisor);
         regularAdvisorDefinition.PropertyValues.Add("Name", "RegularAdvisor");
-//            regularAdvisorDefinition.Role = ObjectRole.ROLE_APPLICATION;
+        //            regularAdvisorDefinition.Role = ObjectRole.ROLE_APPLICATION;
         of.RegisterObjectDefinition("regular", regularAdvisorDefinition);
 
         TestAdvisorAutoProxyCreator apc = new TestAdvisorAutoProxyCreator();

@@ -132,7 +132,7 @@ public sealed class SimpleWithMethodInfoCacheParameterTarget : ICacheParameterTa
 
 public sealed class MultipleCacheParameterTarget : ICacheParameterTarget
 {
-    public void Save([CacheParameter("cache", "Name")] [CacheParameter("cache", "Nationality")] Inventor inventor)
+    public void Save([CacheParameter("cache", "Name")][CacheParameter("cache", "Nationality")] Inventor inventor)
     {
     }
 }

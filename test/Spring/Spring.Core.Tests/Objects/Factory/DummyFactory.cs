@@ -98,20 +98,20 @@ public class DummyFactory :
     {
         get
         {
-//				if (!initialized)
-//				{
-//					throw new InvalidOperationException("'ObjectType' must not be called before AfterPropertiesSet()");
-//				}
+            //				if (!initialized)
+            //				{
+            //					throw new InvalidOperationException("'ObjectType' must not be called before AfterPropertiesSet()");
+            //				}
             return testObject.GetType();
         }
     }
 
     public object GetObject()
     {
-//			if (!initialized)
-//			{
-//				throw new InvalidOperationException("GetObject() must not be called before AfterPropertiesSet()");
-//			}
+        //			if (!initialized)
+        //			{
+        //				throw new InvalidOperationException("GetObject() must not be called before AfterPropertiesSet()");
+        //			}
 
         if (IsSingleton)
         {

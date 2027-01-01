@@ -74,6 +74,6 @@ namespace Spring.Data.NHibernate
             throw new Exception("My expected exception for test purposes.");
         }
 
-        
+
     }
 }

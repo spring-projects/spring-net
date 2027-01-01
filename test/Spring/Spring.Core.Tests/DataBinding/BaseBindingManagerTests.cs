@@ -285,34 +285,34 @@ public class BaseBindingManagerTests
         Assert.That(source.Name, Is.EqualTo("Mihajlo Pupin"));
     }
 
-//    	[Test]
-//		public void ResetBindingStates()
-//    	{
-//    		BaseBindingManager dbm = new BaseBindingManager();
-//			Inventor source = new Inventor("Nikola Tesla", new DateTime(1856, 7, 9), "Serbian");
-//			Hashtable target = new Hashtable();
-//
-//			dbm.AddBinding("Name", "['name']");
-//    		dbm.AddBinding("WrongProperty", "['wrongproperty']");
-//
-//			try
-//			{
-//				dbm.BindSourceToTarget(source, target, null);
-//				throw new AssertionException("should throw InvalidPropertyException");
-//			} catch(Spring.Objects.InvalidPropertyException) {} // ok
-//
-//    		// will ignore previously failed bindings - bindingState is false
-//    		dbm.BindSourceToTarget(source, target, null);
-//
-//    		// now reset states
-//    		dbm.ResetBindingStates();
-//
-//    		// now throws again
-//			try
-//			{
-//				dbm.BindSourceToTarget(source, target, null);
-//				throw new AssertionException("should throw InvalidPropertyException");
-//			}
-//			catch(Spring.Objects.InvalidPropertyException) {} // ok
-//    	}
+    //    	[Test]
+    //		public void ResetBindingStates()
+    //    	{
+    //    		BaseBindingManager dbm = new BaseBindingManager();
+    //			Inventor source = new Inventor("Nikola Tesla", new DateTime(1856, 7, 9), "Serbian");
+    //			Hashtable target = new Hashtable();
+    //
+    //			dbm.AddBinding("Name", "['name']");
+    //    		dbm.AddBinding("WrongProperty", "['wrongproperty']");
+    //
+    //			try
+    //			{
+    //				dbm.BindSourceToTarget(source, target, null);
+    //				throw new AssertionException("should throw InvalidPropertyException");
+    //			} catch(Spring.Objects.InvalidPropertyException) {} // ok
+    //
+    //    		// will ignore previously failed bindings - bindingState is false
+    //    		dbm.BindSourceToTarget(source, target, null);
+    //
+    //    		// now reset states
+    //    		dbm.ResetBindingStates();
+    //
+    //    		// now throws again
+    //			try
+    //			{
+    //				dbm.BindSourceToTarget(source, target, null);
+    //				throw new AssertionException("should throw InvalidPropertyException");
+    //			}
+    //			catch(Spring.Objects.InvalidPropertyException) {} // ok
+    //    	}
 }

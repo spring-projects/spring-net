@@ -84,6 +84,6 @@ namespace Spring.Data.NHibernate
             // TODO:  Add NativeNHTestObjectDao.CreateUpdateRollback implementation
         }
 
-        
+
     }
 }

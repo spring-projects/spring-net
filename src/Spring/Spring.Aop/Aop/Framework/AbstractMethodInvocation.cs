@@ -311,13 +311,13 @@ public abstract class AbstractMethodInvocation : IMethodInvocation
     protected virtual void AssertJoinpoint()
     {
         AssertUtils.ArgumentNotNull(target, "target");
-//            if (this.method != null
-//                && !this.method.DeclaringType.IsAssignableFrom(target.GetType()))
-//            {
-//                // This means the target type doesn't implement the interface.
-//                // Since no interceptor has handled the call, we throw a sensible exception here.
-//                throw new NotSupportedException(string.Format("Interface method '{0}.{1}()' was not handled by any interceptor and the underlying target type '{2}' does not implement this method.", method.DeclaringType.FullName, method.Name, target.GetType().FullName));
-//            }
+        //            if (this.method != null
+        //                && !this.method.DeclaringType.IsAssignableFrom(target.GetType()))
+        //            {
+        //                // This means the target type doesn't implement the interface.
+        //                // Since no interceptor has handled the call, we throw a sensible exception here.
+        //                throw new NotSupportedException(string.Format("Interface method '{0}.{1}()' was not handled by any interceptor and the underlying target type '{2}' does not implement this method.", method.DeclaringType.FullName, method.Name, target.GetType().FullName));
+        //            }
     }
 
     /// <summary>

@@ -137,7 +137,7 @@ public abstract class AbstractObjectDefinition : ObjectMetadataAttributeAccessor
 
         ParentName = other.ParentName;
         IsAbstract = other.IsAbstract;
-//            IsSingleton = other.IsSingleton;
+        //            IsSingleton = other.IsSingleton;
         Scope = other.Scope;
         Role = other.Role;
         IsLazyInit = other.IsLazyInit;

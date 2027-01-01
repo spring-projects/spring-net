@@ -28,7 +28,7 @@ public class DefaultAopProxyFactoryTests
 {
     protected virtual IAopProxy CreateAopProxy(ProxyFactory advisedSupport)
     {
-//            return (IAopProxy) advisedSupport.GetProxy();
+        //            return (IAopProxy) advisedSupport.GetProxy();
         IAopProxyFactory apf = new DefaultAopProxyFactory();
         return apf.CreateAopProxy(advisedSupport);
     }

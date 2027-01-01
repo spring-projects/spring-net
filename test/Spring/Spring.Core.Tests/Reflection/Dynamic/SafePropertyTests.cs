@@ -37,7 +37,7 @@ public class SafePropertyTests : BasePropertyTests
 #if NETCOREAPP
     private bool CanGenerateVisualBasic => false;
 #else
-        private bool CanGenerateVisualBasic => Spring.Util.SystemUtils.MonoRuntime;
+    private bool CanGenerateVisualBasic => Spring.Util.SystemUtils.MonoRuntime;
 #endif
 
     [Test]

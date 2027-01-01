@@ -171,8 +171,8 @@ public class IDbCommandCreatorFactory
                                                                      clonedParameter.ParameterName + "' is missing");
                     }
                     //The value may still be null
-//                        Object inValue =
-//                            inParams[factory.dbProvider.CreateParameterName(clonedParameter.ParameterName)];
+                    //                        Object inValue =
+                    //                            inParams[factory.dbProvider.CreateParameterName(clonedParameter.ParameterName)];
 
                     // TODO: The above code doesn't work as it duplicates parameter prefix, thus failing
                     // to obtain parameter values. The whole parameter handling mechanism should be refactored

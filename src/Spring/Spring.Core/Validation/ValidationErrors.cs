@@ -207,18 +207,18 @@ public class ValidationErrors : IValidationErrors, IXmlSerializable
                     errList.AddRange(other);
                 }
             }
-//                foreach (DictionaryEntry errorEntry in errorsToMerge.errorMap)
-//                {
-//                    ArrayList errList = (ArrayList) this.errorMap[errorEntry.Key];
-//                    if (errList == null)
-//                    {
-//                        this.errorMap[errorEntry.Key] = errorEntry.Value;
-//                    }
-//                    else
-//                    {
-//                        errList.AddRange((IList) errorEntry.Value);
-//                    }
-//                }
+            //                foreach (DictionaryEntry errorEntry in errorsToMerge.errorMap)
+            //                {
+            //                    ArrayList errList = (ArrayList) this.errorMap[errorEntry.Key];
+            //                    if (errList == null)
+            //                    {
+            //                        this.errorMap[errorEntry.Key] = errorEntry.Value;
+            //                    }
+            //                    else
+            //                    {
+            //                        errList.AddRange((IList) errorEntry.Value);
+            //                    }
+            //                }
         }
     }
 

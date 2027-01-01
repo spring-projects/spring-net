@@ -167,20 +167,20 @@ public class PropertyOrFieldNodeTests
     }
 
 #if !NETCOREAPP
-        [Test]
-        public void CanSetTransparentProxy()
-        {
-            PropertyOrFieldNode pofNode = new PropertyOrFieldNode();
-            pofNode.Text = "ObjectProp";
+    [Test]
+    public void CanSetTransparentProxy()
+    {
+        PropertyOrFieldNode pofNode = new PropertyOrFieldNode();
+        pofNode.Text = "ObjectProp";
 
-            BaseClass ouc = new BaseClass();
-            TestTransparentProxyFactory tpf = new TestTransparentProxyFactory(null, typeof(ITestObject), null);
-            object tpo = tpf.GetTransparentProxy();
+        BaseClass ouc = new BaseClass();
+        TestTransparentProxyFactory tpf = new TestTransparentProxyFactory(null, typeof(ITestObject), null);
+        object tpo = tpf.GetTransparentProxy();
         Assert.That(tpo is ITestObject, Is.True);
-            ITestObject itpo = tpo as ITestObject;
+        ITestObject itpo = tpo as ITestObject;
         Assert.That(itpo, Is.Not.Null);
-            pofNode.SetValue( ouc, null, itpo);
+        pofNode.SetValue(ouc, null, itpo);
         Assert.That(ouc.ObjectProp, Is.SameAs(tpo));
-        }
+    }
 #endif
 }

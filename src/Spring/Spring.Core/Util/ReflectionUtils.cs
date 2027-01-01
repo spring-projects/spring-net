@@ -149,7 +149,7 @@ public sealed class ReflectionUtils
         {
             if (candidate.Name.ToLower() == method.ToLower())
             {
-                Type[] parameterTypes = Array.ConvertAll<ParameterInfo, Type>(candidate.GetParameters(), delegate(ParameterInfo i) { return i.ParameterType; });
+                Type[] parameterTypes = Array.ConvertAll<ParameterInfo, Type>(candidate.GetParameters(), delegate (ParameterInfo i) { return i.ParameterType; });
                 bool typesMatch = false;
 
                 bool zeroTypeArguments = null == argumentTypes || argumentTypes.Length == 0;

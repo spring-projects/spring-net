@@ -259,12 +259,12 @@ public sealed class ResultTests
         Assert.That(result.Parameters,
             Is.Not.Null,
             "Parameters were passed but the Parameters property appears to be null (incorrectly).");
-//            Assert.That(result.Parameters.Count, Is.EqualTo(1), //                            "Wrong number of query parameters parsed (only supplied one key-value pair).");
-//            Assert.That(result.Parameters.Contains(key), Is.True, "The 'id' parameter is not being correctly extracted " +
-//                                                           "from the result string passed into the ctor.");
-//            Assert.That(result.Parameters[key], Is.EqualTo(value));
-//            Assert.That(result.TargetPage, Is.EqualTo(ExpectedTargetPageName), //                            "The TargetPage property is not being correctly extracted " +
-//                            "from the result string passed into the ctor.");
+        //            Assert.That(result.Parameters.Count, Is.EqualTo(1), //                            "Wrong number of query parameters parsed (only supplied one key-value pair).");
+        //            Assert.That(result.Parameters.Contains(key), Is.True, "The 'id' parameter is not being correctly extracted " +
+        //                                                           "from the result string passed into the ctor.");
+        //            Assert.That(result.Parameters[key], Is.EqualTo(value));
+        //            Assert.That(result.TargetPage, Is.EqualTo(ExpectedTargetPageName), //                            "The TargetPage property is not being correctly extracted " +
+        //                            "from the result string passed into the ctor.");
     }
 
     [Test]

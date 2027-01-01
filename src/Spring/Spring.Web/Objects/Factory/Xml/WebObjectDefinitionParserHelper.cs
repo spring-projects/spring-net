@@ -101,7 +101,7 @@ internal class WebObjectDefinitionParserHelper : ObjectDefinitionParserHelper
                 definition.IsLazyInit = true;
             }
 
-//                string typeName = element.GetAttribute(ObjectDefinitionConstants.TypeAttribute);
+            //                string typeName = element.GetAttribute(ObjectDefinitionConstants.TypeAttribute);
             string typeName = definition.ObjectTypeName;
             if (typeName != null
                 && (typeName.EndsWith(".ascx") || typeName.EndsWith(".master")))

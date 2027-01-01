@@ -219,7 +219,7 @@ public class MessageQueueTemplateTests : AbstractDependencyInjectionSpringContex
 
     public void SimpleRemoteConsumption()
     {
-//            string connectionWorking = @"FormatName:Direct=OS:MARKT60\Private$\testqueue";
+        //            string connectionWorking = @"FormatName:Direct=OS:MARKT60\Private$\testqueue";
 
         //TCP:IP doesn't work...
         MessageQueue rmQ = new MessageQueue(@"FormatName:Direct=TCP:192.168.1.105\Private$\testqueue");

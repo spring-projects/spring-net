@@ -128,7 +128,7 @@ public class ObjectUtilsTests
     [Test]
     public void InstantiateGenericTypeWithArguments()
     {
-//            ObjectUtils.InstantiateType(typeof(Dictionary<string, int>), new object[] { new object() } );
+        //            ObjectUtils.InstantiateType(typeof(Dictionary<string, int>), new object[] { new object() } );
     }
 
     [Test]

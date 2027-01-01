@@ -379,8 +379,8 @@ public class HibernateTransactionManager : AbstractPlatformTransactionManager, I
         try
         {
             if (txObject.SessionHolder == null || txObject.SessionHolder.SynchronizedWithTransaction)
-                //if (txObject.SessionHolder == null || (txObject.SessionHolder.SynchronizedWithTransaction && TransactionSynchronizationManager.SynchronizationActive))
-                //if (txObject.SessionHolder == null || (txObject.SessionHolder.SynchronizedWithTransaction  && TransactionSynchronizationManager.ActualTransactionActive))
+            //if (txObject.SessionHolder == null || (txObject.SessionHolder.SynchronizedWithTransaction && TransactionSynchronizationManager.SynchronizationActive))
+            //if (txObject.SessionHolder == null || (txObject.SessionHolder.SynchronizedWithTransaction  && TransactionSynchronizationManager.ActualTransactionActive))
             {
                 IInterceptor interceptor = EntityInterceptor;
                 ISession newSession = (interceptor != null ? SessionFactory.OpenSession(interceptor) : SessionFactory.OpenSession());

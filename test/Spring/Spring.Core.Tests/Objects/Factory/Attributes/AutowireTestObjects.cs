@@ -81,12 +81,16 @@ namespace Spring.Objects.Factory.Attributes.ByQualifier
 {
     public class AutowireTestFieldNormal
     {
-        [Autowired] [Qualifier("ciao")] public IFoo ciao;
+        [Autowired]
+        [Qualifier("ciao")]
+        public IFoo ciao;
     }
 
     public class AutowireTestPropertyNormal
     {
-        [Autowired] [Qualifier("ciao")] public IFoo Ciao { get; set; }
+        [Autowired]
+        [Qualifier("ciao")]
+        public IFoo Ciao { get; set; }
     }
 
     public class AutowireTestMethodNormal
@@ -123,7 +127,8 @@ namespace Spring.Objects.Factory.Attributes.ByQualifierAttribute
 
     public class AutowireTestFieldNormal
     {
-        [Autowired] [Dialect(Language = "Italian")]
+        [Autowired]
+        [Dialect(Language = "Italian")]
         public IFoo ciao;
     }
 
@@ -221,6 +226,8 @@ namespace Spring.Objects.Factory.Attributes.Collections
 
     public class AutowireTestQualifier
     {
-        [Autowired] [Qualifier("ciao")] public IList<IFoo> foos;
+        [Autowired]
+        [Qualifier("ciao")]
+        public IList<IFoo> foos;
     }
 }

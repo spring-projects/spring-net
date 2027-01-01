@@ -114,7 +114,7 @@ public class SQLiteTests
         AdoTemplate adoTemplate = new AdoTemplate(dbProvider);
         IList<string> authorList =
             adoTemplate.QueryWithRowMapperDelegate<string>(CommandType.Text, "select au_lname from authors",
-                delegate(IDataReader dataReader, int rowNum) { return dataReader.GetString(0); });
+                delegate (IDataReader dataReader, int rowNum) { return dataReader.GetString(0); });
         foreach (string s in authorList)
         {
             Console.WriteLine(s);
@@ -268,7 +268,7 @@ public class PubDao : AdoDaoSupport
     public IList<Sale> GetSales(string storeId)
     {
         return AdoTemplate.QueryWithRowMapperDelegate<Sale>(CommandType.StoredProcedure, "history_proc",
-            delegate(IDataReader dataReader, int rowNum)
+            delegate (IDataReader dataReader, int rowNum)
             {
                 Sale sale = new Sale();
                 sale.Date = dataReader.GetDateTime(0);

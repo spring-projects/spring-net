@@ -91,7 +91,7 @@ public class WebSupportModule : IHttpModule
         try
         {
             fiHideRequestResponse = typeof(HttpContext).GetField("HideRequestResponse", BindingFlags.Instance | BindingFlags.NonPublic);
-//                fiHideRequestResponse.SetValue(HttpContext.Current, false);
+            //                fiHideRequestResponse.SetValue(HttpContext.Current, false);
             ContextHideRequestResponse = (fiHideRequestResponse != null) ? new SafeField(fiHideRequestResponse) : null;
         }
         catch (SecurityException sec)

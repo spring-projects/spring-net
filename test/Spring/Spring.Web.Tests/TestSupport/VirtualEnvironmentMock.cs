@@ -34,10 +34,10 @@ public class VirtualEnvironmentMock : IVirtualEnvironment, IDisposable
         _applicationVirtualPath = "/" + ("" + applicationVirtualPath).Trim('/');
         if (!_applicationVirtualPath.EndsWith("/")) _applicationVirtualPath = _applicationVirtualPath + "/";
 
-//            if (!_currentVirtualFilePath.StartsWith(_applicationVirtualPath))
-//            {
-//                throw new ArgumentException("currentVirtualFilePath must begin with applicationVirtualPath");
-//            }
+        //            if (!_currentVirtualFilePath.StartsWith(_applicationVirtualPath))
+        //            {
+        //                throw new ArgumentException("currentVirtualFilePath must begin with applicationVirtualPath");
+        //            }
 
         _prevEnvironment = VirtualEnvironment.SetInstance(this);
         if (autoInitialize)

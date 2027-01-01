@@ -31,7 +31,7 @@ public class ParserContext
 
     private readonly IObjectDefinition containingObjectDefinition;
 
-//        private Stack containingComponents = new Stack();
+    //        private Stack containingComponents = new Stack();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParserContext"/> class.

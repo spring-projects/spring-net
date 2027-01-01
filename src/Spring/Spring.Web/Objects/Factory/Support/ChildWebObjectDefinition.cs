@@ -32,7 +32,7 @@ namespace Spring.Objects.Factory.Support;
 /// <author>Aleksandar Seovic</author>
 public class ChildWebObjectDefinition : ChildObjectDefinition, IWebObjectDefinition
 {
-//        private ObjectScope _scope = ObjectScope.Default;
+    //        private ObjectScope _scope = ObjectScope.Default;
     private string _pageName;
 
     /// <summary>

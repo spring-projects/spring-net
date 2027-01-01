@@ -1248,7 +1248,10 @@ public class ListenerContainerStopTests
                 {
                     // The connection has been cut.
                 }
-            }) { IsBackground = true }.Start();
+            })
+            {
+                IsBackground = true
+            }.Start();
         }
     }
 

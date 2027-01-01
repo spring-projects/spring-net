@@ -106,7 +106,7 @@ public class ImmutableSetTests
     public void CopyTo()
     {
         int[] expected = new int[] { 1, 2, 3 };
-        int[] actual = new int [Set.Count];
+        int[] actual = new int[Set.Count];
         Set.CopyTo(actual, 0);
         Assert.That(actual.Length, Is.EqualTo(expected.Length));
         for (int i = 0; i < expected.Length; ++i)

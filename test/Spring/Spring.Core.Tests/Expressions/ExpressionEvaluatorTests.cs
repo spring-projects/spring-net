@@ -1605,7 +1605,7 @@ public sealed class ExpressionEvaluatorTests
 
         Assert.That(ExpressionEvaluator.GetValue(null, @"@(my.Context/bla\:goran)").GetType(),
             Is.EqualTo(typeof(TestObject)));
-//            Assert.That(//                            ExpressionEvaluator.GetValue(null, "@(my\\.Context:goran)").GetType(), Is.EqualTo(typeof(TestObject)));
+        //            Assert.That(//                            ExpressionEvaluator.GetValue(null, "@(my\\.Context:goran)").GetType(), Is.EqualTo(typeof(TestObject)));
     }
 
     /// <summary>

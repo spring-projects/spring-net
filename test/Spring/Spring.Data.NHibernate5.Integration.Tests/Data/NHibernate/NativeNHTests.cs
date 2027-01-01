@@ -45,6 +45,6 @@ namespace Spring.Data.NHibernate
             dao.Create(toGeorge);
         }
 
-        
+
     }
 }

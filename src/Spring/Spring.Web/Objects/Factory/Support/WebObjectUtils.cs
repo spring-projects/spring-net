@@ -138,11 +138,11 @@ public sealed class WebObjectUtils
     {
         AssertUtils.ArgumentHasText(pageUrl, "pageUrl");
 
-//            HttpContext ctx = HttpContext.Current;
-//            if (ctx == null)
-//            {
-//                throw new ObjectCreationException( "Unable to get page type. HttpContext is not defined." );
-//            }
+        //            HttpContext ctx = HttpContext.Current;
+        //            if (ctx == null)
+        //            {
+        //                throw new ObjectCreationException( "Unable to get page type. HttpContext is not defined." );
+        //            }
 
         try
         {
@@ -189,11 +189,11 @@ public sealed class WebObjectUtils
         AssertUtils.ArgumentHasText(controlName, "controlName");
         s_log.LogDebug("getting control type for {ControlName}", controlName);
 
-//            HttpContext ctx = HttpContext.Current;
-//            if (ctx == null)
-//            {
-//                throw new ObjectCreationException( "Unable to get control type. HttpContext is not defined." );
-//            }
+        //            HttpContext ctx = HttpContext.Current;
+        //            if (ctx == null)
+        //            {
+        //                throw new ObjectCreationException( "Unable to get control type. HttpContext is not defined." );
+        //            }
 
         string rootedVPath = WebUtils.CombineVirtualPaths(VirtualEnvironment.CurrentExecutionFilePath, controlName);
 

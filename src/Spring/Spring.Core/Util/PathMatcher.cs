@@ -59,7 +59,7 @@ public sealed class PathMatcher
     /// </returns>
     //// <fragment name="match-method-nocase">
     public static bool Match(string pattern, string path, bool ignoreCase)
-        //// </fragment>
+    //// </fragment>
     {
         return Match(ToLower(pattern), ToLower(path));
     }
@@ -77,7 +77,7 @@ public sealed class PathMatcher
     /// </returns>
     //// <fragment name="match-method">
     public static bool Match(string pattern, string path)
-        //// </fragment>
+    //// </fragment>
     {
         pattern = ForwardifySlashes(pattern);
         path = ForwardifySlashes(path);

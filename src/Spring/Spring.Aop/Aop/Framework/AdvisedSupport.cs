@@ -1570,7 +1570,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
         lock (this.SyncRoot)
         {
             if (this.autoDetectInterfaces && CountNonIntroductionInterfaces() == 0
-//                    && !this.ProxyTargetType
+               //                    && !this.ProxyTargetType
                )
             {
                 this.interfaceMap.Clear();
@@ -1671,8 +1671,8 @@ public class AdvisedSupport : ProxyConfig, IAdvised
     {
         this.AdvisorChainFactory = other.advisorChainFactory;
         this.m_targetSource = targetSource;
-//            this.cachedProxyType = other.cachedProxyType;
-//            this.cachedProxyConstructor = other.cachedProxyConstructor;
+        //            this.cachedProxyType = other.cachedProxyType;
+        //            this.cachedProxyConstructor = other.cachedProxyConstructor;
         this.Interfaces = new List<Type>(other.Interfaces);
         _namedInterfaces.UnionWith(other._namedInterfaces);
         // the setter above took every interface for one of the target's, those of introductions among them
@@ -1693,7 +1693,7 @@ public class AdvisedSupport : ProxyConfig, IAdvised
         foreach (IIntroductionAdvisor advisor in introductions)
         {
             // TODO (EE): implement
-//			        ValidateIntroductionAdvisor((IIntroductionAdvisor) advisor);
+            //			        ValidateIntroductionAdvisor((IIntroductionAdvisor) advisor);
             AssertUtils.ArgumentNotNull(advisor, "IntroductionAdvisor must not be null");
             // by index, which keeps the list as it is: without one, a mixin of the same type would be replaced
             AddIntroduction(_introductions.Count, advisor);

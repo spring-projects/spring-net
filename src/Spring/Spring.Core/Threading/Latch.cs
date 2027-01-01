@@ -93,7 +93,7 @@ public class Latch : ISync
                 long waitTime = msecs;
                 //double start = new TimeSpan(DateTime.UtcNow.Ticks).TotalMilliseconds;
                 double start = Utils.CurrentTimeMillis;
-                for (;;)
+                for (; ; )
                 {
                     Monitor.Wait(this, TimeSpan.FromMilliseconds(waitTime));
                     if (latched_)

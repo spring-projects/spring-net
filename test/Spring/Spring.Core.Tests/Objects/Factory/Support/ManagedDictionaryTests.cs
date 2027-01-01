@@ -104,7 +104,7 @@ public class ManagedDictionaryTests
         dict2.ValueTypeName = typeof(InternalType).FullName;
 
         IDictionary resolved = (IDictionary) dict2.Resolve("other", new RootObjectDefinition(typeof(object)), "prop",
-            delegate(string name, IObjectDefinition definition, string argumentName, object element)
+            delegate (string name, IObjectDefinition definition, string argumentName, object element)
             {
                 if ("stringValue".Equals(element))
                 {
@@ -126,7 +126,7 @@ public class ManagedDictionaryTests
 
         dict.ValueTypeName = "System.Collections.Generic.List<[string]>";
         IDictionary resolved = (IDictionary) dict.Resolve("somename", new RootObjectDefinition(typeof(object)), "prop",
-            delegate(string name, IObjectDefinition definition, string argumentName, object element)
+            delegate (string name, IObjectDefinition definition, string argumentName, object element)
             {
                 if ("value".Equals(element))
                 {

@@ -529,7 +529,7 @@ public class ConstructorResolver
         ConstructorArgumentValues cargs,
         ConstructorArgumentValues resolvedValues)
     {
-//            ObjectDefinitionValueResolver valueResolver = new ObjectDefinitionValueResolver(objectFactory);
+        //            ObjectDefinitionValueResolver valueResolver = new ObjectDefinitionValueResolver(objectFactory);
         int minNrOfArgs = cargs.ArgumentCount;
 
         if (cargs._indexedArgumentValues != null)

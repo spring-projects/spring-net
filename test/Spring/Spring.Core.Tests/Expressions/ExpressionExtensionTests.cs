@@ -414,7 +414,7 @@ public class ExpressionExtensionTests
         IExpression expression = Expression.Parse("#foo.SpelExtension(1)");
         int[] failures = new int[1];
 
-        Parallel.For(0, 1000, delegate(int i)
+        Parallel.For(0, 1000, delegate (int i)
         {
             object result = expression.GetValue(null, vars);
             if (!Equals(42, result))
