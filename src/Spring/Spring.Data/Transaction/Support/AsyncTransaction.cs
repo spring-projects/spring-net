@@ -59,6 +59,18 @@ internal static class AsyncTransaction
     }
 
     /// <summary>
+    /// Whether to wait for a <see cref="TransactionPropagation.NotSupported"/> method, because it leaves a transaction that
+    /// has to stay away until its work has ended. It is never refused: without a transaction around it, or where Spring
+    /// cannot wait, it runs as a method without a transaction does.
+    /// </summary>
+    internal static bool WaitsOutside(IPlatformTransactionManager manager, ITransactionDefinition definition, Type returnType) =>
+        definition.PropagationBehavior == TransactionPropagation.NotSupported
+        // Before Current, which throws between Complete and Dispose of a TransactionScope, whoever the manager is.
+        && manager is AbstractPlatformTransactionManager { CanFollowAsyncMethod: true }
+        && System.Transactions.Transaction.Current != null
+        && Obstacle(manager, definition, returnType) == null;
+
+    /// <summary>
     /// A transaction manager that binds the resource of its transaction to the thread marks its holder, also without
     /// synchronization, as those for ADO.NET, Hibernate, NMS and MSMQ do.
     /// </summary>

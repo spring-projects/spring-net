@@ -44,7 +44,9 @@ namespace Spring.Transaction.Interceptor;
 /// <see cref="Spring.Data.Core.TxScopeTransactionManager"/>: with another manager, a call to such a method throws a
 /// <see cref="TransactionUsageException"/>, and so does a method that returns an <see cref="IAsyncEnumerable{T}"/>.
 /// The propagations <see cref="TransactionPropagation.Never"/> and <see cref="TransactionPropagation.NotSupported"/>,
-/// which run the method without a transaction, allow all of them with every manager.
+/// which run the method without a transaction, allow all of them with every manager. A <c>NotSupported</c> method that
+/// leaves a transaction of a <see cref="Spring.Data.Core.TxScopeTransactionManager"/> is waited for where possible, so that
+/// it stays outside until its task has ended.
 /// </p>
 /// </remarks>
 /// <author>Rod Johnson</author>
@@ -82,8 +84,9 @@ public class TransactionInterceptor : TransactionAspectSupport, IMethodIntercept
         }
 
         if (attribute != null
-            && attribute.PropagationBehavior is not (TransactionPropagation.Never or TransactionPropagation.NotSupported)
-            && TaskLike.Is(invocation.Method.ReturnType))
+            && TaskLike.Is(invocation.Method.ReturnType)
+            && (attribute.PropagationBehavior is not (TransactionPropagation.Never or TransactionPropagation.NotSupported)
+                || AsyncTransaction.WaitsOutside(TransactionManager, attribute, invocation.Method.ReturnType)))
         {
             return InvokeAsync(invocation, attribute);
         }
@@ -114,7 +117,7 @@ public class TransactionInterceptor : TransactionAspectSupport, IMethodIntercept
     }
 
     /// <summary>
-    /// Runs a method in a transaction that ends when its task has ended.
+    /// Runs a method in a transaction, or for <c>NotSupported</c> outside one, that ends when its task has ended.
     /// </summary>
     private object InvokeAsync(IMethodInvocation invocation, ITransactionAttribute attribute)
     {

@@ -210,7 +210,8 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
     /// <p>
     /// The transaction manager must be a <see cref="Spring.Data.Core.TxScopeTransactionManager"/>. With the propagations
     /// <see cref="TransactionPropagation.Never"/> and <see cref="TransactionPropagation.NotSupported"/>, any manager will
-    /// do, as there is no transaction to wait with.
+    /// do, as there is no transaction to wait with. A <c>NotSupported</c> callback that leaves a transaction of a
+    /// <see cref="Spring.Data.Core.TxScopeTransactionManager"/> stays outside it until its task has ended.
     /// </p>
     /// </remarks>
     /// <exception cref="Spring.Transaction.TransactionUsageException">
@@ -257,7 +258,7 @@ public class TransactionTemplate : DefaultTransactionDefinition, ITransactionOpe
                       ?? throw new InvalidOperationException("The callback of ExecuteAsync returned null instead of a task."),
             status => _platformTransactionManager.Commit(status),
             rollbackOnException,
-            wait: transactional));
+            wait: transactional || AsyncTransaction.WaitsOutside(_platformTransactionManager, this, returnType)));
     }
 
     private static void RefuseAsyncResult(object result)

@@ -376,6 +376,9 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
             WarnIfNoDbProvider();
         }
 
+        // RequiresNew: the new transaction takes the place of the suspended one, and its scope begins as without suspension.
+        txObject.Suspended?.EndSuppression();
+
         // Connections that can be suspended are unbound by now. Any other one makes it impossible to bind ours below.
         if (DbProvider != null && TransactionSynchronizationManager.HasResource(DbProvider))
         {
@@ -598,7 +601,12 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
             connectionHolder = (ConnectionHolder) TransactionSynchronizationManager.UnbindResource(DbProvider);
         }
 
-        return new SuspendedResourcesHolder(sessionHolder, connectionHolder);
+        var suspended = new SuspendedResourcesHolder(sessionHolder, connectionHolder);
+
+        // Unbinding leaves Transaction.Current in place, where a NotSupported method would still take part in it.
+        suspended.SuppressAmbientTransaction();
+        txObject.Suspended = suspended;
+        return suspended;
     }
 
     /// <summary>
@@ -624,6 +632,7 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
     protected override void DoResume(object transaction, object suspendedResources)
     {
         SuspendedResourcesHolder resourcesHolder = (SuspendedResourcesHolder) suspendedResources;
+        resourcesHolder.EndSuppression();
         if (TransactionSynchronizationManager.HasResource(SessionFactory))
         {
             // From non-transactional code running in active transaction synchronization
@@ -1025,6 +1034,9 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
             }
         }
 
+        /// <summary>What has been suspended for the transaction of this object.</summary>
+        public SuspendedResourcesHolder Suspended { get; set; }
+
         public bool HasTransaction()
         {
             return (this.sessionHolder != null && this.sessionHolder.Transaction != null);
@@ -1064,10 +1076,23 @@ public class HibernateTxScopeTransactionManager : AbstractPlatformTransactionMan
 
         private readonly ConnectionHolder connectionHolder;
 
+        private TransactionScope suppression;
+
         public SuspendedResourcesHolder(SessionHolder sessionHolder, ConnectionHolder conHolder)
         {
             this.sessionHolder = sessionHolder;
             this.connectionHolder = conHolder;
+        }
+
+        public void SuppressAmbientTransaction()
+        {
+            suppression = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
+        }
+
+        public void EndSuppression()
+        {
+            suppression?.Dispose();
+            suppression = null;
         }
 
         public SessionHolder SessionHolder
