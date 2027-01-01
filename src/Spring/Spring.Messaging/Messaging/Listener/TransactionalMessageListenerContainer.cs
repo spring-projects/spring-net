@@ -342,6 +342,14 @@ public class TransactionalMessageListenerContainer : AbstractTransactionalMessag
             else
             {
                 LOG.LogInformation("Committing MessageQueueTransaction due to explicit commit request by exception handler.");
+
+                // A participating transaction that failed has marked it rollback-only, which would undo the receive
+                // and whatever the handler sent.
+                if (TransactionSynchronizationManager.GetResource(MessageQueueTransactionManager.CURRENT_TRANSACTION_SLOTNAME)
+                    is MessageQueueResourceHolder resourceHolder)
+                {
+                    resourceHolder.RollbackOnly = false;
+                }
             }
         }
         finally

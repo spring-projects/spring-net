@@ -89,7 +89,7 @@ Either way, a message is delivered at least once, so the handler must accept one
 
 `DistributedTxMessageListenerContainer` commits the database and the queue together, with a `TxScopeTransactionManager` and MSDTC. Its handler for failures is `SendToQueueDistributedTransactionExceptionHandler`. When the queue for failed messages doesn't take a message, the transaction rolls back.
 
-What a handler sends to a transactional queue is part of the transaction of the received message. It also goes out when that message moves to `FailedOrderQueue`, although the database rolled back. So send after the database work has succeeded: with `MessageQueueTransactionManager`, after the `[Transaction]` method has returned.
+What a handler sends to a transactional queue is part of the transaction of the received message. It also goes out when that message moves to `FailedOrderQueue`, although the database rolled back. So send after the database work has succeeded: with `MessageQueueTransactionManager`, after the `[Transaction]` method has returned. A handler that sends needs that manager: with the transaction manager of the database in the container, the database commits only after the handler has returned.
 
 Outside a listener, the other direction has the same gap: a message that you send inside a database transaction leaves at once, and stays when the database rolls back. Send it after the commit, or use `TxScopeTransactionManager` with MSDTC and a transactional queue.
 
