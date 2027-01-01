@@ -25,6 +25,10 @@ indent_size = 2
 [*.ps1]
 indent_size = 2
 
+# The C# files of the packages are checked out with LF everywhere, see .gitattributes
+[src/**.cs]
+end_of_line = lf
+
 # Shell script files
 [*.sh]
 end_of_line = lf

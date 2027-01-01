@@ -25,3 +25,7 @@
 *.sh      eol=lf
 *.conf    eol=lf
 dotnet-test-nunit eol=lf
+
+# The symbols of the packages hold checksums of the files they were built from, and SourceLink downloads the
+# committed ones, which have LF. Building from LF on Windows too makes them match.
+/src/**/*.cs text=auto eol=lf
