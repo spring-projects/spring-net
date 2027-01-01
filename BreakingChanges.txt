@@ -791,6 +791,11 @@ Changes (3.1 to 4.0)
     - To close the connection and go on using the factory, call ResetConnection instead of Dispose.
     - After MaxRecoveryTime, Start() makes a new connection. It used the failed one, unless you called Stop() first.
 
+74. Spring.Messaging (MSMQ): with MessageQueueTransactionManager, a message moves to the queue for failed messages also
+    after a participating transaction of the listener has failed. The move was rolled back with an
+    UnexpectedRollbackException, so the message was delivered again for good and blocked its queue. Now such a queue flows
+    again, and what the listener sent in that last attempt goes out with the move, as after any other failure.
+
 Changes (3.0.x to 3.1)
 ========================
 

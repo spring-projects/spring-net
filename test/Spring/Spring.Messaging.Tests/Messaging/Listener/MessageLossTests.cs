@@ -150,6 +150,33 @@ public class MessageLossTests
         Assert.That(MessageCount(errorQueue), Is.EqualTo(1));
     }
 
+    // a participating transaction that fails marks the transaction of the message as rollback-only
+    [Test]
+    public void ContainerMovesTheMessageWhenAParticipatingTransactionOfTheListenerFailed()
+    {
+        var errorQueue = CreateQueue("error", transactional: true);
+        var container = CreateContainerWhoseListenerFailsInAParticipatingTransaction();
+        container.MessageTransactionExceptionHandler = CreateSendToQueueHandler(errorQueue.Path);
+
+        container.ReceiveOnce(_source);
+
+        Assert.That(MessageCount(_source), Is.Zero);
+        Assert.That(MessageCount(errorQueue), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MessageStaysWhenTheHandlerRollsBackAfterAParticipatingTransactionFailed()
+    {
+        var exceptionHandler = A.Fake<IMessageTransactionExceptionHandler>();
+        A.CallTo(() => exceptionHandler.OnException(A<Exception>._, A<Message>._, A<MessageQueueTransaction>._)).Returns(TransactionAction.Rollback);
+        var container = CreateContainerWhoseListenerFailsInAParticipatingTransaction();
+        container.MessageTransactionExceptionHandler = exceptionHandler;
+
+        container.ReceiveOnce(_source);
+
+        Assert.That(MessageCount(_source), Is.EqualTo(1));
+    }
+
     [TestCase(false, TransactionAction.Commit, TestName = "ErrorQueueCreatedAgainAsTransactional")]
     [TestCase(true, TransactionAction.Rollback, TestName = "ErrorQueueCreatedAgainAsNonTransactional")]
     public void SendToQueueHandlerSeesThatTheErrorQueueWasCreatedAgain(bool transactionalAtFirst, TransactionAction expected)
@@ -356,6 +383,14 @@ public class MessageLossTests
         };
         container.AfterPropertiesSet();
         return container;
+    }
+
+    private Container CreateContainerWhoseListenerFailsInAParticipatingTransaction()
+    {
+        var transactionManager = new MessageQueueTransactionManager();
+        var participant = new TransactionTemplate(transactionManager);
+        return CreateContainer(transactionManager,
+            _ => participant.Execute(status => throw new InvalidOperationException("listener failed")));
     }
 
     // the name is unique, because MSMQ remembers deleted queues for a while
