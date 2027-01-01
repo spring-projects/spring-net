@@ -662,7 +662,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
         {
             NmsUtils.CloseConnection(failed);
         }
-        else if (!factory.ResetUnstartedConnection(failed) && failure is not InvalidClientIDException)
+        else if (!factory.ResetSharedConnection(failed) && failure is not InvalidClientIDException)
         {
             unstartable = failed;
         }
