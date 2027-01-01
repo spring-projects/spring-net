@@ -29,7 +29,8 @@ public partial class Build
             }
             catch (ProcessException e)
             {
-                Assert.Fail($"Files are not formatted as .editorconfig says. To format them, run: {FormatCommand}", e);
+                Assert.Fail("Files are not formatted as .editorconfig says (in an older clone, files of src/ can merely " +
+                            $"have CRLF still, which git doesn't show). To format them, run: {FormatCommand}", e);
             }
         });
 }
