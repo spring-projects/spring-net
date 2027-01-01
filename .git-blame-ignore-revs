@@ -1,0 +1,3 @@
+# Commits that only reformat, which git blame passes over with
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub reads this file by itself.
