@@ -6,8 +6,6 @@
     <PackageTags>$(PackageTags);quartz;scheduling;jobs</PackageTags>
     <!-- Several types are compiled from the Spring.Scheduling.Quartz3 sources; the QUARTZ4 symbol marks where they differ. -->
     <DefineConstants>$(DefineConstants);QUARTZ4</DefineConstants>
-    <!-- A new package: there is no 3.1.0 baseline to compare against. Turn package validation on when the baseline moves to 4.0.0. -->
-    <EnablePackageValidation>false</EnablePackageValidation>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Spring.Core\Spring.Core.csproj" />

@@ -41,10 +41,8 @@ It also restores the projects of SpringAir, so that an advisory for one of their
 
 ## Package validation
 
-Pack compares each package with its 3.1.0 release (`PackageValidationBaselineVersion`) and the target frameworks of one package with each other.
+Pack compares each package with its 4.0.0 release (`PackageValidationBaselineVersion`) and the target frameworks of one package with each other.
 
-- Accepted differences from the baseline are in each project's `CompatibilitySuppressions.xml`. Regenerate one with `dotnet pack <csproj> -c Release -p:ApiCompatGenerateSuppressionFile=true -p:AssemblyVersion=<major>.<minor>.0.0` and review the diff.
+- Accepted differences from the baseline go to a `CompatibilitySuppressions.xml` beside the project; there are none so far. Generate one with `dotnet pack <csproj> -c Release -p:ApiCompatGenerateSuppressionFile=true -p:AssemblyVersion=<major>.<minor>.0.0` and review the diff.
 - A direct `dotnet pack` needs that `-p:AssemblyVersion`, which `./build.cmd Pack` passes by itself: the default 1.0.0.0 is below the baseline and fails with CP0003. Don't make the baseline conditional on `AssemblyVersion`, because Fallout's Restore passes no version and the baseline download would vanish.
 - Never suppress a difference between two target frameworks of one package. A consumer moving between them would hit it. Spring.Messaging has validation off because its two builds expose different message types; see its csproj.
-- Spring.Scheduling.Quartz4 has it off because 3.1.0 had no such package. Turn it on when the baseline moves to 4.0.0.
-- The baseline has a gap, because 3.1.0 shipped `net462`, which no 4.0 asset is compatible with. Spring.Web, Spring.Web.Mvc5, Spring.Web.Conversation.NHibernate5 and Spring.Testing.NUnit get no baseline comparison (PKV006). For the other packages, the 3.1.0 `net462` asset is compared with the 4.0 `netstandard2.0` build, so no `net472` build is compared with 3.1.0. Review API changes there by hand. The gap closes when the baseline moves to 4.0.0, once that ships; then delete the 3.1.0 suppression files.

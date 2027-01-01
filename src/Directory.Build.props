@@ -40,10 +40,10 @@
     <!-- NuGet audits only the direct packages of a project that targets .NET Framework alone. -->
     <NuGetAuditMode>all</NuGetAuditMode>
 
-    <!-- Pack-time API compatibility checks: against the previous major's packages, and between the TFMs of one package.
-         The baseline moves to 4.0.0 once 4.0.0 ships. Accepted differences are in each project's CompatibilitySuppressions.xml. -->
+    <!-- Pack-time API compatibility checks: against the packages of 4.0.0, and between the TFMs of one package.
+         Accepted differences are in a CompatibilitySuppressions.xml beside the project. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>3.1.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>4.0.0</PackageValidationBaselineVersion>
 
     <ComVisible>False</ComVisible>
 
