@@ -31,7 +31,7 @@ Three things in it matter:
 
 - **`SessionTransacted = true`** (in XML, `acknowledge="transacted"`): a message leaves the queue when your method returns. Without it, a message is gone even if your method fails.
 - **The connection factory**: this one gives the listener container a connection of its own. It can also share one with your templates: give it their `CachingConnectionFactory`.
-- **`failover:` in the address**: the client connects again after the broker was down. With a plain `tcp:` address, the listener container tries to connect again every 5 seconds for about 10 minutes and then gives up, while `failover:` goes on.
+- **`failover:` in the address**: the client connects again after the broker was down, however long that takes. With a plain `tcp:` address, the listener container does it: it tries every 5 seconds for about 10 minutes, and then gives up until you call `Start()`.
 
 The method is called `HandleMessage`, unless you set `DefaultHandlerMethod` on the adapter. Its parameter is what the [converter](message-converters.md) makes of the message. For several types of messages, write an overload for each.
 
