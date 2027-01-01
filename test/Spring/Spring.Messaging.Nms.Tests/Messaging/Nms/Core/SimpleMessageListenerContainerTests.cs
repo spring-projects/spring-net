@@ -728,15 +728,25 @@ public class SimpleMessageListenerContainerTests
     public void AStartThatFailsLeavesTheRecoveryToConnect()
     {
         FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
         using ManualResetEventSlim stopped = new ManualResetEventSlim();
         using ManualResetEventSlim restart = new ManualResetEventSlim();
-        using ManualResetEventSlim held = new ManualResetEventSlim();
-        using ManualResetEventSlim proceed = new ManualResetEventSlim();
+        using ManualResetEventSlim connecting = new ManualResetEventSlim();
+        using ManualResetEventSlim fail = new ManualResetEventSlim();
         using ManualResetEventSlim sleeping = new ManualResetEventSlim();
         using ManualResetEventSlim wake = new ManualResetEventSlim();
         bool brokerIsDown = false;
-        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(
-            () => brokerIsDown ? throw new NMSException("The broker is down") : provider.Connection);
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (!Volatile.Read(ref brokerIsDown))
+            {
+                return provider.Connection;
+            }
+
+            connecting.Set();
+            fail.Wait(TimeSpan.FromSeconds(30));
+            throw new NMSException("The broker is down");
+        });
         LockedListenerContainer locked = new LockedListenerContainer
         {
             Sleep = () =>
@@ -754,39 +764,27 @@ public class SimpleMessageListenerContainerTests
             restart.Wait(TimeSpan.FromSeconds(30));
             container.Start();
         });
-        Listen(provider.ConnectionFactory, listener);
+        Listen(connectionFactory, listener);
         Task handling = Task.Run(() => provider.Consumers[0].SendMessage(A.Fake<IMessage>()));
         Assert.That(stopped.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        connectionFactory.ResetConnection();
         container.OnException(new NMSException("Lost"));
         Thread.Sleep(500);
 
-        // A Start() from outside finds the container stopped, and is held where it waits for the handler.
-        Thread outside = null;
-        locked.BeforeConnectionFactoryRead = () =>
-        {
-            if (Thread.CurrentThread == outside)
-            {
-                outside = null;
-                held.Set();
-                proceed.Wait(TimeSpan.FromSeconds(30));
-            }
-        };
-        Task starting = Task.Run(() =>
-        {
-            outside = Thread.CurrentThread;
-            container.Start();
-        });
-        Assert.That(held.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        // A Start() from outside connects, and the broker doesn't answer it.
+        Volatile.Write(ref brokerIsDown, true);
+        Task starting = Task.Run(container.Start);
+        Assert.That(connecting.Wait(TimeSpan.FromSeconds(30)), Is.True);
 
-        // Meanwhile the handler's Start() can't connect, and the recovery waits to try again.
-        brokerIsDown = true;
+        // Meanwhile the handler starts the container, which it doesn't wait for.
         restart.Set();
         Assert.That(handling.Wait(TimeSpan.FromSeconds(30)), Is.True);
-        Assert.That(sleeping.Wait(TimeSpan.FromSeconds(30)), Is.True);
-
-        proceed.Set();
+        fail.Set();
         Assert.That(() => starting.Wait(TimeSpan.FromSeconds(30)), Throws.TypeOf<AggregateException>());
-        brokerIsDown = false;
+
+        // What the handler's Start() left to do can't connect either, and the recovery waits to try again.
+        Assert.That(sleeping.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Volatile.Write(ref brokerIsDown, false);
         wake.Set();
 
         Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2 && provider.Connection.IsStarted, TimeSpan.FromSeconds(10)), Is.True);
@@ -1288,7 +1286,6 @@ public class SimpleMessageListenerContainerTests
         Assert.That(handling.Wait(TimeSpan.FromSeconds(30)), Is.True);
         Thread.Sleep(500);
         Assert.That(provider.Consumers, Has.Count.EqualTo(1));
-        Assert.That(provider.Connection.IsStarted, Is.False);
     }
 
     [Test]

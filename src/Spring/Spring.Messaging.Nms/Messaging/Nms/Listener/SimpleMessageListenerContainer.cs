@@ -66,14 +66,17 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     // The states, and who moves between them:
     // - Started, stopped or shut down: Start(), Stop() and Shutdown(), on any thread, also that of a listener.
     // - The shared connection, sound or failed: OnException() marks it failed. While the container runs, a recovery thread
-    //   replaces it, one at a time; while it is stopped, the next Start() does. No sessions are created meanwhile, and a
-    //   connection of its own is closed only after the sessions, because closing it closes them without waiting.
+    //   replaces it; while it is stopped, or after the recovery has given up, the next Start() does. No sessions are
+    //   created meanwhile, and a connection of its own is closed only after the sessions, because closing it closes them
+    //   without waiting.
+    // - One thread at a time is at work: only it connects, starts and replaces the connection, and creates sessions. It
+    //   gives its turn to others while it waits for sessions to close, and a recovery between two attempts.
     // - A session, live or closing: a closing one has a thread of its own that closes it, or waits for its listener to
     //   return (deferred), which Start() can take back. Only OnSessionClosed() removes it.
     // - A listener's call changes the state and returns. What can wait for the connection, or for that listener, is done
     //   on a thread of its own, which goes by the state it finds, or by whoever closes the last session.
-    // Nothing waits for a listener while it holds consumersMonitor. Stopping or closing a connection can wait for the
-    // listeners under sharedConnectionMonitor, so a listener's calls must not need that one.
+    // Stop() and Shutdown() don't wait for a connection that is being made: they leave the thread at work what they would
+    // have done to it. Nothing waits for a listener, and no connection or session is used, while gate is held.
 
     // One for each session with its consumer; null while there are none.
     private List<SimpleMessageListener> listeners;
@@ -85,22 +88,36 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     private bool stopConnectionWhenClosed;
     private bool releaseConnectionWhenClosed;
 
-    // The provider has reported a failure, and no new connection has been made since.
-    private volatile bool connectionFailed;
+    // What a Stop() or a Shutdown() has left to the thread at work.
+    private bool stopConnectionOwed;
 
-    // A Start() has made that new connection, so a recovery that is still under way must leave it alone.
-    private bool replacedByStart;
+    // The thread at work, if any, and how often it has taken its turn.
+    private Thread worker;
+    private int turns;
 
-    // A recovery has discarded the sessions and not yet replaced the connection, so no new ones belong on it.
-    private volatile bool replacingConnection;
+    // What the thread at work is busy with, for those that have to wait for it.
+    private bool creatingConsumer;
+    private bool registeringListener;
 
-    // The number of Start() calls that are doing the same. Several can, and beside a recovery.
-    private int startsReplacing;
+    // The failures that the provider has reported, and how many of them a new connection has made good.
+    private int reportedFailures;
+    private int restoredFailures;
 
+    // The recovery has stopped without a new connection, so the next Start() connects.
+    private volatile bool recoveryGivenUp;
+
+    // Set by a RefreshConnectionUntilSuccessful() that returns without a connection. One recovery runs at a time.
+    private bool refreshAbandoned;
     private readonly object recoveryMonitor = new object();
 
-    // Guards the fields above. Nothing that waits for a listener may happen while it is held.
-    private object consumersMonitor = new object();
+    // The calls of DoStop(), by which a Start() sees one that came while it connected. Guarded by lifecycleMonitor.
+    private int stops;
+
+    // SingleConnectionFactory.Disposals at the last Start().
+    private int factoryDisposals;
+
+    // Guards the fields above, unless they say otherwise.
+    private readonly object gate = new object();
 
     private TimeSpan recoveryInterval = new TimeSpan(0, 0, 0, 5, 0);
 
@@ -193,8 +210,16 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     /// <see cref="CreateListenerConsumer"/>
     protected override void DoInitialize()
     {
-        EstablishSharedConnection();
-        InitializeConsumers();
+        EnterWork();
+        try
+        {
+            EstablishSharedConnection();
+            InitializeConsumers();
+        }
+        finally
+        {
+            LeaveWork();
+        }
     }
 
     /// <summary>
@@ -219,39 +244,73 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             return;
         }
 
+        // A Stop() that comes from here on goes first.
+        int stopsBefore;
+        lock (lifecycleMonitor)
+        {
+            stopsBefore = stops;
+        }
+
+        NoteFactoryDisposals();
+
         // A Shutdown() that a listener called can have left the release of the connection to its last session.
-        lock (consumersMonitor)
+        lock (gate)
         {
             releaseConnectionWhenClosed = false;
         }
 
-        bool connected;
+        EnterWork();
         try
         {
-            // A container that runs has a recovery of its own for a failed connection.
-            connected = IsStarted
-                ? StartUnlessShutDown(() => base.DoStart())
-                : StartOnSoundConnection(() => base.DoStart());
+            bool connected;
+            try
+            {
+                // A container that runs has a recovery of its own for a failed connection, unless that has given up.
+                connected = Connect(() => StartUnlessStopped(stopsBefore), replaceFailed: !IsStarted || recoveryGivenUp);
+            }
+            catch (Exception)
+            {
+                // Sessions of a connection that could not be started are of no use, and would keep the next Start() from
+                // creating new ones.
+                DiscardSessions();
+                throw;
+            }
+
+            if (connected)
+            {
+                InitializeConsumers();
+            }
         }
-        catch (Exception)
+        finally
         {
-            // Sessions of a connection that could not be started are of no use, and would keep the next Start() from
-            // creating new ones.
-            DiscardSessions();
-            throw;
+            LeaveWork();
+        }
+    }
+
+    // What DoStart() of the base class does, unless a Stop() has come while it connected.
+    private void StartUnlessStopped(int stopsBefore)
+    {
+        EstablishSharedConnection();
+        lock (lifecycleMonitor)
+        {
+            if (stops != stopsBefore)
+            {
+                return;
+            }
+
+            MarkStarted();
         }
 
-        if (connected)
-        {
-            InitializeConsumers();
-        }
+        StartSharedConnection();
     }
 
     // Whatever closes or stops the connection can be waiting for the listener that calls, so this takes no lock of it.
     private void StartFromListener()
     {
+        NoteFactoryDisposals();
+
         bool wasStopped;
-        lock (consumersMonitor)
+        lock (gate)
         {
             lock (lifecycleMonitor)
             {
@@ -278,7 +337,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             }
 
             // A Stop() that waits for sessions to close gives up, now that the container is started again.
-            Monitor.PulseAll(consumersMonitor);
+            Monitor.PulseAll(gate);
         }
 
         SimpleMessageListener.StartDetached(() => FinishListenerCall(wasStopped), "NMS listener container start");
@@ -305,28 +364,18 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                 return;
             }
 
-            bool connected = replaceFailedConnection
-                ? StartOnSoundConnection(Connect)
-                : StartUnlessShutDown(Connect);
-            if (!connected)
+            EnterWork();
+            try
             {
-                return;
-            }
-
-            // A Stop() can have come in between.
-            if (!IsStarted)
-            {
-                // The sessions go first: see StopSharedConnectionOnShutdown().
-                if (!PubSubDomain || SubscriptionDurable)
+                if (Connect(ConnectAndStart, replaceFailedConnection))
                 {
-                    CloseSessions(onlyIfStopped: true);
+                    InitializeConsumers();
                 }
-
-                StopIdleSharedConnection();
-                return;
             }
-
-            InitializeConsumers();
+            finally
+            {
+                LeaveWork();
+            }
         }
         catch (Exception ex)
         {
@@ -339,66 +388,54 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             }
         }
 
-        void Connect()
+        void ConnectAndStart()
         {
             EstablishSharedConnection();
             StartSharedConnection();
         }
     }
 
-    // For a Start() of a stopped container: replaces the connection if it has failed. Returns false if a Shutdown() came
-    // first. Asks under the lock, because a recovery that is trying to connect takes the mark away until it has failed.
-    private bool StartOnSoundConnection(Action start)
+    // Connects, for the thread at work. With replaceFailed, a connection that has failed gets a new one in its place.
+    // Returns false if a Shutdown() came first: the caller then creates nothing.
+    private bool Connect(Action start, bool replaceFailed)
     {
-        bool failed = false;
-        bool connected = StartUnlessShutDown(() =>
+        bool replace = replaceFailed && ConnectionFailed;
+        if (replace)
         {
-            failed = connectionFailed;
-            if (!failed)
-            {
-                start();
-            }
-        });
-        return connected && failed ? StartOnNewConnection(start) : connected;
-    }
-
-    // Replaces the failed connection for a Start() of a stopped container, and starts the new one. Returns false, with
-    // nothing created, if a Shutdown() came first. No consumers are created meanwhile: the caller does that afterwards.
-    private bool StartOnNewConnection(Action start)
-    {
-        Interlocked.Increment(ref startsReplacing);
-        try
-        {
-            // A subscription to a topic can have stayed open, and the recovery may not have come to it yet.
+            // A subscription to a topic can have stayed open, and no recovery may have come to it yet.
             DiscardSessions();
             WaitForSessionsOfOwnConnection();
-            return StartUnlessShutDown(() =>
-            {
-                if (connectionFailed)
-                {
-                    connectionFailed = false;
-                    replacedByStart = true;
-                    DiscardSharedConnection();
-                    replacingConnection = false;
-                }
+        }
 
-                try
-                {
-                    start();
-                }
-                catch (Exception)
-                {
-                    // A recovery that waits for its next attempt must not take this for a new connection.
-                    connectionFailed = true;
-                    replacedByStart = false;
-                    throw;
-                }
-            });
-        }
-        finally
+        bool connected = StartUnlessShutDown(() =>
         {
-            Interlocked.Decrement(ref startsReplacing);
+            int failures = Volatile.Read(ref reportedFailures);
+
+            // Another Start() can have made the new connection while this one waited.
+            if (replace && ConnectionFailed)
+            {
+                DiscardSharedConnection();
+            }
+
+            start();
+
+            if (replace)
+            {
+                MarkRestored(failures);
+                recoveryGivenUp = false;
+            }
+        });
+
+        // A Stop() can have come before the connection was started.
+        if (connected && !IsStarted)
+        {
+            lock (gate)
+            {
+                stopConnectionOwed = true;
+            }
         }
+
+        return connected;
     }
 
     // Runs start, which connects, under the lock of the connection. Returns false if a Shutdown() came first: the caller
@@ -426,24 +463,162 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         return true;
     }
 
-    // No sessions belong on the connection that there is.
-    private bool ReplacingConnection => replacingConnection || Volatile.Read(ref startsReplacing) > 0;
+    private bool ConnectionFailed => Volatile.Read(ref reportedFailures) != Volatile.Read(ref restoredFailures);
+
+    // For the thread at work, with the number of failures reported before it connected.
+    private void MarkRestored(int failures)
+    {
+        if (failures > restoredFailures)
+        {
+            Volatile.Write(ref restoredFailures, failures);
+        }
+    }
+
+    // Otherwise the connection is the one that a SingleConnectionFactory shares, which this container never closes.
+    private bool HasOwnConnection => ConnectionFactory is not SingleConnectionFactory;
+
+    private void NoteFactoryDisposals()
+    {
+        Volatile.Write(ref factoryDisposals, (ConnectionFactory as SingleConnectionFactory)?.Disposals ?? 0);
+    }
+
+    private bool FactoryDisposed =>
+        ConnectionFactory is SingleConnectionFactory factory && factory.Disposals != Volatile.Read(ref factoryDisposals);
+
+    // Takes this thread's turn to work on the connection and the sessions, waiting for the one that has it.
+    private void EnterWork()
+    {
+        lock (gate)
+        {
+            while (worker != null && worker != Thread.CurrentThread)
+            {
+                Monitor.Wait(gate);
+            }
+
+            worker = Thread.CurrentThread;
+            turns++;
+        }
+    }
+
+    // Ends the turn, after doing what a Stop() or a Shutdown() has left to this thread meanwhile.
+    private void LeaveWork()
+    {
+        while (true)
+        {
+            lock (gate)
+            {
+                if (turns > 1 || !stopConnectionOwed)
+                {
+                    if (--turns == 0)
+                    {
+                        worker = null;
+                        Monitor.PulseAll(gate);
+                    }
+
+                    return;
+                }
+
+                stopConnectionOwed = false;
+            }
+
+            StopOwedConnection();
+        }
+    }
+
+    // No exception may leave this: the call that wanted the connection stopped has returned.
+    private void StopOwedConnection()
+    {
+        try
+        {
+            // A Start() can have come since. Shutdown() stops and closes a connection of its own itself.
+            if (IsStarted || (IsShutDown && HasOwnConnection))
+            {
+                return;
+            }
+
+            lock (gate)
+            {
+                // Once a connection is stopped, closing a session doesn't wait for its listener: the last close stops it.
+                if (closing.Count > 0 && (!PubSubDomain || SubscriptionDurable))
+                {
+                    stopConnectionWhenClosed = true;
+                    return;
+                }
+            }
+
+            StopSharedConnection();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not stop the shared NMS Connection");
+        }
+    }
+
+    // Stops the shared connection of a stopped container. While another thread is at work, that one does it before its
+    // turn ends, and this call returns: it can be connecting, which takes as long as the broker does.
+    private void StopConnectionOrLeaveIt()
+    {
+        lock (gate)
+        {
+            if (worker != null && worker != Thread.CurrentThread)
+            {
+                stopConnectionOwed = true;
+                return;
+            }
+
+            worker = Thread.CurrentThread;
+            turns++;
+        }
+
+        try
+        {
+            if (!IsStarted)
+            {
+                StopSharedConnection();
+            }
+        }
+        finally
+        {
+            LeaveWork();
+        }
+    }
 
     // Closing a connection closes its sessions too, and doesn't wait for one that is being closed already: the listener
     // at work on it would lose its session before its message is acknowledged. A shared connection isn't closed here.
     private void WaitForSessionsOfOwnConnection()
     {
-        if (ConnectionFactory is SingleConnectionFactory)
+        if (!HasOwnConnection)
         {
             return;
         }
 
-        lock (consumersMonitor)
+        lock (gate)
         {
-            while (closing.Count > 0)
+            WaitForSessions(() => closing.Count > 0);
+        }
+    }
+
+    // Call with gate held. Waiting for a session to close can take as long as its listener, so a thread that is at work
+    // gives its turn to others meanwhile, and takes it again afterwards.
+    private void WaitForSessions(Func<bool> mustWait)
+    {
+        int taken = worker == Thread.CurrentThread ? turns : 0;
+        while (mustWait() || (taken > 0 && worker != null && worker != Thread.CurrentThread))
+        {
+            if (taken > 0 && worker == Thread.CurrentThread)
             {
-                Monitor.Wait(consumersMonitor);
+                worker = null;
+                turns = 0;
+                Monitor.PulseAll(gate);
             }
+
+            Monitor.Wait(gate);
+        }
+
+        if (taken > 0)
+        {
+            worker = Thread.CurrentThread;
+            turns = taken;
         }
     }
 
@@ -451,9 +626,18 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     /// Closes the sessions with their consumers, and stops the shared connection. Returns when the listeners have finished
     /// the messages they are processing, except when a listener of this container makes the call.
     /// </summary>
+    /// <remarks>
+    /// It doesn't wait for a connection that is being made, which is stopped once it is there. It does wait for the
+    /// consumer of a durable subscription that is being created.
+    /// </remarks>
     protected override void DoStop()
     {
-        MarkStopped();
+        lock (lifecycleMonitor)
+        {
+            stops++;
+            MarkStopped();
+        }
+
         bool fromListener = SimpleMessageListener.IsCurrentFlowOf(this);
         if (PubSubDomain && !SubscriptionDurable)
         {
@@ -474,7 +658,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         // to wait for.
         if (fromListener)
         {
-            lock (consumersMonitor)
+            lock (gate)
             {
                 stopConnectionWhenClosed = true;
             }
@@ -483,7 +667,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         CloseSessions(onlyIfStopped: true);
         if (!fromListener && !IsStarted)
         {
-            StopIdleSharedConnection();
+            StopConnectionOrLeaveIt();
         }
     }
 
@@ -495,7 +679,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     {
         if (SimpleMessageListener.IsCurrentFlowOf(this))
         {
-            lock (consumersMonitor)
+            lock (gate)
             {
                 stopConnectionWhenClosed = true;
             }
@@ -504,34 +688,58 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         }
 
         CloseSessions(onlyIfStopped: false);
-        base.StopSharedConnectionOnShutdown();
+        if (HasOwnConnection)
+        {
+            // This waits for a connection that is being made, as releasing it does: until it is closed, the broker can
+            // refuse the next container with the same client id, which may come from the broker URI alone.
+            base.StopSharedConnectionOnShutdown();
+        }
+        else
+        {
+            StopConnectionOrLeaveIt();
+        }
     }
 
     // Here the consumer is the subscription. It stays if stopping the connection is enough to silence it.
     private void StopTopicSubscription()
     {
+        bool delivers;
+        lock (gate)
+        {
+            delivers = listeners != null || creatingConsumer;
+        }
+
+        bool own = HasOwnConnection;
         try
         {
-            StopIdleSharedConnection();
+            if (own && delivers)
+            {
+                // Only stopping the connection silences these consumers, so this waits for the thread at work.
+                EnterWork();
+                try
+                {
+                    if (!IsStarted)
+                    {
+                        StopSharedConnection();
+                    }
+                }
+                finally
+                {
+                    LeaveWork();
+                }
+            }
+            else
+            {
+                StopConnectionOrLeaveIt();
+            }
         }
         finally
         {
-            // A replacement closes the sessions itself: a stop waits for them here, as the connection doesn't.
-            if (ReplacingConnection || IsSharedConnectionStarted)
+            // A shared connection goes on, and a failed one is replaced: a stop closes the sessions and waits for them.
+            if (!own || ConnectionFailed || (delivers && IsSharedConnectionStarted))
             {
                 CloseSessions(onlyIfStopped: true);
             }
-        }
-    }
-
-    private void StopIdleSharedConnection()
-    {
-        StopSharedConnection();
-
-        // A Start() that came in between has found the connection started.
-        if (IsStarted)
-        {
-            StartSharedConnection();
         }
     }
 
@@ -557,7 +765,8 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     /// <param name="exception">The reported connection exception.</param>
     public void OnException(Exception exception)
     {
-        connectionFailed = true;
+        Interlocked.Increment(ref reportedFailures);
+        recoveryGivenUp = false;
 
         // ActiveMQ can call this on the thread that delivers a message, and both closing a session and closing a
         // connection wait for that thread.
@@ -585,35 +794,13 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             lock (recoveryMonitor)
             {
                 bool refreshed = false;
-                while (!refreshed)
+                while (DiscardSessionsOfFailedConnection())
                 {
-                    lock (sharedConnectionMonitor)
+                    // A stopped container gets a new connection with its next Start().
+                    if (IsStarted)
                     {
-                        // An earlier recovery, or a Start(), may have made a new connection since.
-                        if (!connectionFailed)
-                        {
-                            break;
-                        }
-
-                        replacedByStart = false;
-                        replacingConnection = true;
-                    }
-
-                    try
-                    {
-                        DiscardSessions();
-
-                        // A stopped container gets a new connection with its next Start().
-                        if (IsStarted)
-                        {
-                            WaitForSessionsOfOwnConnection();
-                            RefreshConnectionUntilSuccessful();
-                            refreshed = true;
-                        }
-                    }
-                    finally
-                    {
-                        replacingConnection = false;
+                        refreshed = ReplaceFailedConnection();
+                        break;
                     }
 
                     // A Start() that came meanwhile has left the consumers, and maybe the connection, to this thread.
@@ -623,16 +810,22 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                     }
                 }
 
-                lock (sharedConnectionMonitor)
+                EnterWork();
+                try
                 {
                     // An override of RefreshConnectionUntilSuccessful() can leave the new connection stopped.
-                    if (IsStarted)
+                    if (IsStarted && !ConnectionFailed)
                     {
                         StartSharedConnection();
                     }
+
+                    InitializeConsumers();
+                }
+                finally
+                {
+                    LeaveWork();
                 }
 
-                InitializeConsumers();
                 if (refreshed)
                 {
                     logger.LogInformation("Successfully refreshed NMS Connection");
@@ -641,9 +834,57 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         }
         catch (Exception recoverEx)
         {
+            recoveryGivenUp = ConnectionFailed;
             logger.LogDebug(recoverEx, "Failed to recover NMS Connection");
             logger.LogError(exception, "Encountered non-recoverable Exception");
         }
+    }
+
+    // False if there is nothing to recover from: an earlier recovery, or a Start(), has made a new connection.
+    private bool DiscardSessionsOfFailedConnection()
+    {
+        EnterWork();
+        try
+        {
+            if (!ConnectionFailed)
+            {
+                return false;
+            }
+
+            DiscardSessions();
+            return true;
+        }
+        finally
+        {
+            LeaveWork();
+        }
+    }
+
+    // For the recovery. Returns false if it has stopped without a new connection.
+    private bool ReplaceFailedConnection()
+    {
+        WaitForSessionsOfOwnConnection();
+        int failures = Volatile.Read(ref reportedFailures);
+        refreshAbandoned = false;
+        RefreshConnectionUntilSuccessful();
+        if (refreshAbandoned)
+        {
+            recoveryGivenUp = ConnectionFailed;
+            return false;
+        }
+
+        // An override can have made the new connection without calling the base method.
+        EnterWork();
+        try
+        {
+            MarkRestored(failures);
+        }
+        finally
+        {
+            LeaveWork();
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -664,34 +905,8 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         {
             try
             {
-                lock (sharedConnectionMonitor)
-                {
-                    // After a Stop() and a Start(), the new connection is there, with sessions on it. After a Stop() or a
-                    // Dispose() alone, there must be none.
-                    if (!replacedByStart && IsStarted)
-                    {
-                        // Before the attempt, so that a failure of the new connection isn't missed.
-                        connectionFailed = false;
-                        try
-                        {
-                            RefreshSharedConnection();
-
-                            // It isn't started if the old one wasn't, and failing to start it fails this attempt.
-                            if (!IsSharedConnectionStarted)
-                            {
-                                StartSharedConnection();
-                            }
-                        }
-                        catch (Exception)
-                        {
-                            // Still under the lock: a Start() that comes next must not take the old connection for sound.
-                            connectionFailed = true;
-                            throw;
-                        }
-                    }
-                }
-
-                break;
+                TryToRefreshConnection();
+                return;
             }
             catch (Exception ex)
             {
@@ -709,6 +924,67 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
             TimeSpan sleepTimeSpan = DateTime.Now - startTime;
             totalTryTime += sleepTimeSpan;
         }
+
+        refreshAbandoned = true;
+    }
+
+    // One attempt of the recovery, as the thread at work.
+    private void TryToRefreshConnection()
+    {
+        EnterWork();
+        try
+        {
+            lock (sharedConnectionMonitor)
+            {
+                // A Start() can have made the new connection. After a Stop() or a Dispose(), there must be none.
+                if (!ConnectionFailed)
+                {
+                    return;
+                }
+
+                if (!IsStarted)
+                {
+                    refreshAbandoned = true;
+                    return;
+                }
+
+                if (FactoryDisposed)
+                {
+                    StopRefreshingForDisposedFactory();
+                    return;
+                }
+
+                int failures = Volatile.Read(ref reportedFailures);
+                RefreshSharedConnection();
+
+                // It isn't started if the old one wasn't, and failing to start it fails this attempt.
+                if (!IsSharedConnectionStarted)
+                {
+                    StartSharedConnection();
+                }
+
+                if (FactoryDisposed)
+                {
+                    // It was disposed while this connected, so nothing else closes the new connection.
+                    ((SingleConnectionFactory) ConnectionFactory).ResetSharedConnection(SharedConnection);
+                    DiscardSharedConnection();
+                    StopRefreshingForDisposedFactory();
+                    return;
+                }
+
+                MarkRestored(failures);
+            }
+        }
+        finally
+        {
+            LeaveWork();
+        }
+    }
+
+    private void StopRefreshingForDisposedFactory()
+    {
+        logger.LogInformation("The ConnectionFactory has been disposed. Stopping reconnection attempts.");
+        refreshAbandoned = true;
     }
 
     /// <summary>
@@ -726,57 +1002,68 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     protected virtual void InitializeConsumers()
     {
         List<SimpleMessageListener> created = new List<SimpleMessageListener>();
+        SimpleMessageListener unregistered = null;
+        EnterWork();
         try
         {
             // Register Sessions and MessageConsumers
-            lock (consumersMonitor)
+            lock (gate)
             {
                 // A Stop() that waits for sessions to close gives up, now that the container is started again.
-                Monitor.PulseAll(consumersMonitor);
+                Monitor.PulseAll(gate);
 
                 // Until a session is closed, its listener can be at work, and a durable subscription takes no second consumer.
-                while (IsStarted && MissingConsumers > 0 && closing.Exists(MustWaitFor))
-                {
-                    Monitor.Wait(consumersMonitor);
-                }
+                WaitForSessions(() => IsStarted && MissingConsumers > 0 && closing.Exists(MustWaitFor));
 
-                // A shared connection can be running already: a consumer would get messages before the start.
-                if (MissingConsumers > 0 && IsStarted && !ReplacingConnection)
+                // A session that its listener has asked to close, and that is still open, is used again.
+                if (MissingConsumers > 0 && IsStarted && !ConnectionFailed)
                 {
-                    int missing = MissingConsumers;
-
-                    // A session that its listener has asked to close, and that is still open, is used again.
                     created.AddRange(closing.FindAll(listener => listener.TryKeep()));
                     closing.RemoveAll(created.Contains);
-
-                    while (created.Count < missing)
-                    {
-                        SimpleMessageListener listener = new SimpleMessageListener(this, CreateSession(SharedConnection));
-                        created.Add(listener);
-                        CreateListenerConsumer(listener);
-                    }
-
-                    if (listeners == null)
-                    {
-                        listeners = created;
-                    }
-                    else
-                    {
-                        listeners.AddRange(created);
-                    }
+                    created.ForEach(AddListener);
                 }
+            }
+
+            while (true)
+            {
+                lock (gate)
+                {
+                    // A shared connection can be running already: a consumer would get messages before the start.
+                    if (MissingConsumers <= 0 || !IsStarted || ConnectionFailed)
+                    {
+                        break;
+                    }
+
+                    creatingConsumer = true;
+                }
+
+                unregistered = new SimpleMessageListener(this, CreateSession(SharedConnection));
+                created.Add(unregistered);
+                CreateListenerConsumer(unregistered);
+                unregistered = null;
             }
         }
         catch (Exception)
         {
             // Closing waits for the listeners, which can call this container meanwhile: the lock is free here.
-            CloseAndWait(created);
+            CloseAndWait(created, unregistered);
             throw;
+        }
+        finally
+        {
+            LeaveWork();
         }
     }
 
-    // Call with consumersMonitor held. A listener's Start() takes back its own session before the others are there.
+    // Call with gate held. A listener's Start() takes back its own session before the others are there.
     private int MissingConsumers => concurrentConsumers - (listeners?.Count ?? 0);
+
+    // Call with gate held.
+    private void AddListener(SimpleMessageListener listener)
+    {
+        listeners ??= new List<SimpleMessageListener>();
+        listeners.Add(listener);
+    }
 
     private bool MustWaitFor(SimpleMessageListener listener)
     {
@@ -785,7 +1072,8 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     }
 
     /// <summary>
-    /// Creates a MessageConsumer for the session of the given listener, and registers the listener with it.
+    /// Creates a MessageConsumer for the session of the given listener, and registers the listener with it, unless the
+    /// container has been stopped meanwhile: then the session is closed.
     /// </summary>
     /// <param name="listener">The listener, with the session to work on.</param>
     /// <exception cref="NMSException">if thrown by NMS methods</exception>
@@ -800,8 +1088,43 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
 
         // The session closes the consumer.
         IMessageConsumer consumer = CreateConsumer(session, destination);
-        consumer.Listener += listener.OnMessage;
+
+        // A Stop() either sees the listener being registered and waits for it, or keeps it from being registered.
+        bool wanted;
+        lock (gate)
+        {
+            wanted = KeepsNewSession;
+            registeringListener = wanted;
+        }
+
+        if (wanted)
+        {
+            consumer.Listener += listener.OnMessage;
+        }
+
+        lock (gate)
+        {
+            creatingConsumer = false;
+            registeringListener = false;
+
+            // A listener's Stop() doesn't wait, so one can have come since.
+            if (wanted && KeepsNewSession)
+            {
+                AddListener(listener);
+            }
+            else
+            {
+                listener.Abandoned = ConnectionFailed;
+                Close(new List<SimpleMessageListener> { listener });
+            }
+
+            Monitor.PulseAll(gate);
+        }
     }
+
+    // A topic without a durable subscription keeps its consumer over a Stop(), if stopping the connection silences it.
+    private bool KeepsNewSession =>
+        !IsShutDown && !ConnectionFailed && (IsStarted || (PubSubDomain && !SubscriptionDurable && HasOwnConnection));
 
     /// <summary>
     /// Close the sessions, and with them the message consumers.
@@ -815,11 +1138,24 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     // Also waits for the sessions that an earlier call has begun to close, unless a listener of this container makes it.
     private void CloseSessions(bool onlyIfStopped)
     {
-        lock (consumersMonitor)
+        bool fromListener = SimpleMessageListener.IsCurrentFlowOf(this);
+
+        // Until the broker has answered a request for a consumer, it can refuse another one: of the same durable
+        // subscription, or with the client id of a connection of its own that is about to be closed.
+        bool refusesAnother = SubscriptionDurable || (IsShutDown && HasOwnConnection);
+
+        lock (gate)
         {
             if (onlyIfStopped && IsStarted)
             {
                 return;
+            }
+
+            // A hook of the thread at work can make this call, and can't wait for that thread.
+            while (!fromListener && worker != Thread.CurrentThread && !(onlyIfStopped && IsStarted)
+                   && (registeringListener || (creatingConsumer && refusesAnother)))
+            {
+                Monitor.Wait(gate);
             }
 
             if (listeners != null)
@@ -829,7 +1165,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                 listeners = null;
             }
 
-            if (SimpleMessageListener.IsCurrentFlowOf(this))
+            if (fromListener)
             {
                 // One of the sessions is this listener's own, or waits for it.
                 return;
@@ -837,25 +1173,40 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
 
             while (closing.Count > 0 && !(onlyIfStopped && IsStarted))
             {
-                Monitor.Wait(consumersMonitor);
+                Monitor.Wait(gate);
             }
         }
     }
 
-    private void CloseAndWait(List<SimpleMessageListener> unused)
+    // For the sessions of a start that has failed.
+    private void CloseAndWait(List<SimpleMessageListener> created, SimpleMessageListener unregistered)
     {
-        lock (consumersMonitor)
+        bool fromListener = SimpleMessageListener.IsCurrentFlowOf(this);
+        lock (gate)
         {
-            Close(unused);
-            while (!SimpleMessageListener.IsCurrentFlowOf(this) && unused.Exists(closing.Contains))
+            creatingConsumer = false;
+            registeringListener = false;
+
+            // Not those that a Stop() has begun to close meanwhile.
+            List<SimpleMessageListener> unused = created.FindAll(
+                listener => listener == unregistered || (listeners != null && listeners.Contains(listener)));
+            if (listeners != null)
             {
-                Monitor.Wait(consumersMonitor);
+                listeners.RemoveAll(unused.Contains);
+                if (listeners.Count == 0)
+                {
+                    listeners = null;
+                }
             }
+
+            Close(unused);
+            Monitor.PulseAll(gate);
+            WaitForSessions(() => !fromListener && created.Exists(closing.Contains));
         }
     }
 
-    // Call with consumersMonitor held. Each session is closed on a thread of its own, so that none of them goes on
-    // receiving while another one is waited for.
+    // Call with gate held. Each session is closed on a thread of its own, so that none of them goes on receiving while
+    // another one is waited for.
     private void Close(List<SimpleMessageListener> unused)
     {
         closing.AddRange(unused);
@@ -865,7 +1216,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     // The connection of the sessions has failed: they are closed without waiting, and none of them is used again.
     private void DiscardSessions()
     {
-        lock (consumersMonitor)
+        lock (gate)
         {
             closing.ForEach(listener => listener.Abandoned = true);
             if (listeners != null)
@@ -880,7 +1231,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     // A listener has returned that had asked for its session to be closed.
     internal void CloseDeferred(SimpleMessageListener listener)
     {
-        lock (consumersMonitor)
+        lock (gate)
         {
             listener.CloseIfStillDeferred();
         }
@@ -890,7 +1241,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     {
         bool stop = false;
         bool release = false;
-        lock (consumersMonitor)
+        lock (gate)
         {
             closing.Remove(closed);
             if (closing.Count == 0)
@@ -902,7 +1253,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                 releaseConnectionWhenClosed = false;
             }
 
-            Monitor.PulseAll(consumersMonitor);
+            Monitor.PulseAll(gate);
         }
 
         // This is the thread that closed the session: no exception may leave it.
@@ -910,7 +1261,15 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         {
             if (stop)
             {
-                StopIdleSharedConnection();
+                if (release)
+                {
+                    // It is released next, so stopping it can't be left to another thread.
+                    StopSharedConnection();
+                }
+                else
+                {
+                    StopConnectionOrLeaveIt();
+                }
             }
 
             if (release)
@@ -934,11 +1293,18 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     // Closing the connection would close the session of a listener that is still at work, before its message is acknowledged.
     private protected override void ReleaseSharedConnection()
     {
-        lock (consumersMonitor)
+        bool own = HasOwnConnection;
+        lock (gate)
         {
             if (closing.Count > 0)
             {
                 releaseConnectionWhenClosed = true;
+                return;
+            }
+
+            // Releasing a shared connection does nothing to it, so there is no need to wait while it is being made.
+            if (!own && worker != null && worker != Thread.CurrentThread)
+            {
                 return;
             }
         }
