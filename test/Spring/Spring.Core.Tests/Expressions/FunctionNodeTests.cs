@@ -72,7 +72,7 @@ public class FunctionNodeTests
     public void ExecutesDelegatePerformance()
     {
         Dictionary<string, object> vars = new Dictionary<string, object>(5);
-        WaitCallback noop = delegate(object arg)
+        WaitCallback noop = delegate (object arg)
         {
             // noop
         };

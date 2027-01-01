@@ -92,19 +92,22 @@ public class AsyncMethodTests
         {
             await Task.Delay(1).ConfigureAwait(false);
             return ThrowingMethod<int>(_timeout);
-        },
+        }
+        ,
         Fails.BeforeTheFirstAwait => async () =>
         {
             ThrowingMethod<int>(_timeout);
             return await Task.FromResult(0).ConfigureAwait(false);
-        },
+        }
+        ,
         Fails.WithACancellation => () => Task.FromCanceled<int>(new CancellationToken(true)),
         Fails.WithACancellationAfterAnAwait => async () =>
         {
             await Task.Delay(1).ConfigureAwait(false);
             new CancellationToken(true).ThrowIfCancellationRequested();
             return 0;
-        },
+        }
+        ,
         _ => () => ThrowingMethod<Task<int>>(_timeout)
     };
 
@@ -114,7 +117,7 @@ public class AsyncMethodTests
             await Task.Delay(1).ConfigureAwait(false);
             return 42;
         }
-        : () => Task.FromResult(42);
+    : () => Task.FromResult(42);
 
     private static IService Advised(IService service, params IAdvice[] advices)
     {

@@ -1339,15 +1339,15 @@ public sealed class XmlObjectFactoryTests
     }
 
 #if !NETCOREAPP
-        [Test]
-        [Platform("Win")]
-        public void AnObjectCanBeIstantiatedWithANotFullySpecifiedAssemblyName()
-        {
-            IResource resource = new ReadOnlyXmlTestResource("notfullyspecified.xml", GetType());
-            XmlObjectFactory xof = new XmlObjectFactory(resource);
-            IDbConnection connection = (IDbConnection) xof.GetObject("connectionNotFullySpecified");
+    [Test]
+    [Platform("Win")]
+    public void AnObjectCanBeIstantiatedWithANotFullySpecifiedAssemblyName()
+    {
+        IResource resource = new ReadOnlyXmlTestResource("notfullyspecified.xml", GetType());
+        XmlObjectFactory xof = new XmlObjectFactory(resource);
+        IDbConnection connection = (IDbConnection) xof.GetObject("connectionNotFullySpecified");
         Assert.That(connection, Is.Not.Null);
-        }
+    }
 #endif
 
     [Test]
@@ -1815,15 +1815,15 @@ public sealed class XmlObjectFactoryTests
     }
 
 #if !NETCOREAPP
-        [Test]
-        public void TestExpressionAttribute()
-        {
-            Spring.Core.TypeResolution.TypeRegistry.RegisterType("WebMethod", typeof(WebMethodAttribute));
+    [Test]
+    public void TestExpressionAttribute()
+    {
+        Spring.Core.TypeResolution.TypeRegistry.RegisterType("WebMethod", typeof(WebMethodAttribute));
 
-            IResource resource = new ReadOnlyXmlTestResource("expressions.xml", GetType());
-            XmlObjectFactory xof = new XmlObjectFactory(resource);
+        IResource resource = new ReadOnlyXmlTestResource("expressions.xml", GetType());
+        XmlObjectFactory xof = new XmlObjectFactory(resource);
 
-            ExpressionTestObject eto = (ExpressionTestObject) xof.GetObject("to1");
+        ExpressionTestObject eto = (ExpressionTestObject) xof.GetObject("to1");
         Assert.That(eto.SomeString, Is.EqualTo(new DateTime(1974, 8, 24).ToString("m")));
         Assert.That(eto.SomeDate, Is.EqualTo(new DateTime(2004, 8, 14)));
         Assert.That(eto.ExpressionOne, Is.InstanceOf(typeof(Spring.Expressions.IExpression)));
@@ -1834,17 +1834,17 @@ public sealed class XmlObjectFactoryTests
         Assert.That(eto.SomeDictionary["method2"], Is.InstanceOf(typeof(WebMethodAttribute)));
         Assert.That(((WebMethodAttribute) eto.SomeDictionary["method1"]).Description, Is.EqualTo("My First Web Method"));
         Assert.That(((WebMethodAttribute) eto.SomeDictionary["method2"]).Description, Is.EqualTo("My Second Web Method"));
-        }
+    }
 
-        [Test]
-        public void TestExpressionElement()
-        {
-            Spring.Core.TypeResolution.TypeRegistry.RegisterType("WebMethod", typeof(WebMethodAttribute));
+    [Test]
+    public void TestExpressionElement()
+    {
+        Spring.Core.TypeResolution.TypeRegistry.RegisterType("WebMethod", typeof(WebMethodAttribute));
 
-            IResource resource = new ReadOnlyXmlTestResource("expressions.xml", GetType());
-            XmlObjectFactory xof = new XmlObjectFactory(resource);
+        IResource resource = new ReadOnlyXmlTestResource("expressions.xml", GetType());
+        XmlObjectFactory xof = new XmlObjectFactory(resource);
 
-            ExpressionTestObject eto = (ExpressionTestObject)xof.GetObject("to2");
+        ExpressionTestObject eto = (ExpressionTestObject) xof.GetObject("to2");
         Assert.That(eto.SomeString, Is.EqualTo(new DateTime(1974, 8, 24).ToString("m")));
         Assert.That(eto.SomeDate, Is.EqualTo(new DateTime(2004, 8, 14)));
         Assert.That(eto.ExpressionOne, Is.InstanceOf(typeof(Spring.Expressions.IExpression)));
@@ -1855,7 +1855,7 @@ public sealed class XmlObjectFactoryTests
         Assert.That(eto.SomeDictionary["method2"], Is.InstanceOf(typeof(WebMethodAttribute)));
         Assert.That(((WebMethodAttribute) eto.SomeDictionary["method1"]).Description, Is.EqualTo("My First Web Method"));
         Assert.That(((WebMethodAttribute) eto.SomeDictionary["method2"]).Description, Is.EqualTo("My Second Web Method"));
-        }
+    }
 #endif
 
     public class LazyWorker

@@ -153,12 +153,12 @@ public class JsonMessageConverter : IMessageConverter
 public static class XmlMessages
 {
     public static IMessageConverter Converter() =>
-        #region message-converters-xml
+    #region message-converters-xml
         new XmlMessageConverter
         {
             TypeMapper = new TypeMapper { DefaultNamespace = "Shop.Nms", DefaultAssemblyName = "Shop" }
         };
-        #endregion
+    #endregion
 }
 
 public class OrderPlacedHandler

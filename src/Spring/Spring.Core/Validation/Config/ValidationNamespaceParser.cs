@@ -133,11 +133,11 @@ public sealed class ValidationNamespaceParser : ObjectsNamespaceParser
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.CollectionContextAttribute, properties, "Context");
         ParseAttributeIntoProperty(element, ValidatorDefinitionConstants.CollectionIncludeElementsErrors, properties, "IncludeElementErrors");
 
-// TODO: (EE) - is this a mistake to check 'validateAll' but add 'context' then?
-//            if (StringUtils.HasText(validateAll))
-//            {
-//                properties.Add("Context", context);
-//            }
+        // TODO: (EE) - is this a mistake to check 'validateAll' but add 'context' then?
+        //            if (StringUtils.HasText(validateAll))
+        //            {
+        //                properties.Add("Context", context);
+        //            }
 
         ManagedList nestedValidators = new ManagedList();
         ManagedList actions = new ManagedList();

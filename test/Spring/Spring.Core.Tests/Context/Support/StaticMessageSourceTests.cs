@@ -77,15 +77,15 @@ public sealed class StaticMessageSourceTests
     }
 
 #if !NETCOREAPP
-        [Test]
-        public void ApplyResources()
-        {
-            TestObject value = new TestObject();
-            StaticMessageSource msgSource = new StaticMessageSource();
-            msgSource.ApplyResources(value, "testObject", CultureInfo.InvariantCulture);
+    [Test]
+    public void ApplyResources()
+    {
+        TestObject value = new TestObject();
+        StaticMessageSource msgSource = new StaticMessageSource();
+        msgSource.ApplyResources(value, "testObject", CultureInfo.InvariantCulture);
         Assert.That(value.Name, Is.EqualTo("Mark"), "Name property value not applied.");
         Assert.That(value.Age, Is.EqualTo(35), "Age property value not applied.");
-        }
+    }
 #endif
 
     [Test]

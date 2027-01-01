@@ -48,13 +48,13 @@ public class WebObjectDefinitionTests
         Assert.That(((IWebObjectDefinition) rwod).Scope, Is.EqualTo(ObjectScope.Prototype));
     }
 
-//        [Test]
-//        public void UnderstandsObjectScopeForPages()
-//        {
-//            RootWebObjectDefinition rwod = new RootWebObjectDefinition("pagename.aspx", new MutablePropertyValues());            
-//            Assert.That(rwod.IsPage, Is.True);
-//            Assert.That(rwod.IsSingleton, Is.False);
-//            Assert.That(rwod.IsPrototype, Is.True);
-//            Assert.That(((IWebObjectDefinition)rwod).Scope, Is.EqualTo(ObjectScope.Prototype));
-//        }
+    //        [Test]
+    //        public void UnderstandsObjectScopeForPages()
+    //        {
+    //            RootWebObjectDefinition rwod = new RootWebObjectDefinition("pagename.aspx", new MutablePropertyValues());            
+    //            Assert.That(rwod.IsPage, Is.True);
+    //            Assert.That(rwod.IsSingleton, Is.False);
+    //            Assert.That(rwod.IsPrototype, Is.True);
+    //            Assert.That(((IWebObjectDefinition)rwod).Scope, Is.EqualTo(ObjectScope.Prototype));
+    //        }
 }

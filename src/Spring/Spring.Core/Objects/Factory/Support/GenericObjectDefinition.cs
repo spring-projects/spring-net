@@ -78,21 +78,21 @@ public class GenericObjectDefinition : AbstractObjectDefinition
     }
 
     /* TODO (EE): this is not supported atm, need to implement AbstractObjectDefinition.Equals() first */
-//        /// <summary>
-//        /// Checks, if <paramref name="other"/> equals this object definition.
-//        /// </summary>
-//        /// <param name="other"></param>
-//        /// <returns></returns>
-//        public override bool Equals(object other)
-//        {
-//            return object.ReferenceEquals(this, other)
-//                || (other is GenericObjectDefinition && base.Equals(obj));
-//        }
-//
-//        public override int GetHashCode()
-//        {
-//            return base.GetHashCode();
-//        }
+    //        /// <summary>
+    //        /// Checks, if <paramref name="other"/> equals this object definition.
+    //        /// </summary>
+    //        /// <param name="other"></param>
+    //        /// <returns></returns>
+    //        public override bool Equals(object other)
+    //        {
+    //            return object.ReferenceEquals(this, other)
+    //                || (other is GenericObjectDefinition && base.Equals(obj));
+    //        }
+    //
+    //        public override int GetHashCode()
+    //        {
+    //            return base.GetHashCode();
+    //        }
 
     /// <summary>
     /// Returns a <see cref="System.String"/> representation of this

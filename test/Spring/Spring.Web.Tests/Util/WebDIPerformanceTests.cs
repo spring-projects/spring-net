@@ -73,7 +73,7 @@ public class WebDIPerformanceTests
     [Test, Explicit]
     public void RunTestWithDI()
     {
-//            LogManager.Adapter = new Common.Logging.Simple.TraceLoggerFactoryAdapter();
+        //            LogManager.Adapter = new Common.Logging.Simple.TraceLoggerFactoryAdapter();
 
         DataView dv = CreateDataSource();
         using (TestWebContext wctx = new TestWebContext("/testpath", "testpage.aspx"))

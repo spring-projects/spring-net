@@ -82,9 +82,9 @@ public abstract class AbstractLocalizerTests
     [Test]
     public void NullReferenceHandling()
     {
-//            ResourceSetMessageSource messageSource = new ResourceSetMessageSource();
-//            messageSource.ResourceManagers.Add(new ResourceManager("Spring.Resources.Tesla", GetType().Assembly));
-//            ResourceSetLocalizer localizer = new ResourceSetLocalizer();
+        //            ResourceSetMessageSource messageSource = new ResourceSetMessageSource();
+        //            messageSource.ResourceManagers.Add(new ResourceManager("Spring.Resources.Tesla", GetType().Assembly));
+        //            ResourceSetLocalizer localizer = new ResourceSetLocalizer();
         IMessageSource messageSource = CreateMessageSource();
 
         // target must not be null

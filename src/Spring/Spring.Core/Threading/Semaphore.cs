@@ -115,7 +115,7 @@ public class Semaphore : ISync
                     double startTime = Utils.CurrentTimeMillis;
                     long waitTime = msecs;
 
-                    for (;;)
+                    for (; ; )
                     {
                         Monitor.Wait(this, TimeSpan.FromMilliseconds(waitTime));
                         if (nPermits > 0)

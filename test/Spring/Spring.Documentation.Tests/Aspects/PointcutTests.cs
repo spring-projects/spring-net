@@ -118,9 +118,9 @@ namespace Shop.Tests
         {
             var advice = s_advice;
             var advisor =
-                #region pointcuts-class
+            #region pointcuts-class
                 new DefaultPointcutAdvisor(new AttributeMatchingPointcut(typeof(AuditedAttribute)), advice);
-                #endregion
+            #endregion
 
             Assert.That(CallsOf<Prices>(advisor), Is.EqualTo(new[] { "Change", "Find" }));
             Assert.That(CallsOf<DiscountPrices>(advisor), Is.Empty, "the attribute of a base class does not count");
@@ -141,13 +141,13 @@ namespace Shop.Tests
         {
             var advice = s_advice;
             var advisor =
-                #region pointcuts-name
+            #region pointcuts-name
                 new NameMatchMethodPointcutAdvisor(advice)
                 {
                     MappedNames = ["Find*", "*Order"],
                     TypeFilter = new RootTypeFilter(typeof(IPrices)) // only classes that implement it
                 };
-                #endregion
+            #endregion
 
             Assert.That(CallsOf<Prices>(advisor), Is.EqualTo(new[] { "Find" }));
             Assert.That(ConsoleOutput.Of(() => ((IStock) Proxy(new Stock(), advisor)).Remove("coffee")), Is.Empty);
@@ -159,12 +159,12 @@ namespace Shop.Tests
         {
             var advice = s_advice;
             var advisor =
-                #region pointcuts-regex
+            #region pointcuts-regex
                 new RegularExpressionMethodPointcutAdvisor(advice)
                 {
                     Pattern = @"^Shop\.PriceAudit\.Prices\.(Change|Remove)$"
                 };
-                #endregion
+            #endregion
 
             Assert.That(CallsOf<Prices>(advisor), Is.EqualTo(new[] { "Change" }));
             Assert.That(CallsOf<DiscountPrices>(advisor), Is.EqualTo(new[] { "Change" }), "the class that declares the method counts");
@@ -177,13 +177,13 @@ namespace Shop.Tests
         {
             var advice = s_advice;
             var advisor =
-                #region pointcuts-combination
+            #region pointcuts-combination
                 new DefaultPointcutAdvisor(
                     Pointcuts.Intersection(
                         new AttributeMatchingPointcut(typeof(AuditedAttribute)),
                         new NameMatchMethodPointcut { MappedName = "Find*" }),
                     advice);
-                #endregion
+            #endregion
 
             Assert.That(CallsOf<Prices>(advisor), Is.EqualTo(new[] { "Find" }));
         }

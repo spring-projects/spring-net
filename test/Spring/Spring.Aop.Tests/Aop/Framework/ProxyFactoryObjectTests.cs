@@ -392,47 +392,47 @@ public sealed class ProxyFactoryObjectTests
     }
 
 #if !NETCOREAPP
-        [Test]
-        public void CanAddThrowsAdviceWithoutAdvisor()
-        {
-            IObjectFactory f = new XmlObjectFactory(new ReadOnlyXmlTestResource("throwsAdvice.xml", GetType()));
-            var th = (Spring.Aop.Framework.Adapter.ThrowsAdviceInterceptorTests.MyThrowsHandler) f.GetObject("throwsAdvice");
-            CountingBeforeAdvice cba = (CountingBeforeAdvice) f.GetObject("countingBeforeAdvice");
+    [Test]
+    public void CanAddThrowsAdviceWithoutAdvisor()
+    {
+        IObjectFactory f = new XmlObjectFactory(new ReadOnlyXmlTestResource("throwsAdvice.xml", GetType()));
+        var th = (Spring.Aop.Framework.Adapter.ThrowsAdviceInterceptorTests.MyThrowsHandler) f.GetObject("throwsAdvice");
+        CountingBeforeAdvice cba = (CountingBeforeAdvice) f.GetObject("countingBeforeAdvice");
         Assert.That(cba.GetCalls(), Is.EqualTo(0));
         Assert.That(th.GetCalls(), Is.EqualTo(0));
-            var echo = (Spring.Aop.Framework.Adapter.ThrowsAdviceInterceptorTests.IEcho) f.GetObject("throwsAdvised");
-            echo.A = 12;
+        var echo = (Spring.Aop.Framework.Adapter.ThrowsAdviceInterceptorTests.IEcho) f.GetObject("throwsAdvised");
+        echo.A = 12;
         Assert.That(cba.GetCalls(), Is.EqualTo(1));
         Assert.That(th.GetCalls(), Is.EqualTo(0));
-            Exception expected = new Exception();
-            try
-            {
-                echo.EchoException(1, expected);
-                Assert.Fail();
-            }
-            catch (Exception ex)
-            {
+        Exception expected = new Exception();
+        try
+        {
+            echo.EchoException(1, expected);
+            Assert.Fail();
+        }
+        catch (Exception ex)
+        {
             Assert.That(ex, Is.EqualTo(expected));
-            }
+        }
 
         // No throws handler method: count should still be 0
         Assert.That(th.GetCalls(), Is.EqualTo(0));
 
-            // Handler knows how to handle this exception
-            expected = new System.Web.HttpException();
-            try
-            {
-                echo.EchoException(1, expected);
-                Assert.Fail();
-            }
-            catch (System.Web.HttpException ex)
-            {
+        // Handler knows how to handle this exception
+        expected = new System.Web.HttpException();
+        try
+        {
+            echo.EchoException(1, expected);
+            Assert.Fail();
+        }
+        catch (System.Web.HttpException ex)
+        {
             Assert.That(ex, Is.EqualTo(expected));
-            }
+        }
 
         // One match
         Assert.That(th.GetCalls("HttpException"), Is.EqualTo(1));
-        }
+    }
 #endif
 
     /// <summary> Checks that globals get invoked,
@@ -805,35 +805,35 @@ public sealed class ProxyFactoryObjectTests
     }
 
 #if !NETCOREAPP
-        [Test(Description = "http://opensource.atlassian.com/projects/spring/browse/SPRNET-293")]
-        public void SupportsTransparentProxyAsTarget()
+    [Test(Description = "http://opensource.atlassian.com/projects/spring/browse/SPRNET-293")]
+    public void SupportsTransparentProxyAsTarget()
+    {
+        AppDomain domain = null;
+        try
         {
-            AppDomain domain = null;
-            try
-            {
-                AppDomainSetup setup = new AppDomainSetup();
-                setup.ApplicationBase = Environment.CurrentDirectory;
-                domain = AppDomain.CreateDomain("Spring", new System.Security.Policy.Evidence(AppDomain.CurrentDomain.Evidence), setup);
-                object command = domain.CreateInstanceAndUnwrap(GetType().Assembly.FullName, typeof(RemotableCommand).FullName);
+            AppDomainSetup setup = new AppDomainSetup();
+            setup.ApplicationBase = Environment.CurrentDirectory;
+            domain = AppDomain.CreateDomain("Spring", new System.Security.Policy.Evidence(AppDomain.CurrentDomain.Evidence), setup);
+            object command = domain.CreateInstanceAndUnwrap(GetType().Assembly.FullName, typeof(RemotableCommand).FullName);
 
-                ProxyFactoryObject fac = new ProxyFactoryObject();
-                fac.AddInterface(typeof(ICommand));
-                fac.AddAdvice(new NopInterceptor());
-                fac.Target = command;
+            ProxyFactoryObject fac = new ProxyFactoryObject();
+            fac.AddInterface(typeof(ICommand));
+            fac.AddAdvice(new NopInterceptor());
+            fac.Target = command;
 
-                IAdvised advised = fac.GetObject() as IAdvised;
+            IAdvised advised = fac.GetObject() as IAdvised;
             Assert.That(advised, Is.Not.Null);
 
-                ICommand cmd = fac.GetObject() as ICommand;
+            ICommand cmd = fac.GetObject() as ICommand;
             Assert.That(cmd, Is.Not.Null);
 
-                cmd.Execute();
-            }
-            finally
-            {
-                AppDomain.Unload(domain);
-            }
+            cmd.Execute();
         }
+        finally
+        {
+            AppDomain.Unload(domain);
+        }
+    }
 #endif
 
     [Test(Description = "http://opensource.atlassian.com/projects/spring/browse/SPRNET-500")]

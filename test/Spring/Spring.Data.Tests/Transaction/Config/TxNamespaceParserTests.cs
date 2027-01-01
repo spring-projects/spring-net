@@ -87,8 +87,8 @@ public class TxNamespaceParserTests
             + APPCTXCFG_END);
 
         IApplicationContext appCtx = new ResourceXmlApplicationContext(appCtxCfg);
-//            DefaultAdvisorAutoProxyCreator daapc = (DefaultAdvisorAutoProxyCreator) appCtx.GetObject(AopNamespaceUtils.AUTO_PROXY_CREATOR_OBJECT_NAME);
-//            Assert.That(daapc.Order, Is.EqualTo(2));
+        //            DefaultAdvisorAutoProxyCreator daapc = (DefaultAdvisorAutoProxyCreator) appCtx.GetObject(AopNamespaceUtils.AUTO_PROXY_CREATOR_OBJECT_NAME);
+        //            Assert.That(daapc.Order, Is.EqualTo(2));
     }
 
     [Test]

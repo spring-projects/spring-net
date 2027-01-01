@@ -60,7 +60,7 @@ internal class InterceptControlCollectionStrategy : IInterceptionStrategy
         Type collectionType = ctlColAccessor.GetTargetType();
         if (collectionType.IsSealed ||
             !ReflectionUtils.IsTypeVisible(collectionType, DynamicProxyManager.ASSEMBLY_NAME))
-            //  || (null == collectionType.GetConstructor(new Type[] {typeof (Control)}))
+        //  || (null == collectionType.GetConstructor(new Type[] {typeof (Control)}))
         {
             return false;
         }

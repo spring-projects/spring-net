@@ -385,16 +385,16 @@ public class NamespaceParserRegistry
 
         // register parser
         lock (s_registration)
-        lock (schemas)
-        {
-            // the schema first: who finds the parser doesn't register it again, and needs the schema to be there
-            if (StringUtils.HasText(schemaLocation) && !schemas.Contains(namespaceUri))
+            lock (schemas)
             {
-                RegisterSchema(namespaceUri, schemaLocation);
-            }
+                // the schema first: who finds the parser doesn't register it again, and needs the schema to be there
+                if (StringUtils.HasText(schemaLocation) && !schemas.Contains(namespaceUri))
+                {
+                    RegisterSchema(namespaceUri, schemaLocation);
+                }
 
-            parsers[namespaceUri] = parser;
-        }
+                parsers[namespaceUri] = parser;
+            }
     }
 
     /// <summary>

@@ -65,8 +65,8 @@ public class TransactionAttributeEditorTests
     [Test]
     public void ValidPropagationCodeAndIsolationCodeAndRollbackRules1()
     {
-        TransactionAttributeEditor editor = new TransactionAttributeEditor( );
-        editor.SetAsText( "PROPAGATION_MANDATORY,ISOLATION_REPEATABLEREAD,timeout_10,-DataException,+RemotingException" );
+        TransactionAttributeEditor editor = new TransactionAttributeEditor();
+        editor.SetAsText("PROPAGATION_MANDATORY,ISOLATION_REPEATABLEREAD,timeout_10,-DataException,+RemotingException");
         ITransactionAttribute ta = editor.Value;
         Assert.That(ta, Is.Not.Null);
         Assert.That(ta.PropagationBehavior == TransactionPropagation.Mandatory, Is.True);
@@ -82,8 +82,8 @@ public class TransactionAttributeEditorTests
     [Test]
     public void ValidPropagationCodeAndIsolationCodeAndRollbackRules2()
     {
-        TransactionAttributeEditor editor = new TransactionAttributeEditor( );
-        editor.SetAsText( "+DataException,readOnly,ISOLATION_READCOMMITTED,-RemotingException,PROPAGATION_SUPPORTS" );
+        TransactionAttributeEditor editor = new TransactionAttributeEditor();
+        editor.SetAsText("+DataException,readOnly,ISOLATION_READCOMMITTED,-RemotingException,PROPAGATION_SUPPORTS");
         ITransactionAttribute ta = editor.Value;
         Assert.That(ta, Is.Not.Null);
         Assert.That(ta.PropagationBehavior == TransactionPropagation.Supports, Is.True);

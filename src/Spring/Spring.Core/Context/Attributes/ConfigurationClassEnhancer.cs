@@ -244,16 +244,16 @@ public class ConfigurationClassEnhancer
         {
             // Declare local variables
             LocalBuilder interceptedReturnValue = il.DeclareLocal(typeof(Object));
-//#if DEBUG
-//                interceptedReturnValue.SetLocalSymInfo("interceptedReturnValue");
-//#endif
+            //#if DEBUG
+            //                interceptedReturnValue.SetLocalSymInfo("interceptedReturnValue");
+            //#endif
             LocalBuilder returnValue = null;
             if (method.ReturnType != typeof(void))
             {
                 returnValue = il.DeclareLocal(method.ReturnType);
-//#if DEBUG
-//                    returnValue.SetLocalSymInfo("returnValue");
-//#endif
+                //#if DEBUG
+                //                    returnValue.SetLocalSymInfo("returnValue");
+                //#endif
             }
 
             // Declare static field that will cache base method

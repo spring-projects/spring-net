@@ -294,18 +294,18 @@ public class DefaultObjectDefinitionDocumentReader : IObjectDefinitionDocumentRe
         return helper;
     }
 
-//        private INamespaceParser GetNamespaceParser(XmlElement element, ObjectDefinitionParserHelper helper)
-//        {
-//            INamespaceParser parser = NamespaceParserRegistry.GetParser(element.NamespaceURI);
-//            if (parser == null)
-//            {
-//                helper.ReaderContext.ReportException(element, null, GetNoParserForNamespaceMessage(element.NamespaceURI));
-//            }
-//            return parser;
-//        }
-//
-//        private string GetNoParserForNamespaceMessage(string namespaceURI)
-//        {
-//            return "There is no parser registered for namespace '" + namespaceURI + "'";
-//        }
+    //        private INamespaceParser GetNamespaceParser(XmlElement element, ObjectDefinitionParserHelper helper)
+    //        {
+    //            INamespaceParser parser = NamespaceParserRegistry.GetParser(element.NamespaceURI);
+    //            if (parser == null)
+    //            {
+    //                helper.ReaderContext.ReportException(element, null, GetNoParserForNamespaceMessage(element.NamespaceURI));
+    //            }
+    //            return parser;
+    //        }
+    //
+    //        private string GetNoParserForNamespaceMessage(string namespaceURI)
+    //        {
+    //            return "There is no parser registered for namespace '" + namespaceURI + "'";
+    //        }
 }

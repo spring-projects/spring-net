@@ -36,8 +36,8 @@ namespace Spring.Objects.Factory.Config;
 public sealed class PropertyPlaceholderConfigurerTests
 {
 #if !NETCOREAPP
-	    private static string testConnectionString = @"Provider=Microsoft.Jet.OLEDB.4.0; Data Source=c:\Northwind.mdb;User ID=Admin;Password=;";
-        private static string testConnectionStringTwo = @"Provider=Microsoft.Jet.OLEDB.4.0; Data Source=c:\Northwind.mdb;User ID=Admin;Password=Ernie;";
+    private static string testConnectionString = @"Provider=Microsoft.Jet.OLEDB.4.0; Data Source=c:\Northwind.mdb;User ID=Admin;Password=;";
+    private static string testConnectionStringTwo = @"Provider=Microsoft.Jet.OLEDB.4.0; Data Source=c:\Northwind.mdb;User ID=Admin;Password=Ernie;";
 #endif
 
     [SetUp]
@@ -468,74 +468,74 @@ public sealed class PropertyPlaceholderConfigurerTests
     }
 
 #if !NETCOREAPP
-		/// <summary>
-		/// Test that properties can be replaced from NameValueConfiguration sections
-		/// from the main .NET application configuration file.
-		/// </summary>
-		[Test]
-		public void WithAppConfigResolution()
-		{
-			IApplicationContext ctx = new XmlApplicationContext(
-				"file://Spring/Objects/Factory/Config/PropertyPlaceholderConfigurerTests.xml");
-			TestObjectDAO to = (TestObjectDAO) ctx["testObjectDao"];
+    /// <summary>
+    /// Test that properties can be replaced from NameValueConfiguration sections
+    /// from the main .NET application configuration file.
+    /// </summary>
+    [Test]
+    public void WithAppConfigResolution()
+    {
+        IApplicationContext ctx = new XmlApplicationContext(
+            "file://Spring/Objects/Factory/Config/PropertyPlaceholderConfigurerTests.xml");
+        TestObjectDAO to = (TestObjectDAO) ctx["testObjectDao"];
         Assert.That(to.DbConnection.ConnectionString, Is.EqualTo(testConnectionString));
         Assert.That(to.MaxResults, Is.EqualTo(1000));
-		}
+    }
 
-		/// <summary>
-		/// Test that properties can be replaced from NameValueConfiguration sections
-		/// from the main .NET application configuration file and a seprate .xml file
-		/// on the file system.
-		/// </summary>
-		[Test]
-		public void WithTwoLocations()
-		{
-			IApplicationContext ctx = new XmlApplicationContext(
-				"file://Spring/Objects/Factory/Config/PPCTwoLocationsTwoSectionsTests.xml");
-			TestObjectDAO to = (TestObjectDAO) ctx["testObjectDao"];
+    /// <summary>
+    /// Test that properties can be replaced from NameValueConfiguration sections
+    /// from the main .NET application configuration file and a seprate .xml file
+    /// on the file system.
+    /// </summary>
+    [Test]
+    public void WithTwoLocations()
+    {
+        IApplicationContext ctx = new XmlApplicationContext(
+            "file://Spring/Objects/Factory/Config/PPCTwoLocationsTwoSectionsTests.xml");
+        TestObjectDAO to = (TestObjectDAO) ctx["testObjectDao"];
         Assert.That(to.DbConnection.ConnectionString, Is.EqualTo(testConnectionStringTwo));
         Assert.That(to.MaxResults, Is.EqualTo(1000));
-		}
+    }
 
-		/// <summary>
-		/// Test that properties can be merged from a NameValueConfiguration section
-		/// in the main .NET application configuration file and a seprate .xml file
-		/// on the file system.
-		/// </summary>
-		[Test]
-		public void WithTwoLocationsOneSection()
-		{
-			IApplicationContext ctx = new XmlApplicationContext(
-				"file://Spring/Objects/Factory/Config/PPCTwoLocationsOneSectionTests.xml");
-			TestObjectDAO to = (TestObjectDAO) ctx["testObjectDao"];
+    /// <summary>
+    /// Test that properties can be merged from a NameValueConfiguration section
+    /// in the main .NET application configuration file and a seprate .xml file
+    /// on the file system.
+    /// </summary>
+    [Test]
+    public void WithTwoLocationsOneSection()
+    {
+        IApplicationContext ctx = new XmlApplicationContext(
+            "file://Spring/Objects/Factory/Config/PPCTwoLocationsOneSectionTests.xml");
+        TestObjectDAO to = (TestObjectDAO) ctx["testObjectDao"];
         Assert.That(to.DbConnection.ConnectionString, Is.EqualTo(testConnectionString));
         Assert.That(to.MaxResults, Is.EqualTo(1000));
-		}
+    }
 
-		/// <summary>
-		/// Test that if two locations configure the same properties they are appended
-		/// or not depending on the <see cref="PropertyResourceConfigurer.LastLocationOverrides"/> property
-		/// </summary>
-		[Test(Description = "SPRNET-55")]
-		public void WithAppend()
-		{
-			string resourceName = "Spring/Objects/Factory/Config/PPC-SPRNET-55.xml";
-			XmlObjectFactory ctx = new XmlObjectFactory(new FileSystemResource(resourceName));
+    /// <summary>
+    /// Test that if two locations configure the same properties they are appended
+    /// or not depending on the <see cref="PropertyResourceConfigurer.LastLocationOverrides"/> property
+    /// </summary>
+    [Test(Description = "SPRNET-55")]
+    public void WithAppend()
+    {
+        string resourceName = "Spring/Objects/Factory/Config/PPC-SPRNET-55.xml";
+        XmlObjectFactory ctx = new XmlObjectFactory(new FileSystemResource(resourceName));
         Assert.That(ctx, Is.Not.Null);
-			IObjectFactoryPostProcessor processor = (IObjectFactoryPostProcessor) ctx["appendConfigurer"];
-			processor.PostProcessObjectFactory(ctx);
-			TestObjectDAO to = (TestObjectDAO) ctx["appendDao"];
+        IObjectFactoryPostProcessor processor = (IObjectFactoryPostProcessor) ctx["appendConfigurer"];
+        processor.PostProcessObjectFactory(ctx);
+        TestObjectDAO to = (TestObjectDAO) ctx["appendDao"];
         Assert.That(to.DbConnection.ConnectionString, Is.EqualTo(testConnectionString + "," + testConnectionStringTwo));
         Assert.That(to.MaxResults, Is.EqualTo(1000));
 
-			ctx = new XmlObjectFactory(new FileSystemResource(resourceName));
-			processor = (IObjectFactoryPostProcessor) ctx["noAppendConfigurer"];
-			processor.PostProcessObjectFactory(ctx);
+        ctx = new XmlObjectFactory(new FileSystemResource(resourceName));
+        processor = (IObjectFactoryPostProcessor) ctx["noAppendConfigurer"];
+        processor.PostProcessObjectFactory(ctx);
 
-			to = (TestObjectDAO) ctx["noAppendDao"];
+        to = (TestObjectDAO) ctx["noAppendDao"];
         Assert.That(to.DbConnection.ConnectionString, Is.EqualTo(testConnectionStringTwo));
         Assert.That(to.MaxResults, Is.EqualTo(1000));
-		}
+    }
 #endif
 
     [Test]

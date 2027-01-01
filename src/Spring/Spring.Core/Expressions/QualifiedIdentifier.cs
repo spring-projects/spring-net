@@ -78,10 +78,10 @@ public class QualifiedIdentifier : BaseNode
     public override string getText()
     {
         string tmp = base.getText();
-//            if (tmp != null)
-//            {
-//                tmp = tmp.Replace(ESCAPE_CHAR, ""); // remove all occurrences of escape char
-//            }
+        //            if (tmp != null)
+        //            {
+        //                tmp = tmp.Replace(ESCAPE_CHAR, ""); // remove all occurrences of escape char
+        //            }
         SpringAST node = this.getFirstChild();
         while (node != null)
         {

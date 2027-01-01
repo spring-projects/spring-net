@@ -289,7 +289,7 @@ public sealed class DynamicReflectionManager
         }
         else if (fieldInfo.IsStatic)
         {
-//                object v = fieldInfo.GetValue(null); // ensure type is initialized...
+            //                object v = fieldInfo.GetValue(null); // ensure type is initialized...
             il.Emit(OpCodes.Ldsfld, fieldInfo);
         }
         else

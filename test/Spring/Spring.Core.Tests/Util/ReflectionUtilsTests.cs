@@ -693,7 +693,7 @@ public sealed class ReflectionUtilsTests
         Assert.That(builder, Is.Not.Null);
 
         AnotherCustomAttribute att
-            = (AnotherCustomAttribute)CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
+            = (AnotherCustomAttribute) CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
         Assert.That(att.Name, Is.Null);
         Assert.That(att.Age, Is.EqualTo(0));
         Assert.That(att.HasSwallowedExplosives, Is.False);
@@ -708,7 +708,7 @@ public sealed class ReflectionUtilsTests
         Assert.That(builder, Is.Not.Null);
 
         AnotherCustomAttribute att
-            = (AnotherCustomAttribute)CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
+            = (AnotherCustomAttribute) CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
         Assert.That(att.Name, Is.EqualTo(source.Name));
         Assert.That(att.Age, Is.EqualTo(source.Age));
         Assert.That(att.HasSwallowedExplosives, Is.EqualTo(source.HasSwallowedExplosives));
@@ -727,7 +727,7 @@ public sealed class ReflectionUtilsTests
         Assert.That(builder, Is.Not.Null);
 
         AnotherCustomAttribute att
-            = (AnotherCustomAttribute)CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
+            = (AnotherCustomAttribute) CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
         Assert.That(att.Name, Is.EqualTo(expectedName));
         Assert.That(att.Age, Is.EqualTo(expectedAge));
         Assert.That(att.HasSwallowedExplosives, Is.True);
@@ -747,7 +747,7 @@ public sealed class ReflectionUtilsTests
         Assert.That(builder, Is.Not.Null);
 
         AnotherCustomAttribute att
-            = (AnotherCustomAttribute)CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
+            = (AnotherCustomAttribute) CheckForPresenceOfCustomAttribute(builder, typeof(AnotherCustomAttribute));
         Assert.That(att.Name, Is.EqualTo(expectedName));
         Assert.That(att.Age, Is.EqualTo(expectedAge));
         Assert.That(att.HasSwallowedExplosives, Is.False);
@@ -1234,7 +1234,7 @@ public sealed class ReflectionUtilsTests
     {
         Type type = BuildTypeWithThisCustomAttribute(attBuilder);
         object[] attributes = type.GetCustomAttributes(true);
-        return (Attribute[])ArrayList.Adapter(attributes).ToArray(typeof(Attribute));
+        return (Attribute[]) ArrayList.Adapter(attributes).ToArray(typeof(Attribute));
     }
 
     private static Type BuildTypeWithThisCustomAttribute(CustomAttributeBuilder attBuilder)

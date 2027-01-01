@@ -40,10 +40,10 @@ namespace Spring.Data.NHibernate
             set { amount = value; }
         }
 
-        
 
-        
 
-        
+
+
+
     }
 }

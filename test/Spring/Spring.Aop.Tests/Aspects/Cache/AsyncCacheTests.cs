@@ -286,7 +286,7 @@ public class AsyncCacheTests
             await Task.Delay(1).ConfigureAwait(false);
             return result;
         }
-        : () => Task.FromResult(result);
+    : () => Task.FromResult(result);
 
     private static Func<Task<string>> Failing(Fails fails) => fails switch
     {
@@ -294,7 +294,8 @@ public class AsyncCacheTests
         {
             await Task.Delay(1).ConfigureAwait(false);
             throw new TimeoutException();
-        },
+        }
+        ,
         Fails.BeforeTheFirstAwait => () => Task.FromException<string>(new TimeoutException()),
         Fails.WithACancellation => () => Task.FromCanceled<string>(new CancellationToken(true)),
         _ => () => throw new TimeoutException()

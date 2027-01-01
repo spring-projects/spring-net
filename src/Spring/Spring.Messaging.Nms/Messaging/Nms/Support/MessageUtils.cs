@@ -154,32 +154,32 @@ public abstract class NmsUtils
             }
         }
     }
-/*
-        /// <summary> Close the given NMS QueueRequestor and ignore any thrown exception.
-        /// This is useful for typical <code>finally</code> blocks in manual NMS code.
-        /// </summary>
-        /// <param name="requestor">the NMS QueueRequestor to close (may be <code>null</code>)
-        /// </param>
- */
-//        public static void CloseQueueRequestor(QueueRequestor requestor)
-//        {
-//            if (requestor != null)
-//            {
-//                try
-//                {
-//                    requestor.Close();
-//                }
-//                catch (NMSException ex)
-//                {
-//                    logger.Debug("Could not close NMS QueueRequestor", ex);
-//                }
-//                catch (Exception ex)
-//                {
-//                    // We don't trust the NMS provider: It might throw RuntimeException or Error.
-//                    logger.Debug("Unexpected exception on closing NMS QueueRequestor", ex);
-//                }
-//            }
-//        }
+    /*
+            /// <summary> Close the given NMS QueueRequestor and ignore any thrown exception.
+            /// This is useful for typical <code>finally</code> blocks in manual NMS code.
+            /// </summary>
+            /// <param name="requestor">the NMS QueueRequestor to close (may be <code>null</code>)
+            /// </param>
+     */
+    //        public static void CloseQueueRequestor(QueueRequestor requestor)
+    //        {
+    //            if (requestor != null)
+    //            {
+    //                try
+    //                {
+    //                    requestor.Close();
+    //                }
+    //                catch (NMSException ex)
+    //                {
+    //                    logger.Debug("Could not close NMS QueueRequestor", ex);
+    //                }
+    //                catch (Exception ex)
+    //                {
+    //                    // We don't trust the NMS provider: It might throw RuntimeException or Error.
+    //                    logger.Debug("Unexpected exception on closing NMS QueueRequestor", ex);
+    //                }
+    //            }
+    //        }
 
     /// <summary> Commit the Session if not within a distributed transaction.</summary>
     /// <remarks>Needs investigation - no distributed tx in .NET messaging providers</remarks>
@@ -194,17 +194,17 @@ public abstract class NmsUtils
 
         // TODO Investigate
 
-//		    try {
-//			    session.Commit();
-//		    }
-//		    catch (TransactionInProgressException ex) {
-//		        // TODO Investigate
-//			    // Ignore -> can only happen in case of a JTA transaction.
-//		    }
-//		    catch (IllegalStateException ex) {
-//		        // TODO Investigate
-//			    // Ignore -> can only happen in case of a JTA transaction.
-//		    }
+        //		    try {
+        //			    session.Commit();
+        //		    }
+        //		    catch (TransactionInProgressException ex) {
+        //		        // TODO Investigate
+        //			    // Ignore -> can only happen in case of a JTA transaction.
+        //		    }
+        //		    catch (IllegalStateException ex) {
+        //		        // TODO Investigate
+        //			    // Ignore -> can only happen in case of a JTA transaction.
+        //		    }
     }
 
     /// <summary> Rollback the Session if not within a distributed transaction.</summary>
@@ -219,14 +219,14 @@ public abstract class NmsUtils
 
         // TODO Investigate
 
-//		    try {
-//			    session.Rollback();
-//		    }
-//		    catch (TransactionInProgressException ex) {
-//			    // Ignore -> can only happen in case of a JTA transaction.
-//		    }
-//		    catch (IllegalStateException ex) {
-//			    // Ignore -> can only happen in case of a JTA transaction.
-//		    }
+        //		    try {
+        //			    session.Rollback();
+        //		    }
+        //		    catch (TransactionInProgressException ex) {
+        //			    // Ignore -> can only happen in case of a JTA transaction.
+        //		    }
+        //		    catch (IllegalStateException ex) {
+        //			    // Ignore -> can only happen in case of a JTA transaction.
+        //		    }
     }
 }

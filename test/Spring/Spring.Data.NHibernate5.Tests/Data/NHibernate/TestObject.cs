@@ -51,10 +51,10 @@ namespace Spring.Data.NHibernate
             set { objectNumber = value; }
         }
 
-        
 
-        
 
-        
+
+
+
     }
 }

@@ -903,14 +903,14 @@ public class MultipleMarkerClass : ISomeMarkerInterface
 {
     [return: Marker(Count = 0)]
     [return: Marker(Count = 1)]
-    public string MarkerMethod(int param1, [Marker(Count = 0)] [Marker(Count = 1)] string param2)
+    public string MarkerMethod(int param1, [Marker(Count = 0)][Marker(Count = 1)] string param2)
     {
         return string.Empty;
     }
 
     [return: Marker(Count = 0)]
     [return: Marker(Count = 1)]
-    public virtual string MarkerVirtualMethod(int param1, [Marker(Count = 0)] [Marker(Count = 1)] string param2)
+    public virtual string MarkerVirtualMethod(int param1, [Marker(Count = 0)][Marker(Count = 1)] string param2)
     {
         return string.Empty;
     }

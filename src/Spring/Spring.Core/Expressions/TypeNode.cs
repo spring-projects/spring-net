@@ -76,14 +76,14 @@ public class TypeNode : BaseNode
     public override string getText()
     {
         string tmp = base.getText();
-//            if (tmp != null && TypeRegistry.ContainsAlias(tmp))
-//            {
-//                Type type = TypeRegistry.ResolveType(tmp);
-//                if (type != null)
-//                {
-//                    tmp = type.AssemblyQualifiedName;
-//                }
-//            }
+        //            if (tmp != null && TypeRegistry.ContainsAlias(tmp))
+        //            {
+        //                Type type = TypeRegistry.ResolveType(tmp);
+        //                if (type != null)
+        //                {
+        //                    tmp = type.AssemblyQualifiedName;
+        //                }
+        //            }
         SpringAST node = this.getFirstChild();
         while (node != null)
         {

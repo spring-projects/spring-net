@@ -57,7 +57,7 @@ public class PageHandlerFactoryTests : WebFormTestCase
         HttpWebClient client = Host.CreateWebClient();
         string result = client.GetPage("MaintainsSession1.aspx");
         Assert.That(result, Is.EqualTo("OK"));
-//            Assert.That(AspTestContext.HttpContext.Session["maintainsSession"], Is.EqualTo("somevalue"));
+        //            Assert.That(AspTestContext.HttpContext.Session["maintainsSession"], Is.EqualTo("somevalue"));
 
         // checks previously set session variable
         result = client.GetPage("MaintainsSession2.aspx");

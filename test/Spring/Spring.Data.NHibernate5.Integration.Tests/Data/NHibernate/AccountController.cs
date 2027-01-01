@@ -15,6 +15,6 @@ namespace Spring.Data.NHibernate
             accountManager.DoTransfer(30, 30);
         }
 
-        
+
     }
 }

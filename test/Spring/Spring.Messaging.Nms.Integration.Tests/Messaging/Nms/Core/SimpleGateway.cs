@@ -24,7 +24,7 @@ public class SimpleGateway : NmsGatewaySupport
     public void Publish(string ticker, double price)
     {
         NmsTemplate.SendWithDelegate("APP.STOCK.MARKETDATA",
-            delegate(ISession session)
+            delegate (ISession session)
             {
                 IMapMessage message = session.CreateMapMessage();
                 message.Body.SetString("TICKER", ticker);
@@ -40,7 +40,7 @@ public class SimpleGateway : NmsGatewaySupport
         marketData.Add("TICKER", ticker);
         marketData.Add("PRICE", price);
         NmsTemplate.ConvertAndSendWithDelegate("APP.STOCK.MARKETDATA", marketData,
-            delegate(IMessage message)
+            delegate (IMessage message)
             {
                 message.NMSPriority = MsgPriority.Normal;
                 message.NMSCorrelationID = new Guid().ToString();

@@ -180,7 +180,7 @@ public abstract class SetTests
         {
             object[] expected = new object[] { StuffOne, null, StuffTwo };
             Set.AddAll(expected);
-            object[] actual = new object [expected.Length];
+            object[] actual = new object[expected.Length];
             Set.CopyTo(actual, 0);
             bool gotNull = false;
             foreach (object o in actual)

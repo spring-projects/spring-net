@@ -42,12 +42,12 @@ namespace Spring.Proxy;
 public interface IProxyTypeGenerator
 {
     // TODO : Why not ?
-/*
-        /// <summary>
-        /// Gets the <see cref="TypeBuilder"/> used to build the proxy type.
-        /// </summary>
-        TypeBuilder ProxyTypeBuilder { get; }
-*/
+    /*
+            /// <summary>
+            /// Gets the <see cref="TypeBuilder"/> used to build the proxy type.
+            /// </summary>
+            TypeBuilder ProxyTypeBuilder { get; }
+    */
     /// <summary>
     /// Generates the IL instructions that pushes
     /// the proxy instance on stack.

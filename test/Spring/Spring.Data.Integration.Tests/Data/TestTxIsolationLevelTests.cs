@@ -44,9 +44,9 @@ public class TestTxIsolationLevelTests
     public void RollbackTestSetup()
     {
         // WELLKNOWN
-//            NamespaceParserRegistry.RegisterParser(typeof (DatabaseNamespaceParser));
-//            NamespaceParserRegistry.RegisterParser(typeof (TxNamespaceParser));
-//            NamespaceParserRegistry.RegisterParser(typeof (AopNamespaceParser));
+        //            NamespaceParserRegistry.RegisterParser(typeof (DatabaseNamespaceParser));
+        //            NamespaceParserRegistry.RegisterParser(typeof (TxNamespaceParser));
+        //            NamespaceParserRegistry.RegisterParser(typeof (AopNamespaceParser));
         IApplicationContext ctx =
             new XmlApplicationContext(
                 "assembly://Spring.Data.Integration.Tests/Spring.Data/TestTxIsolationLevel.xml");

@@ -390,7 +390,7 @@ public class DbProviderFactoryTests
         //Initialize internal application context. factory
         DbProviderFactory.GetDbProvider("SqlServer-2.0");
         IApplicationContext ctx = DbProviderFactory.ApplicationContext;
-        var dbProviderNames = ctx.GetObjectNamesForType(typeof (IDbProvider));
+        var dbProviderNames = ctx.GetObjectNamesForType(typeof(IDbProvider));
         Assert.That(dbProviderNames.Count > 0, Is.True);
     }
 #endif

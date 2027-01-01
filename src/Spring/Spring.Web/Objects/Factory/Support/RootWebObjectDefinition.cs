@@ -32,7 +32,7 @@ namespace Spring.Objects.Factory.Support;
 /// <author>Aleksandar Seovic</author>
 public class RootWebObjectDefinition : RootObjectDefinition, IWebObjectDefinition
 {
-//        private ObjectScope _scope = ObjectScope.Default;
+    //        private ObjectScope _scope = ObjectScope.Default;
     private string _pageName;
 
     /// <summary>
@@ -124,7 +124,7 @@ public class RootWebObjectDefinition : RootObjectDefinition, IWebObjectDefinitio
     {
         if (other is IWebObjectDefinition)
         {
-//                this._scope = ((IWebObjectDefinition) other).Scope;
+            //                this._scope = ((IWebObjectDefinition) other).Scope;
             this._pageName = ((IWebObjectDefinition) other).PageName;
         }
     }

@@ -212,7 +212,7 @@ public sealed class AopContextTests
     {
         ProxyFactory pf = new ProxyFactory(target);
         pf.ExposeProxy = exposeProxy;
-//            pf.Target = target;
+        //            pf.Target = target;
         pf.AddAdvice(interceptor);
 
         return pf.GetProxy() as ITestObject;

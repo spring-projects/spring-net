@@ -72,7 +72,7 @@ public class AbstractSingleObjectDefinitionParser : AbstractObjectDefinitionPars
         }
 
         // TODO (EE)
-//            builder.getRawBeanDefinition().setSource(parserContext.extractSource(element));
+        //            builder.getRawBeanDefinition().setSource(parserContext.extractSource(element));
 
         if (parserContext.IsNested)
         {

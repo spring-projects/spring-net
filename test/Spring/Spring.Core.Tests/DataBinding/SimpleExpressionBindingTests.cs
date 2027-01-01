@@ -32,15 +32,15 @@ public class SimpleExpressionBindingTests
     }
 
 #if !NETCOREAPP
-        [Test(Description = "http://jira.springframework.org/browse/SPRNET-996")]
-        public void BindToNullable()
-        {
-            System.Web.UI.WebControls.TextBox textBox = new System.Web.UI.WebControls.TextBox();
-            textBox.Text = string.Empty;
-            BindToNullable_TestEntity entity = new BindToNullable_TestEntity();
-            new SimpleExpressionBinding("Text", "SortOrder").BindSourceToTarget(textBox, entity, null);
+    [Test(Description = "http://jira.springframework.org/browse/SPRNET-996")]
+    public void BindToNullable()
+    {
+        System.Web.UI.WebControls.TextBox textBox = new System.Web.UI.WebControls.TextBox();
+        textBox.Text = string.Empty;
+        BindToNullable_TestEntity entity = new BindToNullable_TestEntity();
+        new SimpleExpressionBinding("Text", "SortOrder").BindSourceToTarget(textBox, entity, null);
         Assert.That(entity.SortOrder, Is.Null);
-        }
+    }
 #endif
 
     [Test]

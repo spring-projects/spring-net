@@ -218,7 +218,7 @@ public abstract class AbstractAutoProxyCreator : ProxyConfig, IInstantiationAwar
         }
 
 #if !NETFRAMEWORK
-            var isTransparentProxy = false;
+        var isTransparentProxy = false;
 #else
         var isTransparentProxy = System.Runtime.Remoting.RemotingServices.IsTransparentProxy(obj);
 #endif
