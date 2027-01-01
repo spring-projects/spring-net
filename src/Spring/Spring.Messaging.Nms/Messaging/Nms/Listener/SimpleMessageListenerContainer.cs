@@ -97,6 +97,9 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     // The number of Start() calls that are doing the same. Several can, and beside a recovery.
     private int startsReplacing;
 
+    // The recovery for the last failure has stopped trying, so a Start() replaces the connection itself.
+    private volatile bool recoveryGivenUp;
+
     private readonly object recoveryMonitor = new object();
 
     // Guards the fields above. Nothing that waits for a listener may happen while it is held.
@@ -228,8 +231,8 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         bool connected;
         try
         {
-            // A container that runs has a recovery of its own for a failed connection.
-            connected = IsStarted
+            // A container that runs has a recovery of its own for a failed connection, unless that has given up.
+            connected = IsStarted && !recoveryGivenUp
                 ? StartUnlessShutDown(() => base.DoStart())
                 : StartOnSoundConnection(() => base.DoStart());
         }
@@ -305,10 +308,10 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                 return;
             }
 
-            bool connected = replaceFailedConnection
+            bool connected = replaceFailedConnection || recoveryGivenUp
                 ? StartOnSoundConnection(Connect)
                 : StartUnlessShutDown(Connect);
-            if (!connected)
+            if (!connected || FactoryDisposed)
             {
                 return;
             }
@@ -341,13 +344,18 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
 
         void Connect()
         {
-            EstablishSharedConnection();
-            StartSharedConnection();
+            // Nobody outside the container waits for this thread: like the recovery, it leaves a disposed factory alone.
+            if (!FactoryDisposed)
+            {
+                EstablishSharedConnection();
+                StartSharedConnection();
+            }
         }
     }
 
-    // For a Start() of a stopped container: replaces the connection if it has failed. Returns false if a Shutdown() came
-    // first. Asks under the lock, because a recovery that is trying to connect takes the mark away until it has failed.
+    // For a Start() of a container that is stopped, or whose recovery has given up: replaces the connection if it has
+    // failed. Returns false if a Shutdown() came first. Asks under the lock, because a recovery that is trying to connect
+    // takes the mark away until it has failed.
     private bool StartOnSoundConnection(Action start)
     {
         bool failed = false;
@@ -362,8 +370,8 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         return connected && failed ? StartOnNewConnection(start) : connected;
     }
 
-    // Replaces the failed connection for a Start() of a stopped container, and starts the new one. Returns false, with
-    // nothing created, if a Shutdown() came first. No consumers are created meanwhile: the caller does that afterwards.
+    // Replaces the failed connection for such a Start(), and starts the new one. Returns false, with nothing created, if
+    // a Shutdown() came first. No consumers are created meanwhile: the caller does that afterwards.
     private bool StartOnNewConnection(Action start)
     {
         Interlocked.Increment(ref startsReplacing);
@@ -558,6 +566,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
     public void OnException(Exception exception)
     {
         connectionFailed = true;
+        recoveryGivenUp = false;
 
         // ActiveMQ can call this on the thread that delivers a message, and both closing a session and closing a
         // connection wait for that thread.
@@ -616,6 +625,19 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                         replacingConnection = false;
                     }
 
+                    // The factory would connect again if the recovery went on. A Start() can still ask it to.
+                    lock (sharedConnectionMonitor)
+                    {
+                        if (FactoryDisposed)
+                        {
+                            // Disposing has closed the connection, also one that an attempt has just made.
+                            connectionFailed = true;
+                            recoveryGivenUp = true;
+                            logger.LogInformation("The ConnectionFactory has been disposed. Stopping reconnection attempts.");
+                            return;
+                        }
+                    }
+
                     // A Start() that came meanwhile has left the consumers, and maybe the connection, to this thread.
                     if (!IsStarted)
                     {
@@ -641,6 +663,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
         }
         catch (Exception recoverEx)
         {
+            recoveryGivenUp = true;
             logger.LogDebug(recoverEx, "Failed to recover NMS Connection");
             logger.LogError(exception, "Encountered non-recoverable Exception");
         }
@@ -668,7 +691,7 @@ public class SimpleMessageListenerContainer : AbstractMessageListenerContainer, 
                 {
                     // After a Stop() and a Start(), the new connection is there, with sessions on it. After a Stop() or a
                     // Dispose() alone, there must be none.
-                    if (!replacedByStart && IsStarted)
+                    if (!replacedByStart && IsStarted && !FactoryDisposed)
                     {
                         // Before the attempt, so that a failure of the new connection isn't missed.
                         connectionFailed = false;

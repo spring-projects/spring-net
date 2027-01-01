@@ -1071,6 +1071,336 @@ public class SimpleMessageListenerContainerTests
         Assert.That(SpinWait.SpinUntil(() => !Volatile.Read(ref started), TimeSpan.FromSeconds(10)), Is.True);
     }
 
+    [Test]
+    public void StartConnectsAnewAfterTheRecoveryHasGivenUp()
+    {
+        FakeProvider provider = new FakeProvider();
+        FakeProvider replacement = new FakeProvider();
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        Action bringTheBrokerBack = LoseTheBrokerUntilTheRecoveryGivesUp(provider, replacement);
+
+        // A Start() that fails leaves it to the next one.
+        Assert.That(() => container.Start(), Throws.TypeOf<NMSException>());
+        Assert.That(() => container.Start(), Throws.TypeOf<NMSException>());
+        bringTheBrokerBack();
+        container.Start();
+
+        Assert.That(replacement.Sessions, Has.Count.EqualTo(1));
+        Assert.That(replacement.Connection.IsStarted, Is.True);
+    }
+
+    [Test]
+    public void TheRecoveryConnectsAgainAfterAStartThatFollowedGivingUp()
+    {
+        FakeProvider provider = new FakeProvider();
+        FakeProvider replacement = new FakeProvider();
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        Action bringTheBrokerBack = LoseTheBrokerUntilTheRecoveryGivesUp(provider, replacement);
+        bringTheBrokerBack();
+        container.Start();
+
+        container.OnException(new NMSException("Lost again"));
+
+        Assert.That(
+            SpinWait.SpinUntil(() => replacement.Sessions.Count == 2 && replacement.Connection.IsStarted, TimeSpan.FromSeconds(10)),
+            Is.True);
+    }
+
+    [Test]
+    public void AHandlersStartConnectsAnewAfterTheRecoveryHasGivenUp()
+    {
+        FakeProvider provider = new FakeProvider();
+        FakeProvider replacement = new FakeProvider();
+        using ManualResetEventSlim restart = new ManualResetEventSlim();
+        Listen(provider.ConnectionFactory, ListenerThatStartsWhen(restart));
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+        Action bringTheBrokerBack = LoseTheBrokerUntilTheRecoveryGivesUp(provider, replacement);
+
+        bringTheBrokerBack();
+        restart.Set();
+
+        Assert.That(
+            SpinWait.SpinUntil(() => replacement.Sessions.Count == 1 && replacement.Connection.IsStarted, TimeSpan.FromSeconds(10)),
+            Is.True);
+    }
+
+    [Test]
+    public void TheRecoveryDoesNotBringADisposedConnectionFactoryBack()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        using ManualResetEventSlim restart = new ManualResetEventSlim();
+        using ManualResetEventSlim reached = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        LockedListenerContainer locked = new LockedListenerContainer
+        {
+            BeforeRefresh = () =>
+            {
+                reached.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            }
+        };
+        container = locked;
+        Listen(connectionFactory, ListenerThatStartsWhen(restart));
+        provider.Consumers[0].SendMessage(A.Fake<IMessage>());
+        container.OnException(new NMSException("Lost"));
+        Assert.That(reached.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        connectionFactory.Dispose();
+        release.Set();
+
+        Thread.Sleep(500);
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
+
+        // A Start() of the handler doesn't bring it back either: it connects on a thread of the container.
+        restart.Set();
+        Thread.Sleep(500);
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedOnceExactly();
+
+        // A Start() from outside asks for a connection again.
+        container.Start();
+
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).MustHaveHappenedTwiceExactly();
+        Assert.That(provider.Sessions, Has.Count.EqualTo(2));
+    }
+
+    // The factory is disposed while the recovery connects, and its Dispose() closes what the attempt has made.
+    [Test]
+    public void StartConnectsAnewAfterAConnectionFactoryWasDisposedDuringAnAttempt()
+    {
+        FakeProvider provider = new FakeProvider();
+        FakeProvider attempted = new FakeProvider();
+        FakeProvider replacement = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        using ManualResetEventSlim connecting = new ManualResetEventSlim();
+        using ManualResetEventSlim connect = new ManualResetEventSlim();
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+        int connections = 0;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (Interlocked.Increment(ref connections) > 1)
+            {
+                return replacement.Connection;
+            }
+
+            connecting.Set();
+            connect.Wait(TimeSpan.FromSeconds(30));
+            return attempted.Connection;
+        });
+        connectionFactory.ResetConnection();
+        container.OnException(new NMSException("Lost"));
+        Assert.That(connecting.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        // Dispose() waits for the attempt.
+        Task dispose = OnItsOwnThread(connectionFactory.Dispose);
+        Thread.Sleep(500);
+        connect.Set();
+        Assert.That(dispose.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Thread.Sleep(500);
+
+        container.Start();
+
+        Assert.That(replacement.Sessions, Has.Count.EqualTo(1));
+        Assert.That(replacement.Connection.IsStarted, Is.True);
+    }
+
+    [Test]
+    public void TheRecoveryConnectsForAnOverrideThatDoesNotCallTheBase()
+    {
+        FakeProvider provider = new FakeProvider();
+        using SingleConnectionFactory connectionFactory = provider.NewSharedFactory();
+        container = new LockedListenerContainer { SharedConnectionSource = connectionFactory.CreateConnection };
+        connectionFactory.Dispose();
+        Listen(connectionFactory, A.Fake<IMessageListener>());
+
+        container.OnException(new NMSException("Lost"));
+
+        Assert.That(SpinWait.SpinUntil(() => provider.Sessions.Count == 2, TimeSpan.FromSeconds(10)), Is.True);
+    }
+
+    // A connection that is being closed still holds its client id.
+    [Test]
+    public void DisposeWaitsForAConnectionOfItsOwnThatStarts()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim starting = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        container.AutoStartup = false;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        provider.BeforeStart = () =>
+        {
+            starting.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        };
+        Task start = OnItsOwnThread(container.Start);
+        Task dispose = null;
+        try
+        {
+            Assert.That(starting.Wait(TimeSpan.FromSeconds(30)), Is.True);
+            dispose = OnItsOwnThread(container.Dispose);
+            Assert.That(dispose.Wait(TimeSpan.FromMilliseconds(500)), Is.False, "didn't wait for the connection");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.That(Task.WaitAll(new[] { start, dispose }, TimeSpan.FromSeconds(30)), Is.True);
+        A.CallTo(() => provider.Connection.Close()).MustHaveHappenedOnceExactly();
+        Assert.That(provider.Consumers, Is.Empty);
+    }
+
+    // Until the broker has the subscription, another consumer of it would be refused.
+    [Test]
+    public void StopOfADurableSubscriptionWaitsForTheConsumerBeingCreated()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim creating = new ManualResetEventSlim();
+        using ManualResetEventSlim release = new ManualResetEventSlim();
+        LockedListenerContainer locked = new LockedListenerContainer
+        {
+            AutoStartup = false,
+            PubSubDomain = true,
+            SubscriptionDurable = true,
+            DurableSubscriptionName = "subscription"
+        };
+        container = locked;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        locked.AfterCreateConsumer = () =>
+        {
+            creating.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        };
+        Task start = OnItsOwnThread(container.Start);
+        Task stop = null;
+        try
+        {
+            Assert.That(creating.Wait(TimeSpan.FromSeconds(30)), Is.True);
+            stop = OnItsOwnThread(container.Stop);
+            Assert.That(stop.Wait(TimeSpan.FromMilliseconds(500)), Is.False, "didn't wait for the consumer");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.That(Task.WaitAll(new[] { start, stop }, TimeSpan.FromSeconds(30)), Is.True);
+    }
+
+    [Test]
+    public void StopFromTheWaitBetweenTwoRecoveryAttemptsReturns()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim stopped = new ManualResetEventSlim();
+        bool brokerIsDown = false;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(
+            () => Volatile.Read(ref brokerIsDown) ? throw new NMSException("The broker is down") : provider.Connection);
+        LockedListenerContainer locked = new LockedListenerContainer
+        {
+            Sleep = () =>
+            {
+                container.Stop();
+                stopped.Set();
+            }
+        };
+        container = locked;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        Volatile.Write(ref brokerIsDown, true);
+
+        container.OnException(new NMSException("Lost"));
+
+        Assert.That(stopped.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(container.IsRunning, Is.False);
+    }
+
+    [Test]
+    public void TheExceptionListenerCanStopAndStartTheContainer()
+    {
+        FakeProvider provider = new FakeProvider();
+        using ManualResetEventSlim restarted = new ManualResetEventSlim();
+        IExceptionListener exceptionListener = A.Fake<IExceptionListener>();
+        A.CallTo(() => exceptionListener.OnException(A<Exception>._)).Invokes(() =>
+        {
+            container.Stop();
+            container.Start();
+            restarted.Set();
+        });
+        container.ExceptionListener = exceptionListener;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+
+        container.OnException(new NMSException("Lost"));
+
+        Assert.That(restarted.Wait(TimeSpan.FromSeconds(10)), Is.True);
+        Assert.That(provider.Consumers, Has.Count.EqualTo(2));
+        Assert.That(container.IsRunning, Is.True);
+    }
+
+    // The provider takes over the context of the thread that connects, for the threads it delivers on: the culture, say.
+    [Test]
+    public void TheThreadThatCallsStartConnectsAndCreatesTheConsumers()
+    {
+        FakeProvider provider = new FakeProvider();
+        List<Thread> threads = new List<Thread>();
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            threads.Add(Thread.CurrentThread);
+            return provider.Connection;
+        });
+        provider.BeforeStart = () => threads.Add(Thread.CurrentThread);
+        LockedListenerContainer locked = new LockedListenerContainer { AfterCreateConsumer = () => threads.Add(Thread.CurrentThread) };
+        container = locked;
+        Listen(provider.ConnectionFactory, A.Fake<IMessageListener>());
+        container.Stop();
+
+        container.Start();
+
+        Assert.That(threads, Has.Count.EqualTo(5));
+        Assert.That(threads, Is.All.SameAs(Thread.CurrentThread));
+    }
+
+    // What the handler leaves behind counts as the handler. Here that calls Start() when told to.
+    private IMessageListener ListenerThatStartsWhen(ManualResetEventSlim restart)
+    {
+        IMessageListener listener = A.Fake<IMessageListener>();
+        A.CallTo(() => listener.OnMessage(A<IMessage>._)).Invokes(() => _ = Task.Run(() =>
+        {
+            restart.Wait(TimeSpan.FromSeconds(30));
+            container.Start();
+        }));
+        return listener;
+    }
+
+    // The broker is gone for longer than the recovery tries. Returns what brings it back, with another connection.
+    private Action LoseTheBrokerUntilTheRecoveryGivesUp(FakeProvider provider, FakeProvider replacement)
+    {
+        bool down = true;
+        int attempts = 0;
+        A.CallTo(() => provider.ConnectionFactory.CreateConnection()).ReturnsLazily(() =>
+        {
+            if (Volatile.Read(ref down))
+            {
+                Interlocked.Increment(ref attempts);
+                throw new NMSException("The broker is down");
+            }
+
+            return replacement.Connection;
+        });
+        container.RecoveryInterval = TimeSpan.FromMilliseconds(10);
+        container.MaxRecoveryTime = TimeSpan.FromMilliseconds(50);
+        container.OnException(new NMSException("Lost"));
+        Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref attempts) > 0, TimeSpan.FromSeconds(10)), Is.True);
+
+        // It gives up, and leaves the broker alone from then on.
+        Thread.Sleep(1000);
+        int tried = Volatile.Read(ref attempts);
+        Thread.Sleep(300);
+        Assert.That(Volatile.Read(ref attempts), Is.EqualTo(tried));
+        return () => Volatile.Write(ref down, false);
+    }
+
+    private static Task OnItsOwnThread(Action action) =>
+        Task.Factory.StartNew(action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     private void Listen(IConnectionFactory connectionFactory, IMessageListener listener)
     {
         container.ConnectionFactory = connectionFactory;
@@ -1090,6 +1420,7 @@ public class SimpleMessageListenerContainerTests
         {
             A.CallTo(() => Connection.Start()).Invokes(() =>
             {
+                BeforeStart?.Invoke();
                 started = true;
                 Starts++;
             });
@@ -1107,6 +1438,9 @@ public class SimpleMessageListenerContainerTests
         public List<ISession> Sessions { get; } = new List<ISession>();
 
         public List<SimpleMessageConsumer> Consumers { get; } = new List<SimpleMessageConsumer>();
+
+        /// <summary>Runs in Connection.Start(), before the connection is started.</summary>
+        public Action BeforeStart { get; set; }
 
         /// <summary>How often the connection has been started.</summary>
         public int Starts { get; private set; }
@@ -1150,6 +1484,12 @@ public class SimpleMessageListenerContainerTests
 
         public Action BeforeConnectionFactoryRead { get; set; }
 
+        /// <summary>Runs when a consumer has been created, before its listener is registered.</summary>
+        public Action AfterCreateConsumer { get; set; }
+
+        /// <summary>If set, CreateSharedConnection() takes its connection from here, without calling the base.</summary>
+        public Func<IConnection> SharedConnectionSource { get; set; }
+
         /// <summary>Replaces the wait between two attempts of a recovery.</summary>
         public Action Sleep { get; set; }
 
@@ -1161,6 +1501,16 @@ public class SimpleMessageListenerContainerTests
                 return base.ConnectionFactory;
             }
         }
+
+        protected override IMessageConsumer CreateConsumer(ISession session, IDestination destination)
+        {
+            IMessageConsumer consumer = base.CreateConsumer(session, destination);
+            AfterCreateConsumer?.Invoke();
+            return consumer;
+        }
+
+        protected override IConnection CreateSharedConnection() =>
+            SharedConnectionSource?.Invoke() ?? base.CreateSharedConnection();
 
         protected override void EstablishSharedConnection()
         {

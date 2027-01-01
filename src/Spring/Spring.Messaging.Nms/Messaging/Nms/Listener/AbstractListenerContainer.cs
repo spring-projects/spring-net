@@ -54,6 +54,9 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
 
     private bool sharedConnectionStarted = false;
 
+    // How often the factory of the shared connection had been disposed when that connection was asked for.
+    private volatile int factoryDisposals;
+
     // A connection that failed to start and that its factory can't replace. Guarded by sharedConnectionMonitor.
     private IConnection unstartable;
 
@@ -528,7 +531,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
         {
             if (sharedConnection == null)
             {
-                sharedConnection = CreateSharedConnection();
+                sharedConnection = ConnectSharedConnection();
                 logger.LogDebug("Established shared NMS Connection");
             }
         }
@@ -547,13 +550,27 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
         lock (sharedConnectionMonitor)
         {
             ConnectionFactoryUtils.ReleaseConnection(sharedConnection, ConnectionFactory, sharedConnectionStarted);
-            sharedConnection = CreateSharedConnection();
+            sharedConnection = ConnectSharedConnection();
             if (sharedConnectionStarted)
             {
                 StartConnection();
             }
         }
     }
+
+    // Noted before connecting, so that a Dispose() that comes meanwhile counts. Not in CreateSharedConnection(), which
+    // an override can replace without calling it.
+    private IConnection ConnectSharedConnection()
+    {
+        factoryDisposals = FactoryDisposals;
+        return CreateSharedConnection();
+    }
+
+    private int FactoryDisposals => (ConnectionFactory as SingleConnectionFactory)?.Disposals ?? 0;
+
+    // Whether the factory has been disposed since the shared connection was asked for. A SingleConnectionFactory
+    // connects again for whoever asks it afterwards.
+    private protected bool FactoryDisposed => FactoryDisposals != factoryDisposals;
 
     /// <summary>
     /// Creates the shared connection for this container.
