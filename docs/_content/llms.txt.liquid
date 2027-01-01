@@ -14,7 +14,7 @@ Know this about 4.x before you write code or configuration:
 - It runs on .NET 10, on .NET Framework 4.7.2 and later, and through .NET Standard 2.0. `Spring.Web` and `Spring.Web.Mvc5` run on .NET Framework only.
 - The container takes classes with `[Configuration]` and `[ObjectDef]` as well as XML.
 - It logs through `Microsoft.Extensions.Logging`: set `Spring.LogManager.LoggerFactory` before the first container is created. `Common.Logging` and its configuration section are not used.
-- `[Transaction]` does not work on async methods. A call to a method that returns a `Task`, a `ValueTask` or an `IAsyncEnumerable<T>` throws a `TransactionUsageException`, and the method doesn't run. An `async void` method is not recognized: its transaction commits too early.
+- `[Transaction]` works on async methods only with `TxScopeTransactionManager` and its default `TransactionSynchronization`, `Never`: the transaction then lasts until the `Task` or `ValueTask` has ended. With any other transaction manager, such as `AdoPlatformTransactionManager` or those for NHibernate, and for an `IAsyncEnumerable<T>`, the call throws a `TransactionUsageException`, and the method doesn't run. An `async void` method is not recognized: its transaction commits too early. For code without the attribute, `TransactionTemplate.ExecuteAsync` has the same conditions.
 - `RetryAdvice`, `ExceptionHandlerAdvice`, the cache attributes and `SimpleLoggingAdvice` wait for a `Task` or a `ValueTask`, but not for an `IAsyncEnumerable<T>`.
 - On modern .NET, `Spring.Data` needs the package of a database driver, such as `Microsoft.Data.SqlClient`.
 - `Spring.Scheduling.Quartz4` is for Quartz.NET 4 and needs .NET 10. `Spring.Scheduling.Quartz3` is for Quartz.NET 3.
