@@ -39,9 +39,8 @@ Without `Always`, each `AdoTemplate` call opens a connection. SQL Server gives t
 
 With `Always`, the connection stays open until the end. A connection that Dapper or EF Core opens is then a second one, even with the same connection string, and needs a [distributed transaction](#distributed-transactions). Give them [the connection of Spring.NET](index.md#use-dapper-ef-core-or-plain-adonet-beside-it), or leave `Always` out on SQL Server.
 
-Three [settings](transaction-settings.md) work differently with this manager:
+Two [settings](transaction-settings.md) work differently with this manager:
 
-- `NotSupported` doesn't leave the transaction: what the method does is rolled back with it. With `Always`, it opens a second connection.
 - `Nested` always throws.
 - `Timeout` doesn't reach the commands. When it has passed, everything is rolled back, and the commit throws an `UnexpectedRollbackException`. Without a `Timeout`, this happens after 10 minutes, the maximum of .NET.
 

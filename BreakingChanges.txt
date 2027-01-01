@@ -285,6 +285,7 @@ Changes (3.1 to 4.0)
      NMS or MSMQ), and for an IAsyncEnumerable<T> or a class derived from Task.
    - This applies to [Transaction] on the method, its class or its interface, <tx:advice> and
      TransactionProxyFactoryObject. The propagations Never and NotSupported are still allowed with every manager.
+     For NotSupported inside a transaction, see 72.
    - TransactionTemplate.Execute rolls back and throws the same exception when its callback returns such an object. Use
      ExecuteAsync, which is new, with a TxScopeTransactionManager, or make the callback synchronous.
    - An async void method is not recognized. Its transaction still commits too early.
@@ -764,6 +765,22 @@ Changes (3.1 to 4.0)
       and such a close waits for them, each for 30 seconds at most. With ActiveMQ, both could hang for ever. A Close()
       that you call on an uncached session yourself is not covered: don't call it while the factory is reset or
       disposed.
+
+72. NotSupported leaves the transaction with TxScopeTransactionManager and HibernateTxScopeTransactionManager. The method
+    still ran in the ambient transaction of System.Transactions, and its work was rolled back with it.
+    - The work of the method now stays when the transaction around it rolls back. An exception of the method still doesn't
+      mark that transaction.
+    - The method uses another connection, which can wait for locks that the suspended transaction holds until the command
+      times out. On SQLite, a write fails with "database is locked" if the transaction has written before.
+    - If the work belongs to the transaction, use Supports. An exception of the method then rolls the transaction back,
+      even if the caller catches it, unless NoRollbackFor names it. An async method can use Supports only where it can
+      have a transaction (see 29).
+    - With TxScopeTransactionManager, this includes a TransactionScope that the application has opened itself.
+      HibernateTxScopeTransactionManager leaves only its own transactions: inside such a scope, the method stays in it.
+    - An async method stays outside until its task has ended, if TxScopeTransactionManager can wait for it (see 29).
+      Otherwise the suspension ends when the method returns its task. The code after an await then has no transaction
+      either, except on the thread of a TransactionScope that doesn't flow.
+    - RequiresNew, and calls without a transaction around them, behave as before.
 
 Changes (3.0.x to 3.1)
 ========================

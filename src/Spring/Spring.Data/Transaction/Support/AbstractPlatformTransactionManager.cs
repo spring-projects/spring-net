@@ -106,6 +106,8 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
         {
             get { return _wasActive; }
         }
+
+        public IDisposable AmbientSuppression { get; set; }
     }
 
     private TransactionSynchronizationState _transactionSyncState = TransactionSynchronizationState.Never;
@@ -123,7 +125,7 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
 
     /// <summary>
     /// Sets and gets when this transaction manager should activate the thread-bound
-    /// transaction synchronization support. Default is "always".
+    /// transaction synchronization support. Default is <see cref="TransactionSynchronizationState.Never"/>.
     /// </summary>
     /// <remarks>
     /// <p>
@@ -144,6 +146,13 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
     /// that goes along with the method after an await, and that any thread can complete.
     /// </summary>
     internal virtual bool CanFollowAsyncMethod => false;
+
+    /// <summary>
+    /// For <see cref="TransactionPropagation.NotSupported"/> inside a transaction, after <see cref="DoSuspend"/>: takes away
+    /// what that leaves ambient, until the result is disposed, which is before <see cref="DoResume"/>. Not for
+    /// <see cref="TransactionPropagation.RequiresNew"/>, which begins a transaction of its own.
+    /// </summary>
+    internal virtual IDisposable SuppressAmbientTransaction() => null;
 
     /// <summary>
     /// Sets and gets whether nested transactions are allowed. Default is false.
@@ -590,10 +599,18 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
             }
 
             object suspendedResources = Suspend(transaction);
-            bool newSynchronization = (_transactionSyncState == TransactionSynchronizationState.Always);
-            return
-                PrepareTransactionStatus(definition, null, false, newSynchronization, debugEnabled,
+            try
+            {
+                ((SuspendedResourcesHolder) suspendedResources).AmbientSuppression = SuppressAmbientTransaction();
+                bool newSynchronization = (_transactionSyncState == TransactionSynchronizationState.Always);
+                return PrepareTransactionStatus(definition, null, false, newSynchronization, debugEnabled,
                     suspendedResources);
+            }
+            catch (Exception)
+            {
+                Resume(transaction, suspendedResources);
+                throw;
+            }
         }
 
         if (definition.PropagationBehavior == TransactionPropagation.RequiresNew)
@@ -1078,6 +1095,7 @@ public abstract class AbstractPlatformTransactionManager : IPlatformTransactionM
         SuspendedResourcesHolder resourcesHolder = (SuspendedResourcesHolder) suspendedResources;
         if (resourcesHolder != null)
         {
+            resourcesHolder.AmbientSuppression?.Dispose();
             object suspendedResourcesObject = resourcesHolder.SuspendedResources;
             if (suspendedResourcesObject != null)
             {

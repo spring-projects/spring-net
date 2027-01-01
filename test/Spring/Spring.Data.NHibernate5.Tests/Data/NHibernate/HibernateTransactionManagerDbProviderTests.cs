@@ -345,6 +345,77 @@ public class HibernateTransactionManagerDbProviderTests(Type managerType)
         Assert.That(TransactionSynchronizationManager.HasResource(sessionFactory), Is.False);
     }
 
+    [Test]
+    public void NotSupportedLeavesTheTransactionOfTheSession()
+    {
+        AbstractPlatformTransactionManager manager = Manager(SessionFactory(_dbProvider));
+        var outer = new TransactionTemplate(manager);
+        var outside = new TransactionTemplate(manager) { PropagationBehavior = TransactionPropagation.NotSupported };
+
+        Assert.That(() => outer.Execute(_ =>
+        {
+            var ambient = System.Transactions.Transaction.Current;
+            // Before the outer transaction writes: SQLite has one writer at a time.
+            outside.Execute(_ =>
+            {
+                Assert.That(System.Transactions.Transaction.Current, Is.Null);
+                InsertWithAdo();
+                return new TransactionTemplate(manager).Execute(_ => InsertWithAdo());
+            });
+            Assert.That(System.Transactions.Transaction.Current, Is.EqualTo(ambient));
+            throw new InvalidOperationException("roll back");
+        }), Throws.InvalidOperationException);
+
+        Assert.That(Count(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void NotSupportedStaysInATransactionScopeOfTheApplication()
+    {
+        // The manager sees no transaction there, as it has no session for one.
+        var outside = new TransactionTemplate(Manager(SessionFactory(_dbProvider)))
+        {
+            PropagationBehavior = TransactionPropagation.NotSupported
+        };
+
+        using (new System.Transactions.TransactionScope())
+        {
+            var ambient = System.Transactions.Transaction.Current;
+            outside.Execute(_ =>
+            {
+                Assert.That(System.Transactions.Transaction.Current, Is.EqualTo(ambient));
+                return null;
+            });
+        }
+    }
+
+    [Test]
+    public void ANewSessionTransactionStillLeavesTheOuterOneAmbientAfterItsCommit()
+    {
+        AbstractPlatformTransactionManager manager = Manager(SessionFactory(_dbProvider));
+        manager.TransactionSynchronization = TransactionSynchronizationState.Always;
+        var inner = new TransactionTemplate(manager) { PropagationBehavior = TransactionPropagation.RequiresNew };
+        System.Transactions.Transaction ambient = null, afterCommit = null;
+
+        new TransactionTemplate(manager).Execute(_ =>
+        {
+            ambient = System.Transactions.Transaction.Current;
+            return inner.Execute(_ =>
+            {
+                TransactionSynchronizationManager.RegisterSynchronization(
+                    new AfterCommitDo(() => afterCommit = System.Transactions.Transaction.Current));
+                return null;
+            });
+        });
+
+        Assert.That(afterCommit, Is.EqualTo(ambient));
+    }
+
+    private sealed class AfterCommitDo(Action action) : TransactionSynchronizationAdapter
+    {
+        public override void AfterCommit() => action();
+    }
+
     [TestCase(TransactionPropagation.Never, typeof(IllegalTransactionStateException))]
     [TestCase(TransactionPropagation.Nested, typeof(NestedTransactionNotSupportedException))]
     public void AnInnerAdoTransactionIsRefusedWithNeverAndNested(TransactionPropagation propagation, Type exception)

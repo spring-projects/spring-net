@@ -21,9 +21,9 @@ The defaults are `Required`, `ReadCommitted`, no timeout, and a rollback for eve
 | `Never` | Throws `IllegalTransactionStateException` | Runs without |
 | `Nested` | **Throws `NestedTransactionNotSupportedException`** | Begins one |
 
-- `RequiresNew` uses a second connection while the first one waits. If both write to the same rows, the second waits for a lock that the first never gives up. On SQLite, which locks the whole database, do the inner work first.
+- `RequiresNew` and `NotSupported` use a second connection while the first one waits. If the second writes to rows that the first has written, or on SQL Server by default only reads them, it waits for a lock that the first never gives up. On SQLite, which locks the whole database, do the inner work first.
 - `Nested` needs savepoints, which Spring.NET doesn't have.
-- `TxScopeTransactionManager` [differs](transaction-managers.md#systemtransactions) for `NotSupported`, `Nested` and the timeout.
+- `TxScopeTransactionManager` [differs](transaction-managers.md#systemtransactions) for `Nested` and the timeout.
 
 ## Isolation
 

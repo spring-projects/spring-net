@@ -67,7 +67,7 @@ If your driver needs the one connection, as SQLite does, keep the work of `AdoTe
 - The return type that the method declares decides. It makes no difference that a task is already complete.
 - With `[Transaction]` on a class or an interface, only its async methods can be refused. The others have their transactions.
 - The attribute on a method of an interface counts for every class that implements it.
-- The propagations `Never` and `NotSupported` are allowed with every manager, because the method then runs without a transaction. To exempt one async method of a class that has the attribute, put `[Transaction(TransactionPropagation.NotSupported)]` on it.
+- The propagations `Never` and `NotSupported` are allowed with every manager, because the method then runs without a transaction. To exempt one async method of a class that has the attribute, put `[Transaction(TransactionPropagation.NotSupported)]` on it. Called inside a transaction of `TxScopeTransactionManager`, such a method is outside it until its `Task` has ended. Inside a `TransactionScope` that doesn't flow, such as a plain `new TransactionScope()`, the code after an `await` is sure to be outside only where `[Transaction]` can wait for the method. An async iterator isn't kept out: it runs when the caller reads its `IAsyncEnumerable<T>`, in the caller's transaction.
 - `DisposeAsync` counts, too. When `[Transaction]` on the class or `<tx:method name="*">` covers it and the call is refused, `await using` on the proxy fails. Give this method `NotSupported`.
 - A type that is also `IEnumerable`, such as a query of an object-relational mapper, isn't taken for async. The transaction then ends before the query is read.
 

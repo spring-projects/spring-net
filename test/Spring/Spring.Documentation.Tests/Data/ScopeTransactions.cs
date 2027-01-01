@@ -100,16 +100,24 @@ public class ScopeTransactionTests
         new(manager) { PropagationBehavior = propagation };
 
     [Test]
-    public void NotSupportedDoesNotLeaveTheTransaction()
+    public void NotSupportedLeavesTheTransaction()
     {
+        var ado = SampleTransactions.CreateTable("scope-not-supported.db");
         var manager = new TxScopeTransactionManager();
 
-        Transactions(manager, TransactionPropagation.Required).Execute(_ =>
+        Assert.That(() => Transactions(manager, TransactionPropagation.Required).Execute(_ =>
+        {
+            // Before the transaction writes: SQLite has one writer at a time.
             Transactions(manager, TransactionPropagation.NotSupported).Execute(_ =>
             {
-                Assert.That(System.Transactions.Transaction.Current, Is.Not.Null);
+                ado.Insert("tried");
                 return null;
-            }));
+            });
+            ado.Insert("ordered");
+            throw new InvalidOperationException("roll back");
+        }), Throws.InvalidOperationException);
+
+        Assert.That(ado.Entries(), Is.EqualTo(new[] { "tried" }));
     }
 
     [Test]

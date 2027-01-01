@@ -46,6 +46,7 @@ These are two classes for a reason: the second gets the finished `ISessionFactor
 | `ReadOnly = true` | Changed objects are not saved, without an error. It is no protection: SQL, HQL updates and `Save` with a key from the database (`identity`) still write |
 | `[Transaction]` on an async method | `TransactionUsageException`. See [async methods](../aspects/async.md) |
 | `Nested` | Doesn't work, as [elsewhere](transaction-settings.md#propagation) |
+| `NotSupported` inside a `TransactionScope` that you opened, with `HibernateTxScopeTransactionManager` | The method stays in your scope. It leaves only the transactions of the manager |
 
 An object that you keep after the transaction can't load anything any more: what NHibernate loads late fails. Load what you need inside.
 

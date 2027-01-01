@@ -780,7 +780,7 @@ public class TransactionScopeOnAsyncMethodTests
     }
 
     /// <summary>A resource that takes part in the ambient transaction, and records how that ends.</summary>
-    private sealed class Resource : System.Transactions.IEnlistmentNotification
+    internal sealed class Resource : System.Transactions.IEnlistmentNotification
     {
         public bool RefusesToCommit { get; set; }
 

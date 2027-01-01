@@ -63,6 +63,10 @@ public class TxScopeTransactionManager : AbstractPlatformTransactionManager, IIn
     // all transactions and holds one scope, so overlapping calls would end each other's.
     internal override bool CanFollowAsyncMethod => txAdapter == null;
 
+    // DoSuspend has nothing to unbind, so System.Transactions.Transaction.Current would stay that of the transaction.
+    internal override IDisposable SuppressAmbientTransaction() =>
+        new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
+
     protected override object DoGetTransaction()
     {
         PromotableTxScopeTransactionObject txObject = new PromotableTxScopeTransactionObject();
