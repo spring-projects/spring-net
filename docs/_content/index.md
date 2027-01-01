@@ -11,7 +11,7 @@ hero:
 # Change this with each release.
 release:
   name: Spring.NET 4.0.0
-  text: is the latest release, of January 2027.
+  text: is the latest release, of 1 January 2027.
   install: dotnet add package Spring.Core
   label: Release notes
   link: https://github.com/spring-projects/spring-net/releases/tag/v4.0.0
