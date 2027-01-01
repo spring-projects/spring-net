@@ -1,3 +1,9 @@
-# Commits that only reformat, which git blame passes over with
+# Commits that reformat, which git blame passes over with
 #   git config blame.ignoreRevsFile .git-blame-ignore-revs
 # GitHub reads this file by itself.
+
+# Format the whitespace of src/ and test/ (#550)
+e5ee334100a02e45fbc58d890a83cf4a3dadf5c2
+
+# Commit the C# and VB files with LF line endings (#552)
+0e38c3590d60b30dbcbaf74e1357b0e0befcf1f7
