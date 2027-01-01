@@ -747,6 +747,24 @@ Changes (3.1 to 4.0)
       rollback, and closes its consumers that have a listener.
     - A consumer can be the first thing that a context creates. That threw a NullReferenceException.
 
+71. A listener container whose shared NMS connection cannot be started says so. Start() throws the exception of the
+    connection. It was logged as a warning, and the container went on: with ActiveMQ it could hang for ever, or it ran
+    and received nothing.
+    - With AutoStartup, the exception comes from the initialization of the container, so an application that started
+      can now fail to start.
+    - A container whose initialization fails is shut down, and doesn't go on trying to connect. Start() tries again.
+    - A connection that reports IsStarted after the exception is used, as before.
+    - The next Start() uses a new connection. In the recovery, a failed start counts as a failed attempt, and the next
+      attempt uses a new connection. A SingleConnectionFactory or CachingConnectionFactory is reset for that, which
+      closes the sessions that others have on the failed connection.
+    - A connection that you gave to the factory can't be replaced. The container doesn't start it again, except after
+      an InvalidClientIDException, or once it reports that it is started.
+    - An override of StartSharedConnection that calls the base method gets the exception, too.
+    - ResetConnection and Dispose of these factories wait until the library has closed the sessions that it is closing,
+      and such a close waits for them, each for 30 seconds at most. With ActiveMQ, both could hang for ever. A Close()
+      that you call on an uncached session yourself is not covered: don't call it while the factory is reset or
+      disposed.
+
 Changes (3.0.x to 3.1)
 ========================
 

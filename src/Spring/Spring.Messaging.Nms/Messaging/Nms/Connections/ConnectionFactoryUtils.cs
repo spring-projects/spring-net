@@ -343,7 +343,7 @@ public abstract class ConnectionFactoryUtils
             {
                 try
                 {
-                    await session.CloseAsync().Awaiter();
+                    await ConnectionCloseGate.CloseAsync(session).Awaiter();
                 }
                 catch (Exception)
                 {

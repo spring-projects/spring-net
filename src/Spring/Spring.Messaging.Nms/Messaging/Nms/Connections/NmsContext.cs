@@ -371,13 +371,13 @@ internal class NmsContext : INMSContext
             ending = PrepareClose(open, ending);
             try
             {
-                ending.Close();
+                ConnectionCloseGate.Close(ending);
                 SessionClosed();
             }
             catch when (ending is IDecoratorSession)
             {
                 // It couldn't go back to its cache, so what it wraps is closed.
-                KeepTarget(ending).Close();
+                ConnectionCloseGate.Close(KeepTarget(ending));
                 SessionClosed();
                 throw;
             }
@@ -407,13 +407,13 @@ internal class NmsContext : INMSContext
             ending = PrepareClose(open, ending);
             try
             {
-                await ending.CloseAsync().Awaiter();
+                await ConnectionCloseGate.CloseAsync(ending).Awaiter();
                 SessionClosed();
             }
             catch when (ending is IDecoratorSession)
             {
                 // It couldn't go back to its cache, so what it wraps is closed.
-                await KeepTarget(ending).CloseAsync().Awaiter();
+                await ConnectionCloseGate.CloseAsync(KeepTarget(ending)).Awaiter();
                 SessionClosed();
                 throw;
             }

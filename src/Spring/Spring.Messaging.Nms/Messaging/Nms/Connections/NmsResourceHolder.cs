@@ -228,7 +228,7 @@ public class NmsResourceHolder : ResourceHolderSupport
         {
             try
             {
-                session.Close();
+                ConnectionCloseGate.Close(session);
             }
             catch (Exception ex)
             {
@@ -266,7 +266,7 @@ public class NmsResourceHolder : ResourceHolderSupport
         {
             try
             {
-                await session.CloseAsync().Awaiter();
+                await ConnectionCloseGate.CloseAsync(session).Awaiter();
             }
             catch (Exception ex)
             {

@@ -397,6 +397,31 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
         }
     }
 
+    // For a connection that this factory has handed out and that could not be started, so that the next caller gets a
+    // new one. Returns false for one that was given to the factory, as it has no other.
+    internal bool ResetUnstartedConnection(IConnection shared)
+    {
+        if (TargetConnectionFactory == null)
+        {
+            return false;
+        }
+
+        IConnection failed;
+        using (connectionMonitor.Lock())
+        {
+            // Another one can be shared by now.
+            if (!ReferenceEquals(shared, connection))
+            {
+                return true;
+            }
+
+            failed = target;
+        }
+
+        ResetFailedConnection(failed);
+        return true;
+    }
+
     /// <summary>
     /// Prepares the connection before it is exposed.
     /// The default implementation applies ExceptionListener and client id.
@@ -470,7 +495,7 @@ public class SingleConnectionFactory : IConnectionFactory, IExceptionListener, I
             }
             finally
             {
-                con.Close();
+                ConnectionCloseGate.Of(con).CloseConnection(con);
             }
         }
         catch (Exception ex)
@@ -588,6 +613,8 @@ internal class CloseSupressingConnection : IConnection
         this.singleConnectionFactory = singleConnectionFactory;
     }
 
+    internal SingleConnectionFactory Factory => singleConnectionFactory;
+
     public string ClientId
     {
         get { return target.ClientId; }
@@ -667,13 +694,10 @@ internal class CloseSupressingConnection : IConnection
 
     public ISession CreateSession(AcknowledgementMode acknowledgementMode)
     {
-        ISession session = singleConnectionFactory.GetSession(target, acknowledgementMode);
-        if (session != null)
-        {
-            return session;
-        }
-
-        return target.CreateSession(acknowledgementMode);
+        ISession session = singleConnectionFactory.GetSession(target, acknowledgementMode)
+                           ?? target.CreateSession(acknowledgementMode);
+        ConnectionCloseGate.Of(target).Register(session);
+        return session;
     }
 
     public Task<ISession> CreateSessionAsync()
@@ -683,13 +707,10 @@ internal class CloseSupressingConnection : IConnection
 
     public async Task<ISession> CreateSessionAsync(AcknowledgementMode acknowledgementMode)
     {
-        ISession session = await singleConnectionFactory.GetSessionAsync(target, acknowledgementMode).Awaiter();
-        if (session != null)
-        {
-            return session;
-        }
-
-        return await target.CreateSessionAsync(acknowledgementMode).Awaiter();
+        ISession session = await singleConnectionFactory.GetSessionAsync(target, acknowledgementMode).Awaiter()
+                           ?? await target.CreateSessionAsync(acknowledgementMode).Awaiter();
+        ConnectionCloseGate.Of(target).Register(session);
+        return session;
     }
 
     public void PurgeTempDestinations()

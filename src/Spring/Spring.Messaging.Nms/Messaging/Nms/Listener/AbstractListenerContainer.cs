@@ -54,6 +54,9 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
 
     private bool sharedConnectionStarted = false;
 
+    // A connection that failed to start and that its factory can't replace. Guarded by sharedConnectionMonitor.
+    private IConnection unstartable;
+
     /// <summary>
     /// The monitor object to lock on when performing operations on the connection.
     /// </summary>
@@ -321,6 +324,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
     /// (if the property <see cref="AutoStartup"/> hasn't been turned off), and calls
     /// <see cref="DoInitialize"/>.
     /// </summary>
+    /// <remarks>A container whose startup fails is shut down.</remarks>
     /// <exception cref="NMSException">If startup failed</exception>
     public virtual void Initialize()
     {
@@ -342,9 +346,15 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
         }
         catch (Exception)
         {
-            lock (this.sharedConnectionMonitor)
+            // Nothing may go on: a recovery that the failure has set off would connect the container later, and it
+            // would receive.
+            try
             {
-                ConnectionFactoryUtils.ReleaseConnection(sharedConnection, ConnectionFactory, autoStartup);
+                Shutdown();
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not shut down the listener container that failed to start");
             }
 
             throw;
@@ -540,7 +550,7 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
             sharedConnection = CreateSharedConnection();
             if (sharedConnectionStarted)
             {
-                sharedConnection.Start();
+                StartConnection();
             }
         }
     }
@@ -590,7 +600,13 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
     /// <summary>
     /// Starts the shared connection.
     /// </summary>
-    /// <exception cref="NMSException">If thrown by NMS API methods</exception>
+    /// <remarks>
+    /// A connection that fails to start, and does not report that it is started, is not used any more: the next
+    /// <see cref="EstablishSharedConnection"/> creates a new one. A connection that was given to a
+    /// <see cref="SingleConnectionFactory"/> can't be replaced. It is not started again, except after an
+    /// <see cref="InvalidClientIDException"/>, or once it reports that it is started.
+    /// </remarks>
+    /// <exception cref="NMSException">If the connection could not be started</exception>
     /// <see cref="Start"/>
     protected virtual void StartSharedConnection()
     {
@@ -598,16 +614,57 @@ public abstract class AbstractListenerContainer : NmsDestinationAccessor, ILifec
         {
             if (sharedConnection != null)
             {
-                try
-                {
-                    sharedConnectionStarted = true;
-                    sharedConnection.Start();
-                }
-                catch (Exception ex)
-                {
-                    logger.LogWarning(ex, "Ignoring Connection start exception - assuming already started");
-                }
+                sharedConnectionStarted = true;
+                StartConnection();
             }
+        }
+    }
+
+    // Call with sharedConnectionMonitor held.
+    private void StartConnection()
+    {
+        IConnection starting = sharedConnection;
+        if (ReferenceEquals(starting, unstartable) && !starting.IsStarted)
+        {
+            sharedConnection = null;
+            throw new NMSException("The shared Connection has failed to start before, and its ConnectionFactory has no other one");
+        }
+
+        try
+        {
+            starting.Start();
+        }
+        catch (Exception ex)
+        {
+            if (!starting.IsStarted)
+            {
+                DiscardUnstartedConnection(ex);
+                throw;
+            }
+
+            logger.LogWarning(ex, "Ignoring Connection start exception - the Connection is started");
+        }
+
+        // It works after all, so it can be started again when its owner has stopped it.
+        unstartable = null;
+    }
+
+    // ActiveMQ can't use a connection any more whose Start() has failed: it loops for ever when asked for a session.
+    // Only one whose client id the broker has refused it can try again.
+    private void DiscardUnstartedConnection(Exception failure)
+    {
+        IConnection failed = sharedConnection;
+        sharedConnection = null;
+
+        // Closing a shared connection does nothing, so its factory has to replace it.
+        SingleConnectionFactory factory = (failed as CloseSupressingConnection)?.Factory ?? ConnectionFactory as SingleConnectionFactory;
+        if (factory == null)
+        {
+            NmsUtils.CloseConnection(failed);
+        }
+        else if (!factory.ResetUnstartedConnection(failed) && failure is not InvalidClientIDException)
+        {
+            unstartable = failed;
         }
     }
 

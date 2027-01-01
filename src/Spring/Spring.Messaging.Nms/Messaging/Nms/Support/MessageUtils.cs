@@ -17,6 +17,7 @@
 using Spring.Util;
 using Apache.NMS;
 using Microsoft.Extensions.Logging;
+using Spring.Messaging.Nms.Connections;
 
 namespace Spring.Messaging.Nms.Support;
 
@@ -90,7 +91,7 @@ public abstract class NmsUtils
         {
             try
             {
-                session.Close();
+                ConnectionCloseGate.Close(session);
             }
             catch (NMSException ex)
             {

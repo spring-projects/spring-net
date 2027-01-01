@@ -372,7 +372,7 @@ public class CachedSession : IDecoratorSession
         finally
         {
             // Now actually close the Session.
-            await target.CloseAsync().Awaiter();
+            await ConnectionCloseGate.CloseAsync(target).Awaiter();
         }
     }
 
@@ -990,7 +990,7 @@ public class CachedSession : IDecoratorSession
             semaphoreSessionList.Release();
         }
 
-        target.Dispose();
+        ConnectionCloseGate.Dispose(target);
     }
 
     public async Task<IQueueBrowser> CreateBrowserAsync(IQueue queue)
